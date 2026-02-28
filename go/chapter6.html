@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 6: Pointers - no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 6</span>
+    <h2>Pointers</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>An Introduction to Pointers</li>
+        <li>Pointer Notation</li>
+        <li>Pointers and Functions</li>
+        <li>The <code>new()</code> Function</li>
+        <li>No Pointer Arithmetic!</li>
+        <li>Pointers to Structs</li>
+        <li>Pointers and Arrays/Slices</li>
+        <li>Nil Pointers</li>
+        <li>When to Use Pointers</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ==================== INTRO ==================== -->
+
+<p class="drop-cap">Imagine you're at a post office, filling out a form. You write down your friend's home address on an envelope. Now, that address is not the house itself — it's just a reference that tells the postman exactly where to find the house. If the postman follows the address, he reaches the actual house and can deliver the package. A pointer in Go works exactly the same way. It doesn't hold the actual data — it holds the <em>address</em> where that data lives in memory. Follow the address, and you'll find the treasure. This simple but powerful idea is what makes pointers one of the most important concepts in programming. If you've ever been terrified of pointers (and honestly, who hasn't?), breathe easy — Go makes them significantly friendlier than C ever did.</p>
+
+<p>In languages like C and C++, pointers are like handing someone a chainsaw with no safety guard — incredibly powerful but dangerously easy to misuse. Go takes a middle path: it gives you pointers so you can efficiently share and modify data, but it removes the sharp edges (no pointer arithmetic, no manual memory management) so you're far less likely to shoot yourself in the foot. Think of Go's pointers as a chainsaw <em>with</em> a safety guard. Let's learn how to wield them.</p>
+
+<!-- ==================== AN INTRODUCTION TO POINTERS ==================== -->
+
+<h3>An Introduction to Pointers</h3>
+
+<p>Every variable you create in a Go program lives somewhere in your computer's memory. That "somewhere" has an address — a unique number that identifies the exact location in memory. Think of computer memory like a massive apartment building. Each apartment (memory location) has a unique apartment number (address), and inside each apartment lives a tenant (the value).</p>
+
+<p>When you write:</p>
+
+<pre>
+var age int = 25
+</pre>
+
+<p>Go does three things behind the scenes:</p>
+
+<ol>
+    <li>It finds a free spot in memory (say, address <code>0xc0000b4008</code>).</li>
+    <li>It reserves enough space there to hold an <code>int</code> value.</li>
+    <li>It stores the value <code>25</code> at that address.</li>
+</ol>
+
+<p>The variable name <code>age</code> is simply a human-friendly label for that memory address. When you say <code>fmt.Println(age)</code>, Go goes to that address, picks up the value stored there, and prints it.</p>
+
+<p>Now, a <strong>pointer</strong> is a variable whose value is the <em>address</em> of another variable. Instead of storing <code>25</code>, a pointer stores something like <code>0xc0000b4008</code> — which is where <code>25</code> lives. It's a variable that "points to" another variable.</p>
+
+<p>Why would you want such a thing? Several reasons:</p>
+
+<ul>
+    <li><strong>Efficiency:</strong> Instead of copying a large chunk of data around, you can just pass its address. Imagine photocopying a 500-page book every time you want to lend it vs. just telling your friend where to find it on the shelf.</li>
+    <li><strong>Modification:</strong> If you pass a copy of data to a function, the function works on the copy — the original remains unchanged. But if you pass the address, the function can reach into the original and modify it directly.</li>
+    <li><strong>Shared access:</strong> Multiple parts of your program can work with the same data through its address, rather than each having their own separate copy.</li>
+</ul>
+
+<!-- ==================== POINTER NOTATION ==================== -->
+
+<h3>Pointer Notation</h3>
+
+<p>Go gives you two special operators to work with pointers. Think of them as your "address finder" and your "treasure opener":</p>
+
+<ul>
+    <li><code>&amp;</code> (address-of operator) — "Give me the address where this variable lives."</li>
+    <li><code>*</code> (dereference operator) — "Go to this address and give me what's stored there."</li>
+</ul>
+
+<p>Let's see them in action:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    age := 25
+
+    fmt.Println("Value of age:", age)       // 25
+    fmt.Println("Address of age:", &amp;age)     // something like 0xc0000b4008
+
+    var ptr *int = &amp;age  // ptr is a pointer to int, holding the address of age
+
+    fmt.Println("Value of ptr:", ptr)        // the address (e.g., 0xc0000b4008)
+    fmt.Println("Value at ptr:", *ptr)       // 25 — dereferencing the pointer
+}
+</pre>
+
+<div class="output">
+Value of age: 25
+Address of age: 0xc0000b4008
+Value of ptr: 0xc0000b4008
+Value at ptr: 25
+</div>
+
+<p>Let's break this down step by step:</p>
+
+<ol>
+    <li><code>age := 25</code> — Creates a variable <code>age</code> with value <code>25</code> at some memory address.</li>
+    <li><code>&amp;age</code> — The <code>&amp;</code> operator fetches the memory address of <code>age</code>.</li>
+    <li><code>var ptr *int = &amp;age</code> — Declares a pointer variable <code>ptr</code> of type <code>*int</code> (pointer to int). It stores the address of <code>age</code>.</li>
+    <li><code>*ptr</code> — The <code>*</code> operator dereferences the pointer — it follows the address and retrieves the value stored there.</li>
+</ol>
+
+<p>The <code>*</code> symbol plays double duty in Go, which can be confusing at first:</p>
+
+<ul>
+    <li>In a <strong>type declaration</strong> (<code>*int</code>), it means "pointer to int".</li>
+    <li>In an <strong>expression</strong> (<code>*ptr</code>), it means "dereference — go fetch the value".</li>
+</ul>
+
+<div class="tip">
+    Think of <code>&amp;</code> as "Where do you live?" and <code>*</code> as "What's inside your house?" The <code>&amp;</code> gives you the address; the <code>*</code> lets you peek (or barge) inside.
+</div>
+
+<p>You can also use the short declaration syntax:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    name := "Gopher"
+    ptr := &amp;name  // Go infers the type *string
+
+    fmt.Printf("Type of ptr: %T\n", ptr)   // *string
+    fmt.Println("Value at ptr:", *ptr)       // Gopher
+}
+</pre>
+
+<div class="output">
+Type of ptr: *string
+Value at ptr: Gopher
+</div>
+
+<p>And here's the really powerful bit — you can <strong>modify</strong> the original variable through the pointer:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    score := 85
+    ptr := &amp;score
+
+    fmt.Println("Before:", score)  // 85
+    *ptr = 95                      // change the value AT the address
+    fmt.Println("After:", score)   // 95 — the original changed!
+}
+</pre>
+
+<div class="output">
+Before: 85
+After: 95
+</div>
+
+<p>Notice that we never directly touched <code>score</code> in the second assignment. We changed it through <code>ptr</code>. It's like asking the postman to go to your friend's house and repaint the front door — you never visited the house yourself, but the door got painted.</p>
+
+<div class="trap">
+    You cannot take the address of a literal or a constant. Writing <code>p := &amp;42</code> or <code>p := &amp;"hello"</code> will give a compile error. The value must be <em>addressable</em> — it needs to have a home in memory (i.e., a variable).
+</div>
+
+<!-- ==================== POINTERS AND FUNCTIONS ==================== -->
+
+<h3>Pointers and Functions</h3>
+
+<p>This is where pointers truly shine and where most beginners have their "aha!" moment. Let's start with a classic problem: the <strong>swap function</strong>.</p>
+
+<p>Suppose you want to write a function that swaps the values of two variables. Here's a naive attempt:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func swapBroken(a, b int) {
+    a, b = b, a  // swaps the LOCAL copies, not the originals!
+}
+
+func main() {
+    x, y := 10, 20
+    swapBroken(x, y)
+    fmt.Println("x =", x, "y =", y)  // x = 10, y = 20 — nothing happened!
+}
+</pre>
+
+<div class="output">
+x = 10 y = 20
+</div>
+
+<p>What went wrong? In Go, <strong>everything is passed by value</strong>. When you call <code>swapBroken(x, y)</code>, Go makes <em>copies</em> of <code>x</code> and <code>y</code> and hands those copies to the function. The function happily swaps the copies, but the originals remain untouched. It's like photocopying two pages, swapping the photocopies, and then wondering why the originals are still in the same order.</p>
+
+<p>To actually swap the originals, we need to pass their <strong>addresses</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func swap(a, b *int) {
+    *a, *b = *b, *a  // dereference and swap the VALUES at those addresses
+}
+
+func main() {
+    x, y := 10, 20
+    swap(&amp;x, &amp;y)  // pass the ADDRESSES, not the values
+    fmt.Println("x =", x, "y =", y)  // x = 20, y = 10 — it works!
+}
+</pre>
+
+<div class="output">
+x = 20 y = 10
+</div>
+
+<p>Now let's trace through this carefully:</p>
+
+<ol>
+    <li><code>x</code> lives at address, say, <code>0xA</code> with value <code>10</code>.</li>
+    <li><code>y</code> lives at address, say, <code>0xB</code> with value <code>20</code>.</li>
+    <li>We call <code>swap(&amp;x, &amp;y)</code>, passing <code>0xA</code> and <code>0xB</code>.</li>
+    <li>Inside <code>swap</code>, <code>a</code> holds <code>0xA</code> and <code>b</code> holds <code>0xB</code>.</li>
+    <li><code>*a</code> means "the value at <code>0xA</code>" which is <code>10</code>. <code>*b</code> means "the value at <code>0xB</code>" which is <code>20</code>.</li>
+    <li>We swap: value at <code>0xA</code> becomes <code>20</code>, value at <code>0xB</code> becomes <code>10</code>.</li>
+    <li>Back in <code>main</code>, <code>x</code> (which lives at <code>0xA</code>) is now <code>20</code>, and <code>y</code> (at <code>0xB</code>) is now <code>10</code>.</li>
+</ol>
+
+<div class="note">
+    Go doesn't have "call by reference" in the traditional sense — it always passes by value. But when you pass a <em>pointer</em>, the pointer itself is copied (pass by value), but since the copy still holds the same address, you can use it to modify the original data. This is Go's way of achieving the same effect as "call by reference".
+</div>
+
+<p>Here's another practical example — a function that doubles a number in place:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func double(n *int) {
+    *n = *n * 2
+}
+
+func main() {
+    val := 7
+    fmt.Println("Before:", val)  // 7
+    double(&amp;val)
+    fmt.Println("After:", val)   // 14
+}
+</pre>
+
+<div class="output">
+Before: 7
+After: 14
+</div>
+
+<p>Without the pointer, the function would double a copy and the original would remain <code>7</code> forever, blissfully unaware that anyone tried to change it.</p>
+
+<!-- ==================== THE NEW() FUNCTION ==================== -->
+
+<h3>The <code>new()</code> Function</h3>
+
+<p>So far, we've created pointers by taking the address of existing variables. But what if you want a pointer <em>without</em> first creating a named variable? Enter <code>new()</code>.</p>
+
+<p>The <code>new()</code> function allocates memory for a given type, initializes it to the <strong>zero value</strong>, and returns a <em>pointer</em> to it:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    p := new(int)     // allocates memory for an int, sets it to 0, returns *int
+
+    fmt.Printf("Type: %T\n", p)    // *int
+    fmt.Println("Value:", *p)       // 0 (zero value of int)
+
+    *p = 42
+    fmt.Println("New value:", *p)   // 42
+}
+</pre>
+
+<div class="output">
+Type: *int
+Value: 0
+New value: 42
+</div>
+
+<p>How is this different from a regular variable declaration? Let's compare:</p>
+
+<pre>
+// Method 1: Declare variable, then take address
+var x int       // x is 0
+px := &amp;x        // px is *int pointing to x
+
+// Method 2: Use new()
+py := new(int)  // py is *int pointing to an unnamed int (value 0)
+</pre>
+
+<p>The key difference: with <code>new()</code>, there's no named variable. You get a pointer directly. The allocated memory has no label — the only way to access it is through the pointer. It's like getting the key to a storage locker without a nameplate on the door.</p>
+
+<p>You can also use <code>new()</code> with structs:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Point struct {
+    X, Y int
+}
+
+func main() {
+    p := new(Point)  // *Point, fields initialized to zero values
+
+    fmt.Println("Before:", *p)   // {0 0}
+
+    p.X = 10
+    p.Y = 20
+    fmt.Println("After:", *p)    // {10 20}
+}
+</pre>
+
+<div class="output">
+Before: {0 0}
+After: {10 20}
+</div>
+
+<div class="tip">
+    In practice, Go programmers more commonly use the <strong>address-of composite literal</strong> syntax instead of <code>new()</code>. For example: <code>p := &amp;Point{X: 10, Y: 20}</code>. This creates the struct and returns its address in one step, which is both shorter and lets you initialize the fields immediately. The <code>new()</code> function is perfectly valid, but you'll see the <code>&amp;T{}</code> pattern far more often in real-world Go code.
+</div>
+
+<pre>
+// These are roughly equivalent:
+p1 := new(Point)     // *Point, fields are zero
+p2 := &amp;Point{}       // *Point, fields are zero — more idiomatic Go
+
+// But this is only possible with the composite literal approach:
+p3 := &amp;Point{X: 5, Y: 10}  // *Point with initialized fields
+</pre>
+
+<!-- ==================== NO POINTER ARITHMETIC ==================== -->
+
+<h3>No Pointer Arithmetic!</h3>
+
+<p>If you're coming from C, this section might make you cry tears of joy (or frustration, depending on your personality). <strong>Go does not support pointer arithmetic.</strong> Period. End of story. Case closed.</p>
+
+<p>In C, you could do wild things like:</p>
+
+<pre>
+// This is C code — does NOT work in Go!
+int arr[5] = {10, 20, 30, 40, 50};
+int *p = arr;
+p++;       // now p points to arr[1]
+p = p + 3; // now p points to arr[4]
+*(p - 1) = 99;  // modify arr[3]
+</pre>
+
+<p>Pointer arithmetic in C is like giving someone a GPS and saying "you can go anywhere, including off a cliff." It's powerful but dangerous — off-by-one errors, buffer overflows, and security vulnerabilities have plagued C programs for decades.</p>
+
+<p>Go says: <strong>Nope. Not today.</strong></p>
+
+<pre>
+package main
+
+func main() {
+    arr := [5]int{10, 20, 30, 40, 50}
+    p := &amp;arr[0]
+
+    // p++         // COMPILE ERROR: invalid operation
+    // p = p + 1   // COMPILE ERROR: invalid operation
+    // p--         // COMPILE ERROR: invalid operation
+    _ = p
+}
+</pre>
+
+<p>Why did Go make this design choice?</p>
+
+<ul>
+    <li><strong>Safety:</strong> Pointer arithmetic is a leading cause of bugs in C programs. By removing it, Go eliminates an entire class of errors.</li>
+    <li><strong>Garbage collection:</strong> Go has an automatic garbage collector. If you could do arbitrary pointer arithmetic, the garbage collector couldn't reliably track what memory is still in use. Removing pointer arithmetic makes garbage collection possible and efficient.</li>
+    <li><strong>Simplicity:</strong> You don't need pointer arithmetic anyway. Go gives you slices, ranges, and indexing — these are safer and more readable ways to traverse data.</li>
+</ul>
+
+<div class="note">
+    If you <em>truly</em> need pointer arithmetic (for example, interfacing with C code or doing low-level memory manipulation), Go provides the <code>unsafe</code> package. But as the name screams, it's <strong>unsafe</strong> — it bypasses Go's type safety and should be avoided in normal application code. If you find yourself reaching for <code>unsafe</code>, take a step back and ask if there's a better way. There usually is.
+</div>
+
+<div class="trap">
+    Don't confuse "no pointer arithmetic" with "pointers are useless." Go pointers are still incredibly useful for sharing data, modifying values through functions, and working with structs. You just can't do math on them. Think of it like having a house key — you can open the door and go inside, but you can't use the key to magically teleport to the neighbor's house.
+</div>
+
+<!-- ==================== POINTERS TO STRUCTS ==================== -->
+
+<h3>Pointers to Structs</h3>
+
+<p>Structs are where pointers really become your best friend. Consider a struct representing a student:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Student struct {
+    Name   string
+    Age    int
+    Grade  string
+}
+
+func main() {
+    s := Student{Name: "Alice", Age: 20, Grade: "A"}
+    p := &amp;s  // p is a *Student
+
+    fmt.Println((*p).Name)  // Alice — explicit dereference
+    fmt.Println(p.Name)     // Alice — Go allows this shorthand!
+}
+</pre>
+
+<div class="output">
+Alice
+Alice
+</div>
+
+<p>Notice the magic on the last line. In C, to access a struct field through a pointer, you'd use the arrow operator (<code>p-&gt;Name</code>) or explicitly dereference (<code>(*p).Name</code>). Go simplifies this — when you have a pointer to a struct, you can use the dot operator directly. <strong>Go automatically dereferences the pointer for you.</strong> So <code>p.Name</code> is just syntactic sugar for <code>(*p).Name</code>.</p>
+
+<p>This makes working with struct pointers feel exactly like working with regular structs:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Employee struct {
+    Name     string
+    Salary   float64
+    Department string
+}
+
+func promote(emp *Employee, raise float64) {
+    emp.Salary += raise  // auto-dereference — no (*emp).Salary needed
+    emp.Department = "Senior " + emp.Department
+}
+
+func main() {
+    e := Employee{Name: "Bob", Salary: 50000, Department: "Engineering"}
+
+    fmt.Println("Before:", e)
+    promote(&amp;e, 10000)
+    fmt.Println("After:", e)
+}
+</pre>
+
+<div class="output">
+Before: {Bob 50000 Engineering}
+After: {Bob 60000 Senior Engineering}
+</div>
+
+<p>The <code>promote</code> function receives a pointer to the employee and modifies the original struct directly. No copies were made (well, the pointer was copied, but not the entire struct). If the struct had 50 fields, we'd still only be passing 8 bytes (the size of a pointer) instead of copying the entire struct.</p>
+
+<div class="tip">
+    When you create a struct with the address-of operator and a composite literal, Go allocates the struct and gives you a pointer in one clean step:
+    <pre>
+e := &amp;Employee{
+    Name:       "Carol",
+    Salary:     70000,
+    Department: "Design",
+}
+// e is of type *Employee</pre>
+    This is the most common way to create struct pointers in Go.
+</div>
+
+<!-- ==================== POINTERS AND ARRAYS/SLICES ==================== -->
+
+<h3>Pointers and Arrays/Slices</h3>
+
+<p>Here's something that catches many newcomers off guard: <strong>slices already contain a pointer internally</strong>. When you pass a slice to a function, the function receives a copy of the slice <em>header</em> (which includes a pointer to the underlying array, a length, and a capacity). But since the header contains a pointer, the function can still modify the elements of the original slice.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func doubleAll(nums []int) {
+    for i := range nums {
+        nums[i] *= 2  // modifies the ORIGINAL data!
+    }
+}
+
+func main() {
+    values := []int{1, 2, 3, 4, 5}
+    fmt.Println("Before:", values)  // [1 2 3 4 5]
+
+    doubleAll(values)
+    fmt.Println("After:", values)   // [2 4 6 8 10]
+}
+</pre>
+
+<div class="output">
+Before: [1 2 3 4 5]
+After: [2 4 6 8 10]
+</div>
+
+<p>Wait, we didn't pass a pointer — we passed the slice directly! Yet the original was modified. That's because a slice is essentially a struct with three fields:</p>
+
+<pre>
+// Conceptual representation of a slice header (not actual Go code)
+type sliceHeader struct {
+    pointer  *array  // pointer to the underlying array
+    length   int
+    capacity int
+}
+</pre>
+
+<p>When you pass a slice, the header is copied, but the pointer inside still points to the same underlying array. So modifications to elements are visible to the caller.</p>
+
+<div class="trap">
+    Be careful though! While modifying <em>elements</em> of a slice works without pointers, <em>appending</em> to a slice might not be visible to the caller. If the append triggers a reallocation (because the slice ran out of capacity), a new underlying array is created, and the caller's slice still points to the old one:
+    <pre>
+func addElement(s []int, val int) {
+    s = append(s, val)  // the caller WON'T see this new element!
+}
+
+// To fix this, either return the new slice or pass a *[]int</pre>
+</div>
+
+<p>Arrays, on the other hand, are <strong>value types</strong> in Go. Passing an array copies the entire thing:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func modifyArray(arr [3]int) {
+    arr[0] = 999  // modifies the COPY only
+}
+
+func modifyArrayPtr(arr *[3]int) {
+    arr[0] = 999  // modifies the ORIGINAL
+}
+
+func main() {
+    a := [3]int{1, 2, 3}
+
+    modifyArray(a)
+    fmt.Println("After modifyArray:", a)      // [1 2 3] — unchanged
+
+    modifyArrayPtr(&amp;a)
+    fmt.Println("After modifyArrayPtr:", a)   // [999 2 3] — modified!
+}
+</pre>
+
+<div class="output">
+After modifyArray: [1 2 3]
+After modifyArrayPtr: [999 2 3]
+</div>
+
+<div class="note">
+    In practice, arrays are rarely used directly in Go — slices are far more common and flexible. Since slices already carry a pointer internally, you almost never need to pass a pointer to a slice. The exception is when you need the function to <em>reslice</em> or <em>append</em> to the slice and have the changes visible to the caller. In that case, pass a <code>*[]int</code> or simply return the modified slice.
+</div>
+
+<!-- ==================== NIL POINTERS ==================== -->
+
+<h3>Nil Pointers</h3>
+
+<p>What happens if you declare a pointer but don't assign it to anything?</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var p *int
+
+    fmt.Println("Value of p:", p)    // &lt;nil&gt;
+    fmt.Println("Is p nil?", p == nil)  // true
+}
+</pre>
+
+<div class="output">
+Value of p: &lt;nil&gt;
+Is p nil? true
+</div>
+
+<p>An uninitialized pointer has the value <code>nil</code>. <code>nil</code> is Go's way of saying "this pointer doesn't point anywhere." It's like having an envelope with no address written on it — if you try to deliver a package using that envelope, you'll be very confused.</p>
+
+<p>And here's the dangerous part — if you try to <strong>dereference</strong> a nil pointer, your program will <strong>panic</strong> and crash:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var p *int
+    fmt.Println(*p)  // PANIC: runtime error: invalid memory address or nil pointer dereference
+}
+</pre>
+
+<div class="output">
+goroutine 1 [running]:
+main.main()
+    /tmp/main.go:7 +0x18
+exit status 2
+</div>
+
+<p>This is the dreaded <strong>nil pointer dereference</strong> — one of the most common runtime errors in Go programs. It's like trying to walk into a house that doesn't exist. The program has no idea where to go and simply crashes.</p>
+
+<p>The fix? Always check for <code>nil</code> before dereferencing:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func safePrint(p *int) {
+    if p == nil {
+        fmt.Println("Pointer is nil — nothing to print!")
+        return
+    }
+    fmt.Println("Value:", *p)
+}
+
+func main() {
+    var p *int
+    safePrint(p)     // Pointer is nil — nothing to print!
+
+    x := 42
+    safePrint(&amp;x)    // Value: 42
+}
+</pre>
+
+<div class="output">
+Pointer is nil — nothing to print!
+Value: 42
+</div>
+
+<div class="trap">
+    Nil pointer dereferences are <strong>runtime</strong> errors, not compile-time errors. The Go compiler won't warn you about them. It's your responsibility to ensure a pointer is not nil before using <code>*p</code>. Defensive programming with nil checks is essential, especially when dealing with function return values that might be nil.
+</div>
+
+<div class="tip">
+    A common Go pattern is to return a pointer from a function where <code>nil</code> signals "not found" or "no result":
+    <pre>
+func findUser(id int) *User {
+    // ... search for user ...
+    if !found {
+        return nil  // "no user found"
+    }
+    return &amp;user
+}</pre>
+    The caller can then check <code>if user := findUser(42); user != nil { ... }</code>.
+</div>
+
+<!-- ==================== WHEN TO USE POINTERS ==================== -->
+
+<h3>When to Use Pointers</h3>
+
+<p>Now comes the million-dollar question: when should you use pointers, and when should you just pass values? Here's a practical guide:</p>
+
+<h4>✅ Use Pointers When:</h4>
+
+<ul>
+    <li><strong>You need to modify the original value.</strong> If a function needs to change the caller's data, pass a pointer. This is the most common reason.
+    <pre>
+func incrementAge(person *Person) {
+    person.Age++
+}</pre>
+    </li>
+    <li><strong>The data is large.</strong> Copying a struct with 20 fields every time you call a function is wasteful. A pointer is just 8 bytes regardless of how large the struct is.
+    <pre>
+type BigConfig struct {
+    // imagine 30 fields here...
+}
+
+func processConfig(cfg *BigConfig) {
+    // works with the original, no copying
+}</pre>
+    </li>
+    <li><strong>You need to signal "absence" with nil.</strong> Pointers can be <code>nil</code>, which is useful for optional values or "not found" patterns.
+    <pre>
+func findRecord(id int) *Record {
+    // returns nil if not found
+}</pre>
+    </li>
+    <li><strong>Interface satisfaction with pointer receivers.</strong> If a method has a pointer receiver, only a pointer to that type satisfies the interface — not a value.
+    <pre>
+type Saver interface {
+    Save() error
+}
+
+func (d *Document) Save() error {
+    // pointer receiver — only *Document satisfies Saver
+    return nil
+}</pre>
+    </li>
+</ul>
+
+<h4>❌ Avoid Pointers When:</h4>
+
+<ul>
+    <li><strong>The value is small.</strong> For basic types (<code>int</code>, <code>float64</code>, <code>bool</code>, <code>string</code>) or small structs (2–3 fields), just pass by value. The cost of copying is trivial, and values are simpler to reason about — no nil checks, no aliasing surprises.
+    <pre>
+// Don't do this — it's overkill
+func add(a *int, b *int) int {
+    return *a + *b
+}
+
+// Do this instead
+func add(a, b int) int {
+    return a + b
+}</pre>
+    </li>
+    <li><strong>You want immutability.</strong> If a function shouldn't modify the data, pass by value. The copy acts as a natural safeguard.
+    <pre>
+func printStudent(s Student) {
+    // can't accidentally modify the caller's student
+    fmt.Println(s.Name, s.Grade)
+}</pre>
+    </li>
+    <li><strong>Slices, maps, and channels.</strong> These types already contain internal pointers. Passing them by value shares the underlying data. No need to pass <code>*[]int</code> or <code>*map[string]int</code> unless you need to reslice/replace the map itself.</li>
+</ul>
+
+<div class="note">
+    A useful rule of thumb: <strong>if in doubt, start with values.</strong> Only switch to pointers when you have a specific reason (modification, large data, nil semantics). Overusing pointers adds complexity (nil checks, aliasing bugs) without always providing a benefit. Go's philosophy is simplicity — embrace it.
+</div>
+
+<!-- ==================== SUMMARY ==================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>A <strong>pointer</strong> is a variable that stores the memory address of another variable, not the value itself.</li>
+        <li>The <code>&amp;</code> operator returns the address of a variable; the <code>*</code> operator dereferences a pointer (accesses the value at the address).</li>
+        <li>Pointer types are declared with <code>*T</code> — for example, <code>*int</code> is a "pointer to int".</li>
+        <li>Go passes everything by value. To modify a variable inside a function, pass a <strong>pointer</strong> to it.</li>
+        <li>The <code>new(T)</code> function allocates memory for type <code>T</code>, initializes it to its zero value, and returns a <code>*T</code>.</li>
+        <li>The composite literal approach <code>&amp;T{}</code> is more idiomatic than <code>new(T)</code> in most cases.</li>
+        <li><strong>Go does not support pointer arithmetic</strong> — no <code>p++</code>, no <code>p + 1</code>. This is a deliberate safety feature.</li>
+        <li>Struct fields can be accessed through a pointer using the dot operator directly (<code>p.Name</code>) — Go automatically dereferences.</li>
+        <li>Slices, maps, and channels already contain internal pointers, so passing them by value shares the underlying data.</li>
+        <li>An uninitialized pointer is <code>nil</code>. Dereferencing a nil pointer causes a <strong>panic</strong>.</li>
+        <li>Always check for <code>nil</code> before dereferencing a pointer from an external source.</li>
+        <li>Use pointers for: modifying originals, large structs, optional/nil semantics. Avoid for: small values, when immutability is desired.</li>
+    </ul>
+</div>
+
+<!-- ==================== EXERCISES ==================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is a pointer? How is it different from a regular variable?</li>
+        <li>Explain the roles of the <code>&amp;</code> and <code>*</code> operators in Go. Give an example of each.</li>
+        <li>Why does Go pass everything by value? How do pointers help us work around this?</li>
+        <li>What is the difference between <code>new(int)</code> and <code>var x int</code>? When would you use <code>new()</code>?</li>
+        <li>Why did Go's designers remove pointer arithmetic? What problems does this prevent?</li>
+        <li>Why don't you usually need to pass a pointer to a slice when calling a function? When <em>would</em> you need to?</li>
+        <li>What is a nil pointer? What happens if you try to dereference one?</li>
+        <li>Explain the difference between <code>p.Name</code> and <code>(*p).Name</code> when <code>p</code> is a pointer to a struct. Are they equivalent?</li>
+        <li>When should you prefer passing by value over passing by pointer? Give two concrete scenarios.</li>
+        <li>What is the <code>unsafe</code> package? Why is it named that way, and when might you need it?</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+    <p>Each of the following Go programs contains an error. Identify the error and explain how to fix it.</p>
+
+    <ol>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    p := &amp;42
+    fmt.Println(*p)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func increment(n *int) {
+    n = n + 1
+}
+
+func main() {
+    x := 10
+    increment(&amp;x)
+    fmt.Println(x)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var p *int
+    *p = 100
+    fmt.Println(*p)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 5
+    var p *int
+    p = x
+    fmt.Println(*p)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    nums := [3]int{10, 20, 30}
+    p := &amp;nums[0]
+    p++
+    fmt.Println(*p)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func double(n *int) {
+    *n *= 2
+}
+
+func main() {
+    double(&amp;10)
+    fmt.Println("Done")
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Book struct {
+    Title  string
+    Pages  int
+}
+
+func main() {
+    var b *Book
+    fmt.Println(b.Title)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func swap(a *int, b *int) {
+    a, b = b, a
+}
+
+func main() {
+    x, y := 10, 20
+    swap(&amp;x, &amp;y)
+    fmt.Println(x, y)
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[C] Predict the Output</h4>
+    <p>What will each of the following programs print?</p>
+
+    <ol>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := 10
+    b := &amp;a
+    c := &amp;a
+
+    *b = 20
+    fmt.Println(a, *b, *c)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func modify(p *int) {
+    *p = *p + 5
+}
+
+func main() {
+    x := 10
+    modify(&amp;x)
+    modify(&amp;x)
+    fmt.Println(x)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 100
+    p := &amp;x
+    q := p  // q points to the same address as p
+
+    *q = 200
+    fmt.Println(x, *p, *q)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    p := new(int)
+    q := new(int)
+
+    *p = 7
+    *q = *p
+
+    *p = 99
+    fmt.Println(*p, *q)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Point struct {
+    X, Y int
+}
+
+func moveRight(p *Point) {
+    p.X += 10
+}
+
+func main() {
+    pt := Point{3, 4}
+    moveRight(&amp;pt)
+    moveRight(&amp;pt)
+    fmt.Println(pt)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 3}
+    p := &amp;s[1]
+    *p = 99
+    fmt.Println(s)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := 5
+    b := 10
+    p := &amp;a
+
+    fmt.Println(*p)
+    p = &amp;b
+    fmt.Println(*p)
+    *p = 30
+    fmt.Println(a, b)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func zero(p *[3]int) {
+    for i := range p {
+        p[i] = 0
+    }
+}
+
+func main() {
+    arr := [3]int{7, 8, 9}
+    zero(&amp;arr)
+    fmt.Println(arr)
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Write a function <code>swap(a, b *int)</code> that swaps the values of two integers using pointers. Test it in <code>main()</code> with at least two pairs of values.</li>
+        <li>Write a function <code>maxPtr(a, b *int) *int</code> that takes two integer pointers and returns a pointer to the larger value. Test it and print the result using dereference.</li>
+        <li>Define a struct <code>Rectangle</code> with fields <code>Width</code> and <code>Height</code>. Write a function <code>scale(r *Rectangle, factor int)</code> that multiplies both dimensions by the given factor. Print the rectangle before and after scaling.</li>
+        <li>Write a function <code>setToZero(p *int)</code> that sets the pointed-to value to zero. Use it to zero out three different variables and print their values before and after.</li>
+        <li>Define a struct <code>Node</code> for a singly linked list with fields <code>Value int</code> and <code>Next *Node</code>. Create a linked list of three nodes manually (no loops) and write a function <code>printList(head *Node)</code> that traverses and prints all values.</li>
+        <li>Write a function <code>appendToSlice(sp *[]int, val int)</code> that appends a value to a slice through a pointer. Demonstrate that without the pointer, the caller doesn't see the new element after append triggers a reallocation.</li>
+        <li>Write a function <code>findFirst(nums []int, target int) *int</code> that returns a pointer to the first occurrence of <code>target</code> in the slice, or <code>nil</code> if not found. In <code>main()</code>, check for nil before printing the result.</li>
+        <li>Define a struct <code>BankAccount</code> with fields <code>Holder string</code> and <code>Balance float64</code>. Write methods <code>Deposit(amount float64)</code> and <code>Withdraw(amount float64) error</code> with pointer receivers. Create an account, perform some transactions, and print the final balance.</li>
+        <li>Write a program that creates an integer variable and two pointers — both pointing to the same variable. Modify the variable through one pointer and verify the change is visible through the other pointer and the original variable. Print all three values at each step.</li>
+        <li>Write a function <code>reverseInPlace(nums *[5]int)</code> that reverses a 5-element array using a pointer. (Hint: use indexing through the pointer, no slices allowed.) Print the array before and after.</li>
+    </ol>
+</div>
+
+<!-- ==================== CHAPTER NAV ==================== -->
+
+<div class="chapter-nav">
+    <a href="chapter5.html">← Previous: Functions</a>
+    <a href="chapter7.html">Next: Arrays and Slices →</a>
+</div>
+
+<div class="footer">
+    <p>no-mind — Go Programming for the Absolute Beginner</p>
+    <p>Go programming for the absolute beginner — no prior knowledge needed.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

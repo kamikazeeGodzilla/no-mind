@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 8: Arrays — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 8</span>
+    <h2>Arrays</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What are Arrays</li>
+        <li>A Simple Program Using Array</li>
+        <li>Array Initialization</li>
+        <li>Bounds Checking</li>
+        <li>Iterating Over Arrays</li>
+        <li>Passing Arrays to Functions</li>
+        <li>Comparing Arrays</li>
+        <li>Multidimensional Arrays</li>
+        <li>The len() Function</li>
+        <li>Arrays vs Slices Preview</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHAT ARE ARRAYS                -->
+<!-- ============================== -->
+
+<h3>What are Arrays</h3>
+
+<p><span class="drop-cap">I</span>magine you're standing in front of a row of numbered lockers at a train station. Locker 0, Locker 1, Locker 2, and so on. Each locker is the same size, each one holds the same type of thing (say, a suitcase), and you can open any locker if you know its number. That, my friend, is an array — a row of numbered boxes, all the same size, each holding the same type of item.</p>
+
+<p>In Go, an <strong>array</strong> is a fixed-size, ordered collection of elements, all of the same type. When you declare an array, you tell Go two things: how many elements it will hold, and what type each element will be. That's it. No negotiation, no flexibility. The size is baked in at compile time and can never change. An array of 5 integers will always have exactly 5 integers — no more, no less.</p>
+
+<p>Here's how you declare one:</p>
+
+<pre>
+var marks [5]int
+</pre>
+
+<p>This creates an array called <code>marks</code> that can hold exactly 5 integers. Think of it as reserving 5 lockers, each labeled with a number from 0 to 4.</p>
+
+<p>Now here's something wonderful about Go — when you declare an array without initializing it, Go doesn't leave garbage values lying around (looking at you, C). Every element is automatically set to the <strong>zero value</strong> of its type. For <code>int</code>, that's <code>0</code>. For <code>string</code>, it's <code>""</code>. For <code>bool</code>, it's <code>false</code>. It's like every locker comes with a complimentary empty suitcase.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var nums [5]int
+    fmt.Println(nums)
+}
+</pre>
+
+<div class="output">
+[0 0 0 0 0]
+</div>
+
+<p>Clean, predictable, and safe. No surprises, no random memory garbage. Just zeros. Go treats you like an adult but also makes sure you don't trip over the furniture.</p>
+
+<div class="note">
+    In Go, the size of an array is part of its type. This means <code>[5]int</code> and <code>[10]int</code> are completely different types — you can't assign one to the other any more than you can pour a swimming pool into a bathtub.
+</div>
+
+<!-- ============================== -->
+<!-- A SIMPLE PROGRAM USING ARRAY   -->
+<!-- ============================== -->
+
+<h3>A Simple Program Using Array</h3>
+
+<p>Let's write a program that stores 5 student marks and prints them. Simple enough to understand, practical enough to be useful — the programming equivalent of learning to boil water before attempting a soufflé.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var marks [5]int
+
+    marks[0] = 85
+    marks[1] = 92
+    marks[2] = 78
+    marks[3] = 95
+    marks[4] = 88
+
+    fmt.Println("Student marks:")
+    fmt.Println("Student 1:", marks[0])
+    fmt.Println("Student 2:", marks[1])
+    fmt.Println("Student 3:", marks[2])
+    fmt.Println("Student 4:", marks[3])
+    fmt.Println("Student 5:", marks[4])
+
+    // Calculate average
+    total := 0
+    for i := 0; i < 5; i++ {
+        total += marks[i]
+    }
+    avg := float64(total) / 5.0
+    fmt.Printf("Average marks: %.2f\n", avg)
+}
+</pre>
+
+<div class="output">
+Student marks:
+Student 1: 85
+Student 2: 92
+Student 3: 78
+Student 4: 95
+Student 5: 88
+Average marks: 87.60
+</div>
+
+<p>A few things to notice here. Array indexing in Go starts at <strong>0</strong>, not 1. The first element is <code>marks[0]</code>, the second is <code>marks[1]</code>, and the last one is <code>marks[4]</code> — not <code>marks[5]</code>. This is the universal convention in almost every programming language (except for a few rebels like Lua and Fortran). If you come from a math background where counting starts at 1, this will annoy you for about a week. Then it becomes second nature.</p>
+
+<p>You access individual elements using the index in square brackets — <code>marks[2]</code> gives you the third element. Think of the index as the offset from the beginning: the first element is 0 steps away, the second is 1 step away, and so on.</p>
+
+<div class="tip">
+    Always remember: for an array of size <code>n</code>, valid indices go from <code>0</code> to <code>n-1</code>. If your array has 5 elements, the last valid index is 4. Trying to access index 5 is like trying to open Locker 6 in a row of 5 lockers — it doesn't exist, and Go will let you know in the most dramatic way possible (a runtime panic).
+</div>
+
+<!-- ============================== -->
+<!-- ARRAY INITIALIZATION           -->
+<!-- ============================== -->
+
+<h3>Array Initialization</h3>
+
+<p>Assigning values one-by-one like we did above works, but it's tedious. Imagine initializing an array of 100 elements that way — you'd develop repetitive strain injury before reaching index 50. Thankfully, Go gives us several elegant ways to initialize arrays at the time of declaration.</p>
+
+<h4>Full Initialization</h4>
+
+<p>Provide all the values in curly braces:</p>
+
+<pre>
+var marks = [5]int{85, 92, 78, 95, 88}
+</pre>
+
+<p>Or using the short declaration syntax:</p>
+
+<pre>
+marks := [5]int{85, 92, 78, 95, 88}
+</pre>
+
+<h4>Let the Compiler Count</h4>
+
+<p>If you're providing all the values anyway, why bother counting them? Use <code>[...]</code> and let the compiler figure out the size:</p>
+
+<pre>
+marks := [...]int{85, 92, 78, 95, 88}
+</pre>
+
+<p>The compiler will determine that this is a <code>[5]int</code>. It's the programming equivalent of saying, "I've packed 5 shirts — you count them." Lazy? Maybe. Smart? Definitely.</p>
+
+<h4>Partial Initialization</h4>
+
+<p>You can initialize only some elements. The rest get their zero value:</p>
+
+<pre>
+marks := [5]int{85, 92}
+fmt.Println(marks) // [85 92 0 0 0]
+</pre>
+
+<p>Here, only the first two elements get values. The remaining three are set to 0. This is useful when you know some values upfront but plan to fill in the rest later.</p>
+
+<h4>Index-Based Initialization</h4>
+
+<p>This is the really cool one. You can specify exactly which indices get which values:</p>
+
+<pre>
+marks := [5]int{0: 85, 4: 99}
+fmt.Println(marks) // [85 0 0 0 99]
+</pre>
+
+<p>Only indices 0 and 4 are initialized; everything else is zero. This is fantastic when you have a sparse array — mostly empty with a few specific values. Like a parking lot with only two cars.</p>
+
+<p>Let's see all these methods in action:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Method 1: Full initialization
+    a := [5]int{10, 20, 30, 40, 50}
+
+    // Method 2: Compiler counts
+    b := [...]string{"Go", "is", "awesome"}
+
+    // Method 3: Partial initialization
+    c := [5]float64{3.14, 2.71}
+
+    // Method 4: Index-based
+    d := [5]int{1: 100, 3: 300}
+
+    fmt.Println("Full:    ", a)
+    fmt.Println("Auto:    ", b)
+    fmt.Println("Partial: ", c)
+    fmt.Println("Indexed: ", d)
+}
+</pre>
+
+<div class="output">
+Full:     [10 20 30 40 50]
+Auto:     [Go is awesome]
+Partial:  [3.14 2.71 0 0 0]
+Indexed:  [0 100 0 300 0]
+</div>
+
+<div class="trap">
+    Don't confuse <code>[5]int{1, 2, 3}</code> with <code>[...]int{1, 2, 3}</code>. The first gives you a <code>[5]int</code> (size 5, last two elements zero). The second gives you a <code>[3]int</code> (size 3, exactly fitting the values). The size is part of the type, so these are completely different animals!
+</div>
+
+<!-- ============================== -->
+<!-- BOUNDS CHECKING                -->
+<!-- ============================== -->
+
+<h3>Bounds Checking</h3>
+
+<p>If you've ever programmed in C, you know the horror. Access an index beyond the array's boundary, and C just... lets you. It happily hands you whatever garbage happens to be sitting in that memory location, potentially letting you corrupt memory, overwrite variables, or crash the program in mysterious ways three hours later. It's like a library that lets you check out books that don't exist — here's some random pages from behind the shelf, enjoy!</p>
+
+<p>Go says: absolutely not.</p>
+
+<p>Go performs <strong>runtime bounds checking</strong>. If you try to access an index that doesn't exist, Go panics immediately and tells you exactly what went wrong:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [3]int{10, 20, 30}
+    fmt.Println(arr[5]) // PANIC!
+}
+</pre>
+
+<div class="output">
+goroutine 1 [running]:
+main.main()
+    /tmp/main.go:7 +0x1d
+exit status 2
+runtime error: index out of range [5] with length 3
+</div>
+
+<p>The error message is crystal clear: "You tried to access index 5, but the array only has 3 elements. What were you thinking?" Go catches the bug right where it happens instead of letting it silently corrupt your program. This is a huge win for safety.</p>
+
+<p>If the compiler can detect the out-of-bounds access at compile time, it won't even let you build the program:</p>
+
+<pre>
+arr := [3]int{10, 20, 30}
+arr[10] = 42 // Compile error: index 10 out of bounds [0:3]
+</pre>
+
+<div class="note">
+    Go's bounds checking does come with a tiny performance cost — the runtime has to verify every array access. But in practice, this cost is negligible, and the safety you get in return is priceless. A program that crashes with a clear error message is infinitely better than one that silently corrupts data and produces wrong results.
+</div>
+
+<!-- ============================== -->
+<!-- ITERATING OVER ARRAYS          -->
+<!-- ============================== -->
+
+<h3>Iterating Over Arrays</h3>
+
+<p>Processing every element in an array is one of the most common things you'll do in programming. You've got 100 student marks? You'll want to loop through all of them to calculate averages, find the highest score, or count how many students failed. Go gives you two clean ways to do this.</p>
+
+<h4>Using a Traditional for Loop</h4>
+
+<p>The classic approach — use an index variable and count from 0 to the last element:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    fruits := [4]string{"Apple", "Banana", "Cherry", "Date"}
+
+    for i := 0; i < len(fruits); i++ {
+        fmt.Printf("Index %d: %s\n", i, fruits[i])
+    }
+}
+</pre>
+
+<div class="output">
+Index 0: Apple
+Index 1: Banana
+Index 2: Cherry
+Index 3: Date
+</div>
+
+<p>Notice that we used <code>len(fruits)</code> instead of hardcoding <code>4</code>. This is a good habit — if you ever change the array size, the loop adapts automatically. Hardcoding is the programming equivalent of writing your phone number on a bathroom wall — it works, but it's fragile and slightly embarrassing.</p>
+
+<h4>Using range</h4>
+
+<p>Go's <code>range</code> keyword is the idiomatic way to iterate over arrays (and slices, maps, strings, and channels). It's cleaner, more readable, and less error-prone:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    fruits := [4]string{"Apple", "Banana", "Cherry", "Date"}
+
+    for index, value := range fruits {
+        fmt.Printf("Index %d: %s\n", index, value)
+    }
+}
+</pre>
+
+<div class="output">
+Index 0: Apple
+Index 1: Banana
+Index 2: Cherry
+Index 3: Date
+</div>
+
+<p>The <code>range</code> keyword returns two values on each iteration: the <strong>index</strong> and a <strong>copy of the value</strong> at that index. If you don't need one of them, use the blank identifier <code>_</code>:</p>
+
+<pre>
+// Only need values, not indices
+for _, fruit := range fruits {
+    fmt.Println(fruit)
+}
+
+// Only need indices, not values
+for i := range fruits {
+    fmt.Println(i)
+}
+</pre>
+
+<div class="trap">
+    The value returned by <code>range</code> is a <strong>copy</strong>, not a reference to the original element. If you modify the loop variable, it won't change the array. To modify array elements in a loop, use the index: <code>fruits[i] = "Mango"</code>.
+</div>
+
+<!-- ============================== -->
+<!-- PASSING ARRAYS TO FUNCTIONS    -->
+<!-- ============================== -->
+
+<h3>Passing Arrays to Functions</h3>
+
+<p>Here's where Go throws a curveball that catches many C programmers off guard. In C, when you pass an array to a function, you're really passing a pointer to the first element — the function can modify the original array. It's efficient but dangerous, like handing someone the keys to your house.</p>
+
+<p>In Go, arrays are <strong>values</strong>. When you pass an array to a function, Go copies the <em>entire</em> array. The function gets its own private copy and can do whatever it wants with it — the original array remains untouched. It's like photocopying a document before handing it over. Safe? Yes. Efficient? Well...</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func tryToModify(arr [5]int) {
+    arr[0] = 999
+    fmt.Println("Inside function:", arr)
+}
+
+func main() {
+    original := [5]int{1, 2, 3, 4, 5}
+    tryToModify(original)
+    fmt.Println("After function call:", original)
+}
+</pre>
+
+<div class="output">
+Inside function: [999 2 3 4 5]
+After function call: [1 2 3 4 5]
+</div>
+
+<p>See that? The function changed <code>arr[0]</code> to 999, but the original array is completely unaffected. The function was working on a copy the whole time. It's like shouting at a photocopy of someone's face — satisfying perhaps, but ultimately ineffective.</p>
+
+<p>This is safe, but there's an obvious problem: copying a large array every time you call a function is expensive. Imagine passing an array of a million elements — that's a million integers being copied every single time. Your CPU would file a complaint.</p>
+
+<p>If you want the function to modify the original, you can pass a <strong>pointer</strong> to the array:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func modifyForReal(arr *[5]int) {
+    arr[0] = 999
+}
+
+func main() {
+    original := [5]int{1, 2, 3, 4, 5}
+    modifyForReal(&original)
+    fmt.Println("After function call:", original)
+}
+</pre>
+
+<div class="output">
+After function call: [999 2 3 4 5]
+</div>
+
+<p>Now it works! But passing pointers to arrays is considered unidiomatic in Go. The proper Go way is to use <strong>slices</strong> (which we'll cover in the next chapter). Slices are lightweight references to arrays and don't have this copying problem. In fact, the copy-on-pass behavior of arrays is one of the main reasons slices were invented.</p>
+
+<div class="tip">
+    If you find yourself passing arrays to functions regularly, stop and ask yourself: "Should this be a slice instead?" The answer is almost always yes. Arrays in Go are the foundation upon which slices are built, but in everyday code, slices steal the show.
+</div>
+
+<!-- ============================== -->
+<!-- COMPARING ARRAYS               -->
+<!-- ============================== -->
+
+<h3>Comparing Arrays</h3>
+
+<p>Here's a pleasant surprise: in Go, you can compare two arrays of the same type using <code>==</code> and <code>!=</code>. The comparison checks if all corresponding elements are equal. No loops needed, no custom comparison functions — just a simple, clean equality check.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := [3]int{1, 2, 3}
+    b := [3]int{1, 2, 3}
+    c := [3]int{1, 2, 4}
+
+    fmt.Println("a == b:", a == b)
+    fmt.Println("a == c:", a == c)
+    fmt.Println("a != c:", a != c)
+}
+</pre>
+
+<div class="output">
+a == b: true
+a == c: false
+a != c: true
+</div>
+
+<p>This is remarkably convenient. In many languages, comparing arrays or lists requires writing a loop or calling a special function. Go just lets you use <code>==</code>. It's like being able to compare two shopping lists by just laying them side by side.</p>
+
+<p>There are two rules, though:</p>
+<ol>
+    <li>Both arrays must have the <strong>same type</strong> (same size and same element type). You can't compare a <code>[3]int</code> with a <code>[5]int</code> — they're different types entirely.</li>
+    <li>The element type must be <strong>comparable</strong>. Arrays of <code>int</code>, <code>string</code>, <code>bool</code>, etc., are fine. Arrays of slices or maps are not (because slices and maps themselves aren't comparable).</li>
+</ol>
+
+<div class="note">
+    Fun fact: slices cannot be compared with <code>==</code> (except to <code>nil</code>). So arrays actually have an advantage here! It's one of the few situations where arrays are more convenient than slices. Enjoy it while it lasts.
+</div>
+
+<!-- ============================== -->
+<!-- MULTIDIMENSIONAL ARRAYS        -->
+<!-- ============================== -->
+
+<h3>Multidimensional Arrays</h3>
+
+<p>So far we've been dealing with one-dimensional arrays — a single row of lockers. But what if you need a grid? Think of a chessboard (8×8), a tic-tac-toe board (3×3), or a spreadsheet with rows and columns. For these, you need <strong>multidimensional arrays</strong>.</p>
+
+<p>A 2D array is simply an array of arrays. Here's how you declare one:</p>
+
+<pre>
+var matrix [3][3]int
+</pre>
+
+<p>This creates a 3×3 grid of integers — 3 rows, each containing 3 columns. Think of it as 3 rows of lockers, each row having 3 lockers. To access a specific element, you use two indices: <code>matrix[row][column]</code>.</p>
+
+<h4>Initializing a 2D Array</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    matrix := [3][3]int{
+        {1, 2, 3},
+        {4, 5, 6},
+        {7, 8, 9},
+    }
+
+    // Access individual element
+    fmt.Println("Element at [1][2]:", matrix[1][2]) // Row 1, Col 2 = 6
+
+    // Print entire matrix
+    for i := 0; i < 3; i++ {
+        for j := 0; j < 3; j++ {
+            fmt.Printf("%d ", matrix[i][j])
+        }
+        fmt.Println()
+    }
+}
+</pre>
+
+<div class="output">
+Element at [1][2]: 6
+1 2 3
+4 5 6
+7 8 9
+</div>
+
+<p>Note the trailing comma after the last row <code>{7, 8, 9},</code>. In Go, if the closing brace is on a separate line, the last element must have a trailing comma. This is actually a great feature — it makes adding and removing rows easy without worrying about comma placement. It's one of those small design decisions that saves you hours of debugging.</p>
+
+<h4>Iterating Over a 2D Array with range</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    matrix := [3][3]int{
+        {1, 2, 3},
+        {4, 5, 6},
+        {7, 8, 9},
+    }
+
+    for i, row := range matrix {
+        for j, val := range row {
+            fmt.Printf("matrix[%d][%d] = %d  ", i, j, val)
+        }
+        fmt.Println()
+    }
+}
+</pre>
+
+<div class="output">
+matrix[0][0] = 1  matrix[0][1] = 2  matrix[0][2] = 3
+matrix[1][0] = 4  matrix[1][1] = 5  matrix[1][2] = 6
+matrix[2][0] = 7  matrix[2][1] = 8  matrix[2][2] = 9
+</div>
+
+<h4>Example: Matrix Addition</h4>
+
+<p>Let's do something actually useful — add two 2×3 matrices:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := [2][3]int{
+        {1, 2, 3},
+        {4, 5, 6},
+    }
+    b := [2][3]int{
+        {10, 20, 30},
+        {40, 50, 60},
+    }
+
+    var result [2][3]int
+
+    for i := range a {
+        for j := range a[i] {
+            result[i][j] = a[i][j] + b[i][j]
+        }
+    }
+
+    fmt.Println("Matrix A:")
+    for _, row := range a {
+        fmt.Println(row)
+    }
+
+    fmt.Println("Matrix B:")
+    for _, row := range b {
+        fmt.Println(row)
+    }
+
+    fmt.Println("A + B:")
+    for _, row := range result {
+        fmt.Println(row)
+    }
+}
+</pre>
+
+<div class="output">
+Matrix A:
+[1 2 3]
+[4 5 6]
+Matrix B:
+[10 20 30]
+[40 50 60]
+A + B:
+[11 22 33]
+[44 55 66]
+</div>
+
+<div class="tip">
+    Go doesn't have built-in matrix operations like NumPy in Python. For serious linear algebra work, you'd use a library. But for understanding how arrays work under the hood, implementing matrix operations manually is excellent practice.
+</div>
+
+<!-- ============================== -->
+<!-- THE len() FUNCTION             -->
+<!-- ============================== -->
+
+<h3>The len() Function</h3>
+
+<p>Go's built-in <code>len()</code> function returns the number of elements in an array. Simple, useful, and you've already seen it in our iteration examples:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    primes := [...]int{2, 3, 5, 7, 11}
+    names := [3]string{"Alice", "Bob", "Charlie"}
+
+    fmt.Println("Number of primes:", len(primes))   // 5
+    fmt.Println("Number of names:", len(names))     // 3
+}
+</pre>
+
+<div class="output">
+Number of primes: 5
+Number of names: 3
+</div>
+
+<p>For arrays, <code>len()</code> always returns the size you declared — it's known at compile time and never changes. There's no concept of "used" vs "unused" slots like in some languages. A <code>[5]int</code> always has length 5, whether you've put values in all five slots or not.</p>
+
+<p>For multidimensional arrays, <code>len()</code> returns the length of the outermost dimension:</p>
+
+<pre>
+matrix := [3][4]int{}
+fmt.Println(len(matrix))    // 3 (number of rows)
+fmt.Println(len(matrix[0])) // 4 (number of columns)
+</pre>
+
+<div class="note">
+    Since array sizes are compile-time constants in Go, the compiler can often optimize <code>len()</code> calls on arrays into constant values. There's zero runtime overhead — it's as if you wrote the number yourself.
+</div>
+
+<!-- ============================== -->
+<!-- ARRAYS VS SLICES PREVIEW       -->
+<!-- ============================== -->
+
+<h3>Arrays vs Slices Preview</h3>
+
+<p>By now, you might be wondering: if arrays are fixed-size, can't be resized, get copied entirely when passed to functions, and require you to know the size at compile time... when would you actually use them?</p>
+
+<p>The honest answer: <strong>rarely</strong>.</p>
+
+<p>In practice, Go programmers overwhelmingly use <strong>slices</strong> instead of arrays. Slices are built on top of arrays but are dynamic, flexible, and passed by reference (sort of). They are to arrays what smartphones are to landlines — technically built on the same foundation, but far more versatile and used 99% of the time.</p>
+
+<p>Here's a quick comparison to whet your appetite:</p>
+
+<table>
+    <tr>
+        <th>Feature</th>
+        <th>Array</th>
+        <th>Slice</th>
+    </tr>
+    <tr>
+        <td>Size</td>
+        <td>Fixed at compile time</td>
+        <td>Dynamic, can grow and shrink</td>
+    </tr>
+    <tr>
+        <td>Type includes size</td>
+        <td>Yes — <code>[5]int ≠ [3]int</code></td>
+        <td>No — <code>[]int</code> works for any length</td>
+    </tr>
+    <tr>
+        <td>Passed to functions</td>
+        <td>Copied entirely (value semantics)</td>
+        <td>Reference-like (header copied, data shared)</td>
+    </tr>
+    <tr>
+        <td>Comparable with <code>==</code></td>
+        <td>Yes</td>
+        <td>No (except to <code>nil</code>)</td>
+    </tr>
+    <tr>
+        <td>Used in practice</td>
+        <td>Rarely</td>
+        <td>Almost always</td>
+    </tr>
+</table>
+
+<p>So why did we spend an entire chapter on arrays? Because <strong>you can't understand slices without understanding arrays</strong>. Slices are a view into an underlying array. Every slice has an array behind it, working quietly in the background like the engine in a car. Understanding arrays gives you the mental model you need to wield slices effectively.</p>
+
+<p>When <em>should</em> you use arrays? A few legitimate cases:</p>
+<ul>
+    <li>When the size is truly fixed and known (e.g., RGB color = <code>[3]byte</code>, IPv4 address = <code>[4]byte</code>, SHA-256 hash = <code>[32]byte</code>)</li>
+    <li>When you want value semantics (copying the data, not sharing it)</li>
+    <li>When you need to use them as map keys (slices can't be map keys, but arrays can!)</li>
+</ul>
+
+<div class="tip">
+    Think of this chapter as learning the foundation. Chapter 9 is where we build the house. If arrays are the brick, slices are the building. Get ready — things are about to get a lot more interesting.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>An array is a <strong>fixed-size, ordered collection</strong> of elements of the same type.</li>
+        <li>Declaration: <code>var arr [5]int</code>. The size is part of the type.</li>
+        <li>Arrays are <strong>zero-initialized</strong> — no garbage values.</li>
+        <li>Indexing starts at <strong>0</strong>. The last valid index is <code>len(arr) - 1</code>.</li>
+        <li>Initialize with literals: <code>[5]int{1, 2, 3, 4, 5}</code>, with <code>[...]</code> to auto-count, with partial values, or with index-based syntax.</li>
+        <li>Go performs <strong>runtime bounds checking</strong> — out-of-range access causes a panic, not silent corruption.</li>
+        <li>Iterate with a traditional <code>for</code> loop or idiomatically with <code>range</code>.</li>
+        <li><code>range</code> returns <strong>(index, copy of value)</strong>. Modifying the value variable doesn't change the array.</li>
+        <li>Arrays have <strong>value semantics</strong> — passing to a function copies the entire array.</li>
+        <li>Use pointers (<code>*[N]T</code>) to avoid copying, but slices are the preferred approach.</li>
+        <li>Arrays of the same type and size can be compared with <code>==</code> and <code>!=</code>.</li>
+        <li>Multidimensional arrays are arrays of arrays: <code>[3][3]int</code>.</li>
+        <li><code>len()</code> returns the array's size, which is always known at compile time.</li>
+        <li>In practice, <strong>slices are preferred over arrays</strong> for almost all use cases. Arrays are the foundation; slices are the building.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                      -->
+<!-- ============================== -->
+
+<div class="exercise">
+
+<h3>Exercise</h3>
+
+<!-- Section A: Theory Questions -->
+<h4>[A] Theory Questions</h4>
+<ol>
+    <li>What is an array in Go? How does it differ from arrays in C?</li>
+    <li>Why is the size of an array considered part of its type in Go? What consequences does this have?</li>
+    <li>Explain zero-value initialization for arrays. What is the zero value for arrays of type <code>int</code>, <code>string</code>, <code>bool</code>, and <code>float64</code>?</li>
+    <li>What is the difference between <code>[5]int{1, 2, 3}</code> and <code>[...]int{1, 2, 3}</code>?</li>
+    <li>What happens when you try to access an array element with an index that is out of bounds? How does Go handle this differently from C?</li>
+    <li>Explain why passing an array to a function in Go is different from passing an array to a function in C. What are the performance implications?</li>
+    <li>Can you compare two arrays using <code>==</code> in Go? Under what conditions? Can you do the same with slices?</li>
+    <li>What does the <code>range</code> keyword return when used with an array? Why should you be careful about modifying the loop variable?</li>
+    <li>Give three real-world scenarios where using a fixed-size array is more appropriate than a slice.</li>
+    <li>What is the output of <code>len()</code> for a <code>[3][4]int</code> array? How would you get the number of columns?</li>
+</ol>
+
+<!-- Section B: Find the Errors -->
+<h4>[B] Find the Errors</h4>
+
+<p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var arr [5]int
+    arr[5] = 100
+    fmt.Println(arr)
+}
+</pre>
+
+<p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := [3]int{1, 2, 3}
+    b := [5]int{1, 2, 3, 4, 5}
+    fmt.Println(a == b)
+}
+</pre>
+
+<p><strong>3.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [4]int{1, 2, 3, 4, 5}
+    fmt.Println(arr)
+}
+</pre>
+
+<p><strong>4.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [...]int{10, 20, 30}
+    arr[3] = 40
+    fmt.Println(arr)
+}
+</pre>
+
+<p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func double(arr [3]int) {
+    for i := range arr {
+        arr[i] *= 2
+    }
+}
+
+func main() {
+    nums := [3]int{1, 2, 3}
+    double(nums)
+    fmt.Println(nums) // Expects [2 4 6]
+}
+</pre>
+
+<p><strong>6.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var matrix [2][3]int
+    matrix[0] = {1, 2, 3}
+    fmt.Println(matrix)
+}
+</pre>
+
+<p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [3]int{1, 2, 3}
+    for i := 1; i <= len(arr); i++ {
+        fmt.Println(arr[i])
+    }
+}
+</pre>
+
+<!-- Section C: Predict the Output -->
+<h4>[C] Predict the Output</h4>
+
+<p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [5]int{2: 42}
+    fmt.Println(arr)
+}
+</pre>
+
+<p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := [3]int{1, 2, 3}
+    b := a
+    b[0] = 99
+    fmt.Println(a)
+    fmt.Println(b)
+}
+</pre>
+
+<p><strong>3.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [...]string{"Go", "is", "fun"}
+    fmt.Println(len(arr))
+    fmt.Printf("%T\n", arr)
+}
+</pre>
+
+<p><strong>4.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := [3]int{10, 20, 30}
+    y := [3]int{10, 20, 30}
+    z := [3]int{10, 20, 31}
+    fmt.Println(x == y)
+    fmt.Println(x == z)
+}
+</pre>
+
+<p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [4]int{10, 20, 30, 40}
+    for i, v := range arr {
+        fmt.Println(i + v)
+    }
+}
+</pre>
+
+<p><strong>6.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func modify(arr [3]int) [3]int {
+    arr[0] = 100
+    return arr
+}
+
+func main() {
+    original := [3]int{1, 2, 3}
+    changed := modify(original)
+    fmt.Println(original)
+    fmt.Println(changed)
+}
+</pre>
+
+<p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    matrix := [2][2]int{{1, 2}, {3, 4}}
+    fmt.Println(matrix[0][1] + matrix[1][0])
+}
+</pre>
+
+<p><strong>8.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [5]int{1, 2, 3}
+    sum := 0
+    for _, v := range arr {
+        sum += v
+    }
+    fmt.Println(sum)
+}
+</pre>
+
+<!-- Section D: Programming Exercises -->
+<h4>[D] Programming Exercises</h4>
+<ol>
+    <li>Write a program that declares an array of 10 integers, accepts values from the user, and prints the <strong>sum</strong> and <strong>average</strong> of all elements.</li>
+    <li>Write a program to <strong>reverse</strong> the elements of an array in place (without using a second array). Print the array before and after reversal.</li>
+    <li>Write a program to find the <strong>maximum</strong> and <strong>minimum</strong> element in an array of 8 integers. Also print the index at which each occurs.</li>
+    <li>Write a program to <strong>search</strong> for a given element in an array (linear search). Print whether the element was found and at what index.</li>
+    <li>Write a program to <strong>sort</strong> an array of 10 integers in ascending order using Bubble Sort. Print the array after each pass to visualize the sorting process.</li>
+    <li>Write a program to <strong>count the frequency</strong> of each element in an array. For example, if the array is <code>{3, 5, 3, 2, 5, 5, 2}</code>, the output should show how many times each number appears.</li>
+    <li>Write a program to perform <strong>matrix multiplication</strong> of two 3×3 matrices. Display both input matrices and the result.</li>
+    <li>Write a program to find the <strong>transpose</strong> of a 3×3 matrix (rows become columns and vice versa). Print the original and transposed matrices.</li>
+    <li>Write a program that checks if a given array is a <strong>palindrome</strong> (reads the same forwards and backwards). For example, <code>{1, 2, 3, 2, 1}</code> is a palindrome.</li>
+    <li>Write a program to <strong>merge</strong> two sorted arrays into a third sorted array without using any built-in sort function. (<em>Hint: use two pointers.</em>)</li>
+    <li>Write a program to <strong>rotate</strong> an array to the left by <code>k</code> positions. For example, rotating <code>{1, 2, 3, 4, 5}</code> left by 2 gives <code>{3, 4, 5, 1, 2}</code>.</li>
+    <li>Write a program that accepts a 4×4 matrix and prints the sum of each row, each column, and both diagonals. (<em>Bonus: check if it's a magic square!</em>)</li>
+</ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter7.html">← Chapter 7</a>
+    <a href="chapter9.html">Chapter 9: Slices →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 8: Arrays</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

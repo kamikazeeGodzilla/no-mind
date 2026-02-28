@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 2: The Decision Control Structure — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 2</span>
+    <h2>The Decision Control Structure</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Decisions! Decisions!</li>
+        <li>The <code>if</code> Statement</li>
+        <li>Multiple Statements within <code>if</code></li>
+        <li>The <code>if-else</code> Statement</li>
+        <li>Nested <code>if-else</code>s</li>
+        <li>The <code>if-else if-else</code> Ladder</li>
+        <li>Short Variable Declaration in <code>if</code></li>
+        <li>Use of Logical Operators</li>
+        <li>The <code>!</code> Operator</li>
+        <li>Hierarchy of Operators Revisited</li>
+        <li>A Word of Caution</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ==================== Decisions! Decisions! ==================== -->
+
+<h3>Decisions! Decisions!</h3>
+
+<p class="drop-cap">In the real world, we are constantly making decisions. If the weather is fine, we'll go for a stroll. If the highway is jammed, we take a diversion. If you're hungry and it's past midnight, you order biryani (no judgement). If the boss is in a bad mood, you quietly keep working and avoid eye contact. Our entire life is a giant flowchart of "if this, then that." And guess what? Programs are no different.</p>
+
+<p>All the programs we wrote in Chapter 1 were sequential — they executed one statement after another, top to bottom, like a disciplined soldier marching in a straight line. But real-world problems don't work that way. Sometimes you need the program to take one path if a condition is true and a completely different path if it's false. That's where the <strong>decision control structure</strong> comes in.</p>
+
+<p>In Go, the primary tool for making decisions is the <code>if</code> statement. But like a Swiss Army knife, it comes in several flavors — plain <code>if</code>, <code>if-else</code>, <code>if-else if-else</code> ladders, and even a fancy version with short variable declarations. Let's dig into all of them.</p>
+
+<!-- ==================== The if Statement ==================== -->
+
+<h3>The if Statement</h3>
+
+<p>The <code>if</code> statement is the simplest decision-making statement. It says: "If this condition is true, do this thing." That's it. No drama. The general form of <code>if</code> in Go is:</p>
+
+<pre>if condition {
+    // do something
+}</pre>
+
+<p>Notice something different from C or Java? <strong>There are no parentheses around the condition!</strong> Go's designers felt that parentheses around the condition were unnecessary visual clutter — like putting a frame around a sticky note. The braces <code>{ }</code>, however, are mandatory — even if there's only one statement inside. Go doesn't believe in optional braces. It's braces or nothing.</p>
+
+<p>Let's start with a simple example. We want to check whether a number entered by the user is positive.</p>
+
+<pre>// Example 2.1 — Check if a number is positive
+package main
+
+import "fmt"
+
+func main() {
+    var num int
+    fmt.Print("Enter a number: ")
+    fmt.Scan(&amp;num)
+
+    if num > 0 {
+        fmt.Println("The number is positive.")
+    }
+
+    fmt.Println("Program finished.")
+}</pre>
+
+<div class="output">Enter a number: 15
+The number is positive.
+Program finished.</div>
+
+<p>If the user enters a negative number or zero, the message "The number is positive." is skipped entirely. The program jumps straight to "Program finished." — like skipping the boring parts of a movie.</p>
+
+<p>Let's look at another practical example. A shopkeeper offers a 10% discount if the quantity purchased exceeds 1000 units.</p>
+
+<pre>// Example 2.2 — Discount calculation
+package main
+
+import "fmt"
+
+func main() {
+    var quantity int
+    var price, totalCost float64
+
+    fmt.Print("Enter quantity: ")
+    fmt.Scan(&amp;quantity)
+    fmt.Print("Enter price per unit: ")
+    fmt.Scan(&amp;price)
+
+    totalCost = float64(quantity) * price
+
+    if quantity > 1000 {
+        totalCost = totalCost * 0.90  // 10% discount
+        fmt.Println("You get a 10% discount!")
+    }
+
+    fmt.Printf("Total cost: ₹%.2f\n", totalCost)
+}</pre>
+
+<div class="output">Enter quantity: 1500
+Enter price per unit: 25.50
+You get a 10% discount!
+Total cost: ₹34425.00</div>
+
+<div class="tip">
+    In Go, the opening brace <code>{</code> must be on the same line as the <code>if</code> keyword. Writing it on the next line is a <strong>compile error</strong>. Go's formatter (<code>gofmt</code>) enforces this style — so don't fight it!
+</div>
+
+<!-- ==================== Multiple Statements within if ==================== -->
+
+<h3>Multiple Statements within if</h3>
+
+<p>In many languages, if you want to execute multiple statements inside an <code>if</code>, you wrap them in braces. In Go, <strong>the braces are always there</strong> — they are mandatory even for a single statement. This means you never have to wonder "should I add braces or not?" Go made that decision for you. One less thing to lose sleep over.</p>
+
+<pre>// Example 2.3 — Multiple statements inside if
+package main
+
+import "fmt"
+
+func main() {
+    salary := 45000.0
+    bonus := 0.0
+
+    if salary > 40000 {
+        bonus = salary * 0.05
+        salary = salary + bonus
+        fmt.Println("Congratulations! You earned a bonus!")
+    }
+
+    fmt.Printf("Bonus: ₹%.2f\n", bonus)
+    fmt.Printf("Total salary: ₹%.2f\n", salary)
+}</pre>
+
+<div class="output">Congratulations! You earned a bonus!
+Bonus: ₹2250.00
+Total salary: ₹47250.00</div>
+
+<div class="trap">
+    In C, forgetting braces around multiple statements after <code>if</code> is a classic bug — only the first statement gets associated with the <code>if</code>, and the rest always execute. Go eliminates this trap entirely by making braces mandatory. Hurray for Go!
+</div>
+
+<!-- ==================== The if-else Statement ==================== -->
+
+<h3>The if-else Statement</h3>
+
+<p>The <code>if</code> statement says "do this if the condition is true." But what if we also want to do something when the condition is false? That's where <code>if-else</code> comes to the rescue. It's like standing at a fork in the road — you must go left or right. There's no standing still.</p>
+
+<pre>if condition {
+    // executed when condition is true
+} else {
+    // executed when condition is false
+}</pre>
+
+<p><strong>Important:</strong> The <code>else</code> keyword must be on the same line as the closing brace <code>}</code> of the <code>if</code> block. This is a Go rule, not a suggestion.</p>
+
+<p>Let's write a program that checks whether a number is even or odd.</p>
+
+<pre>// Example 2.4 — Even or Odd
+package main
+
+import "fmt"
+
+func main() {
+    var num int
+    fmt.Print("Enter a number: ")
+    fmt.Scan(&amp;num)
+
+    if num%2 == 0 {
+        fmt.Printf("%d is even.\n", num)
+    } else {
+        fmt.Printf("%d is odd.\n", num)
+    }
+}</pre>
+
+<div class="output">Enter a number: 17
+17 is odd.</div>
+
+<p>Here's another useful one — checking voting eligibility:</p>
+
+<pre>// Example 2.5 — Voting eligibility checker
+package main
+
+import "fmt"
+
+func main() {
+    var age int
+    fmt.Print("Enter your age: ")
+    fmt.Scan(&amp;age)
+
+    if age >= 18 {
+        fmt.Println("Congratulations! You are eligible to vote.")
+        fmt.Println("Remember: every vote counts!")
+    } else {
+        fmt.Println("Sorry, you are not eligible to vote yet.")
+        fmt.Printf("Come back in %d year(s).\n", 18-age)
+    }
+}</pre>
+
+<div class="output">Enter your age: 15
+Sorry, you are not eligible to vote yet.
+Come back in 3 year(s).</div>
+
+<!-- ==================== Nested if-elses ==================== -->
+
+<h3>Nested if-elses</h3>
+
+<p>Sometimes life isn't just a fork in the road — it's a maze. You make one decision, and based on its outcome, you face another decision, and then another. In programming, we handle this with <strong>nested if-elses</strong> — an <code>if</code> statement sitting inside another <code>if</code> statement, like Russian nesting dolls.</p>
+
+<pre>// Example 2.6 — Nested if-else (find the largest of three numbers)
+package main
+
+import "fmt"
+
+func main() {
+    var a, b, c int
+    fmt.Print("Enter three numbers: ")
+    fmt.Scan(&amp;a, &amp;b, &amp;c)
+
+    if a > b {
+        if a > c {
+            fmt.Printf("Largest: %d\n", a)
+        } else {
+            fmt.Printf("Largest: %d\n", c)
+        }
+    } else {
+        if b > c {
+            fmt.Printf("Largest: %d\n", b)
+        } else {
+            fmt.Printf("Largest: %d\n", c)
+        }
+    }
+}</pre>
+
+<div class="output">Enter three numbers: 45 78 32
+Largest: 78</div>
+
+<p>While nesting works, it can quickly become unreadable if you go too deep. If you find yourself writing four or five levels of nesting, stop and think — there's probably a better way. As a rule of thumb: <strong>if your code starts looking like a staircase, it's time to refactor.</strong></p>
+
+<div class="trap">
+    Deeply nested <code>if-else</code> blocks are sometimes called "arrow code" because they form an arrow shape when you squint at them. They are a sign of code that's hard to read, hard to debug, and hard to maintain. Keep nesting to two or three levels at most.
+</div>
+
+<!-- ==================== The if-else if-else Ladder ==================== -->
+
+<h3>The if-else if-else Ladder</h3>
+
+<p>When you have more than two possible outcomes, you use the <code>if-else if-else</code> ladder. Think of it as a series of gates — the program tests one condition after another and enters through the first gate that opens. If none opens, it goes through the <code>else</code> gate (the default).</p>
+
+<pre>if condition1 {
+    // block 1
+} else if condition2 {
+    // block 2
+} else if condition3 {
+    // block 3
+} else {
+    // default block
+}</pre>
+
+<p>Let's build a grading system:</p>
+
+<pre>// Example 2.7 — Student grade calculator
+package main
+
+import "fmt"
+
+func main() {
+    var marks int
+    fmt.Print("Enter your marks (0-100): ")
+    fmt.Scan(&amp;marks)
+
+    if marks >= 90 {
+        fmt.Println("Grade: A+ (Outstanding!)")
+    } else if marks >= 80 {
+        fmt.Println("Grade: A (Excellent!)")
+    } else if marks >= 70 {
+        fmt.Println("Grade: B (Good job!)")
+    } else if marks >= 60 {
+        fmt.Println("Grade: C (Fair enough)")
+    } else if marks >= 50 {
+        fmt.Println("Grade: D (Just passed... barely)")
+    } else {
+        fmt.Println("Grade: F (Better luck next time)")
+    }
+}</pre>
+
+<div class="output">Enter your marks (0-100): 73
+Grade: B (Good job!)</div>
+
+<p>Now let's tackle something slightly more complex — a simplified income tax calculator:</p>
+
+<pre>// Example 2.8 — Simplified tax calculator
+package main
+
+import "fmt"
+
+func main() {
+    var income float64
+    fmt.Print("Enter your annual income: ")
+    fmt.Scan(&amp;income)
+
+    var tax float64
+
+    if income <= 250000 {
+        tax = 0
+    } else if income <= 500000 {
+        tax = (income - 250000) * 0.05
+    } else if income <= 1000000 {
+        tax = 12500 + (income-500000)*0.20
+    } else {
+        tax = 112500 + (income-1000000)*0.30
+    }
+
+    fmt.Printf("Income: ₹%.2f\n", income)
+    fmt.Printf("Tax:    ₹%.2f\n", tax)
+}</pre>
+
+<div class="output">Enter your annual income: 750000
+Income: ₹750000.00
+Tax:    ₹62500.00</div>
+
+<div class="note">
+    The order of conditions in an <code>if-else if</code> ladder matters! Once a condition is found to be true, the corresponding block is executed and the rest of the ladder is skipped. Place the most specific or restrictive conditions first.
+</div>
+
+<!-- ==================== Short Variable Declaration in if ==================== -->
+
+<h3>Short Variable Declaration in if</h3>
+
+<p>Go has a nifty trick up its sleeve that most other languages don't — you can declare and initialize a variable right inside the <code>if</code> statement, before the condition. The syntax looks like this:</p>
+
+<pre>if initialization; condition {
+    // use the variable
+}</pre>
+
+<p>The variable declared this way is <strong>scoped to the if-else block only</strong>. It doesn't leak out into the surrounding code. It's like borrowing a book from the library — you can use it inside, but you can't take it home.</p>
+
+<pre>// Example 2.9 — Short variable declaration in if
+package main
+
+import (
+    "fmt"
+    "math"
+)
+
+func main() {
+    if x := math.Abs(-42.5); x > 10 {
+        fmt.Printf("%.1f is greater than 10\n", x)
+    }
+    // fmt.Println(x) — ERROR! x is not accessible here
+}</pre>
+
+<div class="output">42.5 is greater than 10</div>
+
+<p>This is particularly useful when calling a function that returns a value you want to immediately check:</p>
+
+<pre>// Example 2.10 — Practical use of short declaration in if
+package main
+
+import (
+    "fmt"
+    "strconv"
+)
+
+func main() {
+    str := "256"
+
+    if num, err := strconv.Atoi(str); err != nil {
+        fmt.Println("Conversion failed:", err)
+    } else {
+        fmt.Printf("Converted '%s' to integer: %d\n", str, num)
+    }
+}</pre>
+
+<div class="output">Converted '256' to integer: 256</div>
+
+<p>Notice that <code>num</code> and <code>err</code> are accessible in both the <code>if</code> block and the <code>else</code> block, but <strong>not</strong> outside the entire <code>if-else</code> construct. This keeps the variable scope tight, which is a Good Thing™ in programming.</p>
+
+<div class="tip">
+    The short variable declaration in <code>if</code> is considered idiomatic Go. You'll see it everywhere in Go codebases, especially for error handling patterns like <code>if err := doSomething(); err != nil { ... }</code>. Learn to love it!
+</div>
+
+<!-- ==================== Logical Operators ==================== -->
+
+<h3>Use of Logical Operators</h3>
+
+<p>Sometimes, a single condition isn't enough. Imagine telling your friend: "I'll come to the party <em>if</em> it's on Saturday <em>and</em> I don't have work." That's two conditions joined by a logical AND. In Go, we have three logical operators to combine or negate conditions:</p>
+
+<table>
+    <tr>
+        <th>Operator</th>
+        <th>Name</th>
+        <th>Meaning</th>
+    </tr>
+    <tr>
+        <td><code>&amp;&amp;</code></td>
+        <td>Logical AND</td>
+        <td>True only if <strong>both</strong> conditions are true</td>
+    </tr>
+    <tr>
+        <td><code>||</code></td>
+        <td>Logical OR</td>
+        <td>True if <strong>at least one</strong> condition is true</td>
+    </tr>
+    <tr>
+        <td><code>!</code></td>
+        <td>Logical NOT</td>
+        <td><strong>Reverses</strong> the truth value</td>
+    </tr>
+</table>
+
+<h4>Truth Tables</h4>
+
+<p><strong>AND (<code>&amp;&amp;</code>):</strong></p>
+<table>
+    <tr><th>A</th><th>B</th><th>A &amp;&amp; B</th></tr>
+    <tr><td>true</td><td>true</td><td>true</td></tr>
+    <tr><td>true</td><td>false</td><td>false</td></tr>
+    <tr><td>false</td><td>true</td><td>false</td></tr>
+    <tr><td>false</td><td>false</td><td>false</td></tr>
+</table>
+
+<p><strong>OR (<code>||</code>):</strong></p>
+<table>
+    <tr><th>A</th><th>B</th><th>A || B</th></tr>
+    <tr><td>true</td><td>true</td><td>true</td></tr>
+    <tr><td>true</td><td>false</td><td>true</td></tr>
+    <tr><td>false</td><td>true</td><td>true</td></tr>
+    <tr><td>false</td><td>false</td><td>false</td></tr>
+</table>
+
+<p><strong>NOT (<code>!</code>):</strong></p>
+<table>
+    <tr><th>A</th><th>!A</th></tr>
+    <tr><td>true</td><td>false</td></tr>
+    <tr><td>false</td><td>true</td></tr>
+</table>
+
+<p>Let's see these in action:</p>
+
+<pre>// Example using logical operators
+package main
+
+import "fmt"
+
+func main() {
+    age := 25
+    hasID := true
+
+    // AND — both conditions must be true
+    if age >= 18 &amp;&amp; hasID {
+        fmt.Println("Welcome to the club!")
+    }
+
+    // OR — at least one condition must be true
+    day := "Sunday"
+    if day == "Saturday" || day == "Sunday" {
+        fmt.Println("It's the weekend! Time to relax.")
+    }
+
+    // NOT — negate the condition
+    isRaining := false
+    if !isRaining {
+        fmt.Println("No rain! Let's go for a walk.")
+    }
+}</pre>
+
+<div class="output">Welcome to the club!
+It's the weekend! Time to relax.
+No rain! Let's go for a walk.</div>
+
+<div class="note">
+    Go uses <strong>short-circuit evaluation</strong>. In <code>a &amp;&amp; b</code>, if <code>a</code> is false, Go doesn't even bother checking <code>b</code> — the result is already false. Similarly, in <code>a || b</code>, if <code>a</code> is true, <code>b</code> is not evaluated. This can matter when <code>b</code> involves a function call with side effects.
+</div>
+
+<!-- ==================== The ! Operator ==================== -->
+
+<h3>The ! Operator</h3>
+
+<p>The <code>!</code> (NOT) operator deserves special attention because it's used extensively in Go, especially in error handling and boolean flag checks. It simply flips a boolean value — <code>true</code> becomes <code>false</code>, and <code>false</code> becomes <code>true</code>.</p>
+
+<pre>// The ! operator in action
+package main
+
+import "fmt"
+
+func main() {
+    loggedIn := false
+
+    if !loggedIn {
+        fmt.Println("Please log in to continue.")
+    }
+
+    isEmpty := true
+    if !isEmpty {
+        fmt.Println("Processing items...")
+    } else {
+        fmt.Println("Nothing to process. The list is empty.")
+    }
+
+    // Double negation — avoid this!
+    flag := true
+    if !!flag {
+        fmt.Println("This works but is silly. Don't write !!flag.")
+    }
+}</pre>
+
+<div class="output">Please log in to continue.
+Nothing to process. The list is empty.
+This works but is silly. Don't write !!flag.</div>
+
+<div class="trap">
+    Avoid double negatives in your conditions. Writing <code>if !notReady</code> makes the reader's brain do unnecessary gymnastics. Instead, rename the variable to <code>isReady</code> and write <code>if isReady</code>. Your future self (and your teammates) will thank you.
+</div>
+
+<!-- ==================== Hierarchy of Operators ==================== -->
+
+<h3>Hierarchy of Operators Revisited</h3>
+
+<p>Now that we've added relational and logical operators to our toolkit, let's update our operator precedence table. When multiple operators appear in a single expression, Go evaluates them in this order (highest precedence first):</p>
+
+<table>
+    <tr>
+        <th>Priority</th>
+        <th>Operators</th>
+        <th>Description</th>
+    </tr>
+    <tr>
+        <td>1 (Highest)</td>
+        <td><code>*  /  %  &lt;&lt;  &gt;&gt;  &amp;  &amp;^</code></td>
+        <td>Multiplication, division, modulus, bit ops</td>
+    </tr>
+    <tr>
+        <td>2</td>
+        <td><code>+  -  |  ^</code></td>
+        <td>Addition, subtraction, bit ops</td>
+    </tr>
+    <tr>
+        <td>3</td>
+        <td><code>==  !=  &lt;  &lt;=  &gt;  &gt;=</code></td>
+        <td>Relational / comparison operators</td>
+    </tr>
+    <tr>
+        <td>4</td>
+        <td><code>&amp;&amp;</code></td>
+        <td>Logical AND</td>
+    </tr>
+    <tr>
+        <td>5 (Lowest)</td>
+        <td><code>||</code></td>
+        <td>Logical OR</td>
+    </tr>
+</table>
+
+<p>The unary operators <code>!</code>, <code>-</code> (negation), <code>+</code>, <code>^</code> (bitwise complement), <code>*</code> (dereference), and <code>&amp;</code> (address-of) have the highest precedence of all.</p>
+
+<p>What does this mean in practice? Consider:</p>
+
+<pre>// Operator precedence example
+x := 5
+y := 10
+z := 15
+
+// This expression:
+result := x &gt; 3 &amp;&amp; y &lt; 20 || z == 15
+
+// Is evaluated as:
+// Step 1: (x &gt; 3) → true
+// Step 2: (y &lt; 20) → true
+// Step 3: (z == 15) → true
+// Step 4: (true &amp;&amp; true) → true    (AND before OR)
+// Step 5: (true || true) → true
+// result = true</pre>
+
+<div class="tip">
+    When in doubt, use parentheses to make your intentions crystal clear. Writing <code>(a &gt; 5) &amp;&amp; (b &lt; 10)</code> is more readable than <code>a &gt; 5 &amp;&amp; b &lt; 10</code>, even though they're equivalent. Code is read far more often than it's written — optimize for the reader.
+</div>
+
+<!-- ==================== A Word of Caution ==================== -->
+
+<h3>A Word of Caution</h3>
+
+<p>Before we wrap up, let's talk about some common mistakes that beginners (and sometimes even experienced programmers) make with decision control structures. Think of these as potholes on the road — better to know where they are than to drive into them.</p>
+
+<h4>Mistake 1: Using = instead of ==</h4>
+
+<p>In Go, <code>=</code> is the assignment operator and <code>==</code> is the equality comparison operator. Confusing the two is a classic bug. The good news? <strong>Go won't let you make this mistake.</strong> Unlike C, where <code>if (x = 5)</code> silently assigns 5 to x and evaluates to true, Go's <code>if</code> requires a boolean expression. If you accidentally write <code>if x = 5</code>, the compiler will scream at you.</p>
+
+<pre>// This will NOT compile in Go!
+x := 10
+if x = 5 {   // ERROR: expected boolean expression, got assignment
+    fmt.Println("x is 5")
+}</pre>
+
+<div class="tip">
+    Go's strict type system is your friend. Since <code>if</code> requires a <code>bool</code> type, accidental assignments in conditions are caught at compile time. One less midnight debugging session for you!
+</div>
+
+<h4>Mistake 2: The else placement</h4>
+
+<p>In Go, the <code>else</code> must immediately follow the closing brace of the <code>if</code> block, on the same line. This is different from C/Java where you can put <code>else</code> on a new line.</p>
+
+<pre>// WRONG — will not compile!
+if num &gt; 0 {
+    fmt.Println("Positive")
+}
+else {   // ERROR: unexpected else
+    fmt.Println("Non-positive")
+}
+
+// CORRECT
+if num &gt; 0 {
+    fmt.Println("Positive")
+} else {
+    fmt.Println("Non-positive")
+}</pre>
+
+<h4>Mistake 3: Forgetting that conditions must be boolean</h4>
+
+<p>In C, any non-zero value is considered "true." Not in Go. The condition in an <code>if</code> statement <strong>must</strong> be of type <code>bool</code>. You cannot write <code>if 1 { ... }</code> or <code>if x { ... }</code> where x is an integer.</p>
+
+<pre>// WRONG in Go!
+x := 1
+if x {   // ERROR: non-bool x (type int) used as if condition
+    fmt.Println("truthy")
+}
+
+// CORRECT
+if x != 0 {
+    fmt.Println("x is non-zero")
+}</pre>
+
+<h4>Mistake 4: Variable scope with short declarations</h4>
+
+<p>Remember that variables declared inside an <code>if</code> statement's short declaration are scoped to the <code>if-else</code> block. Don't try to use them outside!</p>
+
+<pre>// Common scope mistake
+if val := computeValue(); val &gt; 100 {
+    fmt.Println("High:", val)
+} else {
+    fmt.Println("Low:", val)
+}
+// fmt.Println(val) — COMPILE ERROR: val is undefined here</pre>
+
+<div class="trap">
+    If you need the variable after the <code>if-else</code> block, declare it before the <code>if</code>:
+    <br><br>
+    <code>val := computeValue()</code><br>
+    <code>if val &gt; 100 { ... }</code><br>
+    <code>fmt.Println(val) // works fine</code>
+</div>
+
+<!-- ==================== Summary ==================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>The <code>if</code> statement executes a block of code only when the given condition is <code>true</code>.</li>
+        <li>Go's <code>if</code> does <strong>not</strong> use parentheses around the condition, but braces <code>{ }</code> are <strong>mandatory</strong>.</li>
+        <li>The opening brace <code>{</code> must be on the same line as the <code>if</code> keyword.</li>
+        <li>The <code>if-else</code> statement lets you handle both the true and false cases of a condition.</li>
+        <li>The <code>else</code> keyword must appear on the same line as the closing <code>}</code> of the <code>if</code> block.</li>
+        <li>Nested <code>if-else</code> statements allow multi-level decision making but should be kept shallow for readability.</li>
+        <li>The <code>if-else if-else</code> ladder is used when there are multiple mutually exclusive conditions to test.</li>
+        <li>Go supports <strong>short variable declarations</strong> in <code>if</code> — <code>if v := expr; condition { }</code>. The declared variable is scoped to the <code>if-else</code> block.</li>
+        <li><code>&amp;&amp;</code> (AND), <code>||</code> (OR), and <code>!</code> (NOT) are the three logical operators in Go.</li>
+        <li>Go uses <strong>short-circuit evaluation</strong> for logical operators.</li>
+        <li>The <code>!</code> operator reverses a boolean value — useful for checking negative conditions.</li>
+        <li>Operator precedence in Go: arithmetic &gt; comparison &gt; <code>&amp;&amp;</code> &gt; <code>||</code>.</li>
+        <li>The condition in Go's <code>if</code> must be a <code>bool</code> — unlike C, integers cannot be used as conditions.</li>
+        <li>Use <code>==</code> for comparison, not <code>=</code>. Go catches this mistake at compile time.</li>
+    </ul>
+</div>
+
+<!-- ==================== Exercises ==================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is the purpose of a decision control structure in a program? Give a real-life analogy.</li>
+        <li>Why doesn't Go require parentheses around the condition in an <code>if</code> statement?</li>
+        <li>Explain why braces <code>{ }</code> are mandatory in Go's <code>if</code> statement, even for single statements.</li>
+        <li>What is the difference between <code>=</code> and <code>==</code> in Go? Why is this distinction less dangerous in Go than in C?</li>
+        <li>What is short-circuit evaluation? Explain with an example using <code>&amp;&amp;</code> and <code>||</code>.</li>
+        <li>What is the scope of a variable declared in the short variable declaration of an <code>if</code> statement? Can you access it outside the <code>if-else</code> block?</li>
+        <li>What is "arrow code"? Why should it be avoided?</li>
+        <li>Why can't you write <code>if x { ... }</code> when <code>x</code> is an integer in Go?</li>
+    </ol>
+
+    <h4>[B] Point Out the Errors, if Any, in the Following Go Programs</h4>
+
+    <p><strong>(1)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    x := 10
+    if (x > 5) {
+        fmt.Println("Big")
+    }
+}</pre>
+
+    <p><strong>(2)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    age := 20
+    if age >= 18
+    {
+        fmt.Println("Adult")
+    }
+}</pre>
+
+    <p><strong>(3)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    num := 7
+    if num > 5 {
+        fmt.Println("Greater")
+    }
+    else {
+        fmt.Println("Smaller")
+    }
+}</pre>
+
+    <p><strong>(4)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    x := 1
+    if x {
+        fmt.Println("True")
+    }
+}</pre>
+
+    <p><strong>(5)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    if val := 42; val > 40 {
+        fmt.Println("High")
+    }
+    fmt.Println(val)
+}</pre>
+
+    <p><strong>(6)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    x := 10
+    if x = 20; x > 15 {
+        fmt.Println("Large")
+    }
+}</pre>
+
+    <p><strong>(7)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    marks := 85
+    if marks >= 90 {
+        fmt.Println("A+")
+    } else if marks >= 80
+    {
+        fmt.Println("A")
+    }
+}</pre>
+
+    <p><strong>(8)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    a, b := 5, 10
+    if a > 3 &amp;&amp; || b < 20 {
+        fmt.Println("Yes")
+    }
+}</pre>
+
+    <h4>[C] What Would Be the Output of the Following Programs?</h4>
+
+    <p><strong>(1)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    x := 10
+    y := 20
+    if x > 5 &amp;&amp; y > 15 {
+        fmt.Println("Both true")
+    } else {
+        fmt.Println("At least one false")
+    }
+}</pre>
+
+    <p><strong>(2)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    a := 5
+    if a > 3 {
+        if a > 10 {
+            fmt.Println("Greater than 10")
+        } else {
+            fmt.Println("Between 4 and 10")
+        }
+    } else {
+        fmt.Println("3 or less")
+    }
+}</pre>
+
+    <p><strong>(3)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    x := 100
+    if x > 90 {
+        fmt.Println("A")
+    } else if x > 80 {
+        fmt.Println("B")
+    } else if x > 70 {
+        fmt.Println("C")
+    }
+}</pre>
+
+    <p><strong>(4)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    flag := true
+    if !flag {
+        fmt.Println("OFF")
+    } else {
+        fmt.Println("ON")
+    }
+}</pre>
+
+    <p><strong>(5)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    a, b, c := 10, 20, 30
+    if a > b || b > c {
+        fmt.Println("Yes")
+    } else {
+        fmt.Println("No")
+    }
+}</pre>
+
+    <p><strong>(6)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    if x := 15; x%2 == 0 {
+        fmt.Println(x, "is even")
+    } else {
+        fmt.Println(x, "is odd")
+    }
+}</pre>
+
+    <p><strong>(7)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    x := 5
+    y := 5
+    if x == y {
+        fmt.Println("Equal")
+        if x+y > 9 {
+            fmt.Println("Sum is big")
+        } else {
+            fmt.Println("Sum is small")
+        }
+    }
+}</pre>
+
+    <p><strong>(8)</strong></p>
+<pre>package main
+import "fmt"
+func main() {
+    a := false
+    b := true
+    if !a &amp;&amp; b {
+        fmt.Println("Go!")
+    }
+    if a || !b {
+        fmt.Println("Stop!")
+    }
+}</pre>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li><strong>Leap Year Checker:</strong> Write a program that takes a year as input and determines whether it is a leap year. A year is a leap year if it is divisible by 4 but not by 100, except when it is also divisible by 400.</li>
+        <li><strong>Largest of Three Numbers:</strong> Write a program that accepts three numbers from the user and prints the largest of the three. Use the <code>if-else if-else</code> ladder (not nested ifs).</li>
+        <li><strong>Character Type Checker:</strong> Write a program that accepts a character (as a byte) and determines whether it is an uppercase letter, a lowercase letter, a digit, or a special character.</li>
+        <li><strong>Insurance Premium Calculator:</strong> An insurance company provides the following premium rates:
+            <ul>
+                <li>Age &lt; 30 and non-smoker: ₹3,000/year</li>
+                <li>Age &lt; 30 and smoker: ₹6,000/year</li>
+                <li>Age 30–50 and non-smoker: ₹5,500/year</li>
+                <li>Age 30–50 and smoker: ₹9,000/year</li>
+                <li>Age &gt; 50 and non-smoker: ₹8,000/year</li>
+                <li>Age &gt; 50 and smoker: ₹15,000/year</li>
+            </ul>
+            Write a program that accepts age and smoking status, then displays the premium.
+        </li>
+        <li><strong>Electricity Bill Calculator:</strong> A power company charges as follows:
+            <ul>
+                <li>First 100 units: ₹1.50 per unit</li>
+                <li>Next 100 units: ₹2.50 per unit</li>
+                <li>Next 100 units: ₹4.00 per unit</li>
+                <li>Above 300 units: ₹6.00 per unit</li>
+            </ul>
+            Write a program that takes the number of units consumed and calculates the total bill.
+        </li>
+        <li><strong>Quadratic Equation Solver:</strong> Write a program that accepts coefficients a, b, and c of a quadratic equation (ax² + bx + c = 0) and computes the roots. Handle all three cases: real and distinct roots, real and equal roots, and complex roots.</li>
+        <li><strong>Day of the Week:</strong> Write a program that accepts a number (1–7) and prints the corresponding day of the week using an <code>if-else if-else</code> ladder.</li>
+        <li><strong>Triangle Validator:</strong> Write a program that accepts three angles and determines whether they can form a valid triangle (all angles positive and their sum equals 180). If valid, also determine the type: equilateral, isosceles, or scalene.</li>
+        <li><strong>BMI Calculator:</strong> Write a program that accepts weight (kg) and height (m) and calculates BMI (weight / height²). Display the BMI category: Underweight (&lt; 18.5), Normal (18.5–24.9), Overweight (25–29.9), Obese (≥ 30).</li>
+        <li><strong>Profit or Loss:</strong> Write a program that accepts the cost price and selling price of an item. Determine and display whether the transaction resulted in a profit, loss, or break-even, along with the profit/loss amount and percentage.</li>
+    </ol>
+</div>
+
+<!-- ==================== Chapter Navigation ==================== -->
+
+<div class="chapter-nav">
+    <a href="chapter1.html">&larr; Chapter 1: Getting Started</a>
+    <a href="chapter3.html">Chapter 3: The Loop Control Structure &rarr;</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Go Programming for the Absolute Beginner</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 16: Error Handling — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 16</span>
+    <h2>Error Handling</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Errors in Go</li>
+        <li>The error Interface</li>
+        <li>Creating Errors</li>
+        <li>Returning Errors</li>
+        <li>Custom Error Types</li>
+        <li>Wrapping Errors</li>
+        <li>errors.Is and errors.As</li>
+        <li>Sentinel Errors</li>
+        <li>Panic and Recover</li>
+        <li>Panic/Recover Pattern</li>
+        <li>Error Handling Best Practices</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- ERRORS IN GO                   -->
+<!-- ============================== -->
+
+<h3>Errors in Go</h3>
+
+<p><span class="drop-cap">I</span>f you've ever programmed in Java, Python, or C#, you've probably gotten cozy with the <code>try-catch</code> blanket. Something goes wrong? Throw an exception! Someone else's problem now! It flies up the call stack like a panicked bat until some <code>catch</code> block finally deals with it — or doesn't, and the whole program crashes in a spectacular fireball of stack traces.</p>
+
+<p>Go looks at all of this and says: <em>"No, thank you."</em></p>
+
+<p>In Go, <strong>errors are values</strong>. Plain, boring, ordinary values — just like integers, strings, or slices. There are no exceptions, no try-catch, no throws declarations, no finally blocks. When something goes wrong, a function simply <em>returns</em> an error alongside its result. The caller checks it. Done. No drama. No theatrical stack unwinding. Just honest, straightforward communication between functions.</p>
+
+<p>This is not a limitation. This is a <strong>philosophy</strong>. Go's creators — Rob Pike, Ken Thompson, and Robert Griesemer — deliberately rejected exceptions because they believed exceptions encourage lazy error handling. When errors can magically teleport across function boundaries, it's tempting to ignore them. "Someone up the call stack will handle it," you think. And then nobody does. Go forces you to stare your errors in the face, right where they happen.</p>
+
+<p>Think of it this way: exceptions are like a fire alarm — the building shrieks, everyone panics, and someone eventually figures out what went wrong. Go's approach is more like a quiet tap on the shoulder: "Hey, that file you tried to open? It doesn't exist. Thought you should know." You acknowledge it, deal with it, and move on. No sirens. No chaos.</p>
+
+<div class="note">
+    Go's unofficial motto when it comes to errors: <strong>"Don't panic."</strong> (Yes, there is a built-in function called <code>panic</code>, and yes, it's deliberately named to remind you that you almost certainly shouldn't use it. We'll get to that later.)
+</div>
+
+<p>The result? Go code is filled with <code>if err != nil</code> checks. You'll write this pattern hundreds — maybe thousands — of times over the course of a Go career. Some people find it verbose. Go programmers find it <em>reassuring</em>. Every error is accounted for. Every failure mode is addressed. There are no surprises hiding in a catch block seventeen stack frames away.</p>
+
+<p>Let's learn how this all works, from the ground up.</p>
+
+<!-- ============================== -->
+<!-- THE ERROR INTERFACE             -->
+<!-- ============================== -->
+
+<h3>The error Interface</h3>
+
+<p><span class="drop-cap">A</span>t the heart of Go's error handling system is arguably the simplest interface in the entire language:</p>
+
+<pre>
+type error interface {
+    Error() string
+}
+</pre>
+
+<p>That's it. One method. One string. If your type has a method called <code>Error()</code> that returns a <code>string</code>, congratulations — it's an error. No need to extend a base class, no need to register with some error framework, no need to sacrifice a goat to the runtime gods. Just implement one method.</p>
+
+<p>This is Go's interface philosophy in its purest form: <em>if it quacks like a duck, it's a duck.</em> If it has an <code>Error() string</code> method, it's an error. The <code>error</code> type is a built-in interface — it's predeclared, just like <code>int</code> or <code>string</code>. You don't need to import anything to use it.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Any type that has Error() string is an error
+type MyError struct {
+    Code    int
+    Message string
+}
+
+func (e *MyError) Error() string {
+    return fmt.Sprintf("error %d: %s", e.Code, e.Message)
+}
+
+func main() {
+    var err error = &MyError{Code: 404, Message: "page not found"}
+    fmt.Println(err)
+    fmt.Println(err.Error())
+}
+</pre>
+
+<div class="output">
+error 404: page not found
+error 404: page not found
+</div>
+
+<p>Notice that <code>fmt.Println(err)</code> and <code>fmt.Println(err.Error())</code> produce the same output. That's because the <code>fmt</code> package automatically calls <code>Error()</code> on any value that implements the <code>error</code> interface. It's like how <code>fmt.Println</code> calls <code>String()</code> on types that implement <code>Stringer</code>. Go is polite — it asks nicely before printing.</p>
+
+<div class="tip">
+    The <code>error</code> interface is defined in the <code>builtin</code> package, which is automatically imported into every Go program. You never need to write <code>import "builtin"</code> — in fact, you <em>can't</em>. It's just always there, like gravity.
+</div>
+
+<!-- ============================== -->
+<!-- CREATING ERRORS                -->
+<!-- ============================== -->
+
+<h3>Creating Errors</h3>
+
+<p>You don't need to create custom types every time you want an error. Go gives you two quick and easy ways to create simple errors on the fly.</p>
+
+<h4>errors.New</h4>
+
+<p>The <code>errors</code> package provides the simplest error constructor:</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+func divide(a, b float64) (float64, error) {
+    if b == 0 {
+        return 0, errors.New("division by zero")
+    }
+    return a / b, nil
+}
+
+func main() {
+    result, err := divide(10, 0)
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    fmt.Println("Result:", result)
+}
+</pre>
+
+<div class="output">
+Error: division by zero
+</div>
+
+<p><code>errors.New</code> takes a string and returns an <code>error</code>. It's like writing a sticky note that says "something went wrong" and handing it back to the caller. Simple, effective, no frills.</p>
+
+<h4>fmt.Errorf</h4>
+
+<p>When you need to include dynamic information in your error message, <code>fmt.Errorf</code> is your friend:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func validateAge(age int) error {
+    if age < 0 {
+        return fmt.Errorf("invalid age: %d (age cannot be negative)", age)
+    }
+    if age > 150 {
+        return fmt.Errorf("invalid age: %d (are you a vampire?)", age)
+    }
+    return nil
+}
+
+func main() {
+    if err := validateAge(-5); err != nil {
+        fmt.Println(err)
+    }
+    if err := validateAge(200); err != nil {
+        fmt.Println(err)
+    }
+    if err := validateAge(25); err != nil {
+        fmt.Println(err)
+    } else {
+        fmt.Println("Age 25 is valid!")
+    }
+}
+</pre>
+
+<div class="output">
+invalid age: -5 (age cannot be negative)
+invalid age: 200 (are you a vampire?)
+Age 25 is valid!
+</div>
+
+<p><code>fmt.Errorf</code> works just like <code>fmt.Sprintf</code>, but instead of returning a string, it returns an <code>error</code>. Use it whenever your error message needs to include variable values — which is most of the time in real code.</p>
+
+<div class="tip">
+    <strong>When to use which?</strong> Use <code>errors.New</code> for static error messages that never change. Use <code>fmt.Errorf</code> when you need to embed values in the message. In practice, <code>fmt.Errorf</code> is used far more often because useful error messages almost always include context: what value was invalid, which file couldn't be opened, what operation failed.
+</div>
+
+<!-- ============================== -->
+<!-- RETURNING ERRORS               -->
+<!-- ============================== -->
+
+<h3>Returning Errors</h3>
+
+<p><span class="drop-cap">I</span>f there's one pattern that defines Go programming, it's this: functions that can fail return <strong>(result, error)</strong>. The last return value is always the error. If everything went well, the error is <code>nil</code>. If something went wrong, the error contains a description of what happened.</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+    "strconv"
+)
+
+func parseAndDouble(s string) (int, error) {
+    n, err := strconv.Atoi(s)
+    if err != nil {
+        return 0, fmt.Errorf("cannot parse %q as integer: %v", s, err)
+    }
+    if n < 0 {
+        return 0, errors.New("negative numbers not allowed")
+    }
+    return n * 2, nil
+}
+
+func main() {
+    // Success case
+    result, err := parseAndDouble("21")
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Println("Result:", result)
+    }
+
+    // Parse failure
+    result, err = parseAndDouble("abc")
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Println("Result:", result)
+    }
+
+    // Validation failure
+    result, err = parseAndDouble("-5")
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Println("Result:", result)
+    }
+}
+</pre>
+
+<div class="output">
+Result: 42
+Error: cannot parse "abc" as integer: strconv.Atoi: parsing "abc": invalid syntax
+Error: negative numbers not allowed
+</div>
+
+<p>See the pattern? Call a function, check the error, handle it or move on. This is the <code>if err != nil</code> dance, and you'll be doing it a <em>lot</em>. Some people joke that 50% of Go code is error checking. They're not entirely wrong — but that's a feature, not a bug. Every error is handled. Nothing slips through the cracks.</p>
+
+<p>Here's a more realistic example — a function that calls multiple other functions, checking errors at each step:</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+    "strings"
+)
+
+func validateUsername(username string) error {
+    if len(username) == 0 {
+        return errors.New("username cannot be empty")
+    }
+    if len(username) < 3 {
+        return fmt.Errorf("username %q is too short (minimum 3 characters)", username)
+    }
+    if len(username) > 20 {
+        return fmt.Errorf("username %q is too long (maximum 20 characters)", username)
+    }
+    if strings.Contains(username, " ") {
+        return errors.New("username cannot contain spaces")
+    }
+    return nil
+}
+
+func validateEmail(email string) error {
+    if !strings.Contains(email, "@") {
+        return fmt.Errorf("email %q is missing @ symbol", email)
+    }
+    parts := strings.Split(email, "@")
+    if len(parts[0]) == 0 || len(parts[1]) == 0 {
+        return fmt.Errorf("email %q has empty local or domain part", email)
+    }
+    return nil
+}
+
+func registerUser(username, email string) error {
+    if err := validateUsername(username); err != nil {
+        return fmt.Errorf("registration failed: %v", err)
+    }
+    if err := validateEmail(email); err != nil {
+        return fmt.Errorf("registration failed: %v", err)
+    }
+    // In real code, save to database here
+    fmt.Printf("User %s (%s) registered successfully!\n", username, email)
+    return nil
+}
+
+func main() {
+    fmt.Println("--- Attempt 1 ---")
+    if err := registerUser("go", "go@example.com"); err != nil {
+        fmt.Println("Error:", err)
+    }
+
+    fmt.Println("--- Attempt 2 ---")
+    if err := registerUser("gopher", "not-an-email"); err != nil {
+        fmt.Println("Error:", err)
+    }
+
+    fmt.Println("--- Attempt 3 ---")
+    if err := registerUser("gopher", "gopher@golang.org"); err != nil {
+        fmt.Println("Error:", err)
+    }
+}
+</pre>
+
+<div class="output">
+--- Attempt 1 ---
+Error: registration failed: username "go" is too short (minimum 3 characters)
+--- Attempt 2 ---
+Error: registration failed: email "not-an-email" is missing @ symbol
+--- Attempt 3 ---
+User gopher (gopher@golang.org) registered successfully!
+</div>
+
+<div class="trap">
+    <strong>Never ignore errors!</strong> Writing <code>result, _ := someFunction()</code> is technically valid Go, but it's like ignoring a check engine light on your dashboard. It might be fine today. It will not be fine forever. If you truly don't need the error, add a comment explaining why: <code>// error is impossible here because...</code>
+</div>
+
+<!-- ============================== -->
+<!-- CUSTOM ERROR TYPES             -->
+<!-- ============================== -->
+
+<h3>Custom Error Types</h3>
+
+<p><span class="drop-cap">S</span>ometimes a simple string isn't enough. Sometimes you need your errors to carry structured information — an error code, a field name, a status, a timestamp. When you need rich, actionable errors, you create custom error types.</p>
+
+<p>Remember: any type that implements <code>Error() string</code> is an error. So all you need to do is create a struct and give it that one method.</p>
+
+<h4>Validation Error</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+type ValidationError struct {
+    Field   string
+    Message string
+}
+
+func (e *ValidationError) Error() string {
+    return fmt.Sprintf("validation error: field %q — %s", e.Field, e.Message)
+}
+
+func validateAge(age int) error {
+    if age < 0 || age > 150 {
+        return &ValidationError{
+            Field:   "age",
+            Message: fmt.Sprintf("value %d is out of range (0-150)", age),
+        }
+    }
+    return nil
+}
+
+func validateName(name string) error {
+    if len(name) == 0 {
+        return &ValidationError{
+            Field:   "name",
+            Message: "cannot be empty",
+        }
+    }
+    return nil
+}
+
+func main() {
+    if err := validateAge(200); err != nil {
+        fmt.Println(err)
+
+        // Type assert to access structured fields
+        if ve, ok := err.(*ValidationError); ok {
+            fmt.Printf("  → Field: %s\n", ve.Field)
+            fmt.Printf("  → Message: %s\n", ve.Message)
+        }
+    }
+
+    if err := validateName(""); err != nil {
+        fmt.Println(err)
+    }
+}
+</pre>
+
+<div class="output">
+validation error: field "age" — value 200 is out of range (0-150)
+  → Field: age
+  → Message: value 200 is out of range (0-150)
+validation error: field "name" — cannot be empty
+</div>
+
+<p>See the power? The caller can print the error like any other error (<code>fmt.Println(err)</code>), but they can <em>also</em> type-assert it to access the structured fields. This lets them take specific action based on <em>which</em> field failed validation — something a plain string error can't do.</p>
+
+<h4>HTTP-Style Error with Status Code</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+type HTTPError struct {
+    StatusCode int
+    Status     string
+    URL        string
+}
+
+func (e *HTTPError) Error() string {
+    return fmt.Sprintf("HTTP %d %s: %s", e.StatusCode, e.Status, e.URL)
+}
+
+func (e *HTTPError) IsNotFound() bool {
+    return e.StatusCode == 404
+}
+
+func (e *HTTPError) IsServerError() bool {
+    return e.StatusCode >= 500
+}
+
+func fetchPage(url string) (string, error) {
+    // Simulating HTTP responses
+    switch url {
+    case "/about":
+        return "&lt;h1&gt;About Us&lt;/h1&gt;", nil
+    case "/secret":
+        return "", &HTTPError{403, "Forbidden", url}
+    case "/nowhere":
+        return "", &HTTPError{404, "Not Found", url}
+    default:
+        return "", &HTTPError{500, "Internal Server Error", url}
+    }
+}
+
+func main() {
+    urls := []string{"/about", "/secret", "/nowhere", "/unknown"}
+
+    for _, url := range urls {
+        body, err := fetchPage(url)
+        if err != nil {
+            fmt.Println("Error:", err)
+            if httpErr, ok := err.(*HTTPError); ok {
+                if httpErr.IsNotFound() {
+                    fmt.Println("  → Page doesn't exist, show 404 page")
+                } else if httpErr.IsServerError() {
+                    fmt.Println("  → Server broke, try again later")
+                }
+            }
+            continue
+        }
+        fmt.Printf("Success: %s → %s\n", url, body)
+    }
+}
+</pre>
+
+<div class="output">
+Success: /about → &lt;h1&gt;About Us&lt;/h1&gt;
+Error: HTTP 403 Forbidden: /secret
+Error: HTTP 404 Not Found: /nowhere
+  → Page doesn't exist, show 404 page
+Error: HTTP 500 Internal Server Error: /unknown
+  → Server broke, try again later
+</div>
+
+<p>Custom error types turn errors from dumb messages into smart objects. The caller can inspect them, branch on them, extract fields from them — all while still treating them as plain <code>error</code> values when they don't need the details. It's the best of both worlds.</p>
+
+<div class="note">
+    Convention: custom error type names usually end in <code>Error</code> — <code>ValidationError</code>, <code>NotFoundError</code>, <code>TimeoutError</code>. The <code>Error()</code> method should return a human-readable message. For machine-readable data, expose struct fields or add helper methods like <code>IsNotFound()</code>.
+</div>
+
+<!-- ============================== -->
+<!-- WRAPPING ERRORS                -->
+<!-- ============================== -->
+
+<h3>Wrapping Errors</h3>
+
+<p><span class="drop-cap">H</span>ere's a scenario every programmer knows: function A calls function B, which calls function C, which calls function D. Function D fails. The error message says "file not found." Okay... but <em>which</em> file? In the context of <em>what</em> operation? Was it a config file, a template, a database file? The raw error alone is like getting a text message that just says "it broke" — technically informative, practically useless.</p>
+
+<p>This is where <strong>error wrapping</strong> comes in. Each layer of your call stack adds context to the error, building a chain that tells the full story.</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+    "os"
+)
+
+func readConfig(path string) (string, error) {
+    data, err := os.ReadFile(path)
+    if err != nil {
+        // Wrap the original error with context
+        return "", fmt.Errorf("readConfig: failed to read %s: %w", path, err)
+    }
+    return string(data), nil
+}
+
+func loadApp(configPath string) error {
+    _, err := readConfig(configPath)
+    if err != nil {
+        // Add another layer of context
+        return fmt.Errorf("loadApp: cannot initialize: %w", err)
+    }
+    // ... rest of initialization
+    return nil
+}
+
+func main() {
+    err := loadApp("/nonexistent/config.yaml")
+    if err != nil {
+        fmt.Println("Error:", err)
+
+        // Unwrap to check the root cause
+        fmt.Println("\nIs it a path error?", errors.Is(err, os.ErrNotExist))
+    }
+}
+</pre>
+
+<div class="output">
+Error: loadApp: cannot initialize: readConfig: failed to read /nonexistent/config.yaml: open /nonexistent/config.yaml: no such file or directory
+
+Is it a path error? true
+</div>
+
+<p>The magic ingredient is <code>%w</code> in <code>fmt.Errorf</code>. The <code>%w</code> verb wraps the original error inside the new one, creating an <strong>error chain</strong>. The original error is preserved — you can still inspect it, compare it, or unwrap it later.</p>
+
+<p>Think of it like Russian nesting dolls (matryoshka). Each layer adds context, but the original doll is still inside, waiting to be discovered:</p>
+
+<pre>
+// The error chain looks like this:
+// 
+// "loadApp: cannot initialize"
+//   └── "readConfig: failed to read /nonexistent/config.yaml"
+//         └── "open /nonexistent/config.yaml: no such file or directory"
+//               └── os.ErrNotExist (syscall.ENOENT)
+</pre>
+
+<div class="trap">
+    <strong>%w vs %v:</strong> Using <code>%v</code> formats the error as a string — the original error is lost. Using <code>%w</code> <em>wraps</em> the error — the original is preserved and can be inspected with <code>errors.Is</code> and <code>errors.As</code>. Always use <code>%w</code> when you want callers to be able to inspect the cause. Use <code>%v</code> only when you intentionally want to hide the underlying error.
+</div>
+
+<h4>Manual Wrapping with a Custom Type</h4>
+
+<p>You can also wrap errors manually by implementing the <code>Unwrap()</code> method:</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+type OperationError struct {
+    Op  string
+    Err error // the wrapped error
+}
+
+func (e *OperationError) Error() string {
+    return fmt.Sprintf("operation %s failed: %v", e.Op, e.Err)
+}
+
+func (e *OperationError) Unwrap() error {
+    return e.Err
+}
+
+var ErrPermission = errors.New("permission denied")
+
+func saveFile(name string) error {
+    // Simulate a permission error
+    return &OperationError{
+        Op:  "save",
+        Err: fmt.Errorf("cannot write %s: %w", name, ErrPermission),
+    }
+}
+
+func main() {
+    err := saveFile("report.txt")
+    fmt.Println(err)
+
+    // errors.Is traverses the entire chain
+    fmt.Println("Permission denied?", errors.Is(err, ErrPermission))
+
+    // errors.As finds the OperationError in the chain
+    var opErr *OperationError
+    if errors.As(err, &opErr) {
+        fmt.Println("Failed operation:", opErr.Op)
+    }
+}
+</pre>
+
+<div class="output">
+operation save failed: cannot write report.txt: permission denied
+Permission denied? true
+Failed operation: save
+</div>
+
+<p>When your custom error type has an <code>Unwrap() error</code> method, it participates in the error chain. <code>errors.Is</code> and <code>errors.As</code> will automatically traverse the chain, peeling back layers like an onion until they find what they're looking for.</p>
+
+<!-- ============================== -->
+<!-- ERRORS.IS AND ERRORS.AS        -->
+<!-- ============================== -->
+
+<h3>errors.Is and errors.As</h3>
+
+<p><span class="drop-cap">N</span>ow that we know about error chains, we need tools to inspect them. Enter <code>errors.Is</code> and <code>errors.As</code> — the Sherlock and Watson of error investigation.</p>
+
+<h4>errors.Is — Value Comparison</h4>
+
+<p><code>errors.Is</code> answers the question: <em>"Is this error, or any error in its chain, equal to this specific value?"</em></p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+    "io"
+    "os"
+)
+
+func readFirstLine(path string) (string, error) {
+    f, err := os.Open(path)
+    if err != nil {
+        return "", fmt.Errorf("readFirstLine: %w", err)
+    }
+    defer f.Close()
+
+    buf := make([]byte, 100)
+    n, err := f.Read(buf)
+    if err != nil && !errors.Is(err, io.EOF) {
+        return "", fmt.Errorf("readFirstLine: reading failed: %w", err)
+    }
+    return string(buf[:n]), nil
+}
+
+func main() {
+    _, err := readFirstLine("/this/does/not/exist.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+
+        // Check if anywhere in the chain there's a "not exist" error
+        if errors.Is(err, os.ErrNotExist) {
+            fmt.Println("→ The file simply doesn't exist.")
+        }
+
+        // This won't match — it's a different sentinel
+        if errors.Is(err, os.ErrPermission) {
+            fmt.Println("→ Permission problem.")
+        } else {
+            fmt.Println("→ Not a permission problem.")
+        }
+    }
+}
+</pre>
+
+<div class="output">
+Error: readFirstLine: open /this/does/not/exist.txt: no such file or directory
+→ The file simply doesn't exist.
+→ Not a permission problem.
+</div>
+
+<p><code>errors.Is</code> doesn't just compare the top-level error. It walks down the entire chain — calling <code>Unwrap()</code> at each level — until it finds a match or runs out of errors to check. It's like asking, "Did <em>any</em> of the ancestors cause this specific problem?"</p>
+
+<p>Before Go 1.13, you'd write <code>if err == os.ErrNotExist</code>. But that only works for direct comparison. If the error was wrapped (and it usually is), the comparison fails. <code>errors.Is</code> was introduced precisely to handle wrapped errors correctly.</p>
+
+<h4>errors.As — Type Checking</h4>
+
+<p><code>errors.As</code> answers a different question: <em>"Is this error, or any error in its chain, of this specific type?"</em> If yes, it extracts it into a target variable.</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+    "net"
+)
+
+type RetryableError struct {
+    Message    string
+    RetryAfter int // seconds
+    Cause      error
+}
+
+func (e *RetryableError) Error() string {
+    return fmt.Sprintf("%s (retry after %ds)", e.Message, e.RetryAfter)
+}
+
+func (e *RetryableError) Unwrap() error {
+    return e.Cause
+}
+
+type RateLimitError struct {
+    Limit int
+}
+
+func (e *RateLimitError) Error() string {
+    return fmt.Sprintf("rate limit exceeded: %d requests/minute", e.Limit)
+}
+
+func callAPI() error {
+    // Simulate a rate-limited, retryable error
+    return &RetryableError{
+        Message:    "API call failed",
+        RetryAfter: 30,
+        Cause:      &RateLimitError{Limit: 100},
+    }
+}
+
+func main() {
+    err := callAPI()
+
+    // Check for RetryableError
+    var retryErr *RetryableError
+    if errors.As(err, &retryErr) {
+        fmt.Printf("Retryable! Wait %d seconds before retrying.\n", retryErr.RetryAfter)
+    }
+
+    // Check for RateLimitError (nested inside RetryableError)
+    var rateErr *RateLimitError
+    if errors.As(err, &rateErr) {
+        fmt.Printf("Rate limited! Limit is %d req/min.\n", rateErr.Limit)
+    }
+
+    // Check for net.Error (won't match — it's not in the chain)
+    var netErr net.Error
+    if errors.As(err, &netErr) {
+        fmt.Println("Network error!")
+    } else {
+        fmt.Println("Not a network error.")
+    }
+}
+</pre>
+
+<div class="output">
+Retryable! Wait 30 seconds before retrying.
+Rate limited! Limit is 100 req/min.
+Not a network error.
+</div>
+
+<p><code>errors.As</code> is like <code>errors.Is</code> for types instead of values. It walks the error chain and asks at each level: "Can this error be type-asserted to the target type?" If so, it fills in the target variable and returns <code>true</code>.</p>
+
+<div class="tip">
+    <strong>errors.Is vs errors.As — when to use which?</strong>
+    <ul>
+        <li>Use <code>errors.Is(err, target)</code> when comparing against a <strong>known value</strong> (sentinel error) — like <code>os.ErrNotExist</code>, <code>io.EOF</code>, or your own <code>ErrNotFound</code>.</li>
+        <li>Use <code>errors.As(err, &target)</code> when checking for a <strong>known type</strong> — like <code>*os.PathError</code>, <code>*net.OpError</code>, or your own <code>*ValidationError</code>.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- SENTINEL ERRORS                -->
+<!-- ============================== -->
+
+<h3>Sentinel Errors</h3>
+
+<p><span class="drop-cap">A</span> sentinel error is a package-level variable that represents a specific, well-known error condition. The name comes from the idea of a sentinel guard — a special value that stands watch, marking a particular condition.</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+// Sentinel errors — package-level, exported, reusable
+var (
+    ErrNotFound     = errors.New("not found")
+    ErrUnauthorized = errors.New("unauthorized")
+    ErrForbidden    = errors.New("forbidden")
+    ErrConflict     = errors.New("conflict: resource already exists")
+)
+
+type UserStore struct {
+    users map[string]string // username → email
+}
+
+func NewUserStore() *UserStore {
+    return &UserStore{users: make(map[string]string)}
+}
+
+func (s *UserStore) Add(username, email string) error {
+    if _, exists := s.users[username]; exists {
+        return fmt.Errorf("user %q: %w", username, ErrConflict)
+    }
+    s.users[username] = email
+    return nil
+}
+
+func (s *UserStore) Get(username string) (string, error) {
+    email, exists := s.users[username]
+    if !exists {
+        return "", fmt.Errorf("user %q: %w", username, ErrNotFound)
+    }
+    return email, nil
+}
+
+func main() {
+    store := NewUserStore()
+
+    // Add a user
+    store.Add("gopher", "gopher@go.dev")
+
+    // Try to add duplicate
+    err := store.Add("gopher", "gopher2@go.dev")
+    if errors.Is(err, ErrConflict) {
+        fmt.Println("Conflict:", err)
+    }
+
+    // Look up existing user
+    email, err := store.Get("gopher")
+    if err == nil {
+        fmt.Println("Found:", email)
+    }
+
+    // Look up missing user
+    _, err = store.Get("rustacean")
+    if errors.Is(err, ErrNotFound) {
+        fmt.Println("Not found:", err)
+    }
+}
+</pre>
+
+<div class="output">
+Conflict: user "gopher": conflict: resource already exists
+Found: gopher@go.dev
+Not found: user "rustacean": not found
+</div>
+
+<p>The Go standard library is full of sentinel errors. Here are some famous ones you'll encounter constantly:</p>
+
+<ul>
+    <li><code>io.EOF</code> — end of file/stream (the most common sentinel in Go)</li>
+    <li><code>os.ErrNotExist</code> — file or directory doesn't exist</li>
+    <li><code>os.ErrPermission</code> — permission denied</li>
+    <li><code>os.ErrExist</code> — file already exists</li>
+    <li><code>sql.ErrNoRows</code> — database query returned no results</li>
+    <li><code>http.ErrServerClosed</code> — HTTP server was shut down</li>
+    <li><code>context.Canceled</code> — context was cancelled</li>
+    <li><code>context.DeadlineExceeded</code> — context deadline passed</li>
+</ul>
+
+<div class="note">
+    <strong>Naming convention:</strong> Sentinel errors are exported variables starting with <code>Err</code>: <code>ErrNotFound</code>, <code>ErrTimeout</code>, <code>ErrInvalid</code>. Custom error types start with the domain and end with <code>Error</code>: <code>SyntaxError</code>, <code>PathError</code>, <code>DNSError</code>. This convention makes it easy to tell values from types at a glance.
+</div>
+
+<div class="trap">
+    <strong>Be cautious about creating sentinel errors.</strong> Once you export a sentinel error, it becomes part of your public API. Callers will use <code>errors.Is</code> to check for it, and changing or removing it becomes a breaking change. Only create sentinels for error conditions that callers genuinely need to distinguish and handle differently.
+</div>
+
+<!-- ============================== -->
+<!-- PANIC AND RECOVER              -->
+<!-- ============================== -->
+
+<h3>Panic and Recover</h3>
+
+<p><span class="drop-cap">R</span>emember how we said Go doesn't have exceptions? Well... that was mostly true. Go has <code>panic</code>, which is <em>kind of</em> like an exception, except the language actively discourages you from using it. It's the nuclear option — built into the language for the rare occasions when something goes so catastrophically wrong that continuing to execute is genuinely dangerous.</p>
+
+<h4>panic()</h4>
+
+<p>When you call <code>panic()</code>, the current function stops executing immediately. Any deferred functions run, and then the panic propagates up to the caller, which also stops and runs its deferred functions, and so on up the call stack until the program crashes with a stack trace.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func mustPositive(n int) int {
+    if n <= 0 {
+        panic(fmt.Sprintf("mustPositive: got %d, want positive number", n))
+    }
+    return n
+}
+
+func main() {
+    fmt.Println(mustPositive(5))
+    fmt.Println(mustPositive(10))
+    fmt.Println(mustPositive(-3))  // This will panic
+    fmt.Println("This line never executes")
+}
+</pre>
+
+<div class="output">
+5
+10
+panic: mustPositive: got -3, want positive number
+
+goroutine 1 [running]:
+main.mustPositive(...)
+    /tmp/main.go:7
+main.main()
+    /tmp/main.go:14
+exit status 2
+</div>
+
+<p>The program prints 5 and 10, then panics on -3. The last <code>fmt.Println</code> never executes. The stack trace shows you exactly where the panic happened — which is the one nice thing about panics: they leave a detailed crime scene.</p>
+
+<h4>recover()</h4>
+
+<p><code>recover()</code> is the antidote to <code>panic()</code>. It catches a panic before it crashes the program. But there's a catch (pun intended): <strong>recover only works inside a deferred function</strong>. Calling <code>recover()</code> outside of a defer does nothing.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func safeDivide(a, b int) (result int, err error) {
+    defer func() {
+        if r := recover(); r != nil {
+            err = fmt.Errorf("recovered from panic: %v", r)
+        }
+    }()
+
+    return a / b, nil  // integer division by zero causes a panic
+}
+
+func main() {
+    result, err := safeDivide(10, 2)
+    fmt.Printf("10 / 2 = %d, err = %v\n", result, err)
+
+    result, err = safeDivide(10, 0)
+    fmt.Printf("10 / 0 = %d, err = %v\n", result, err)
+
+    fmt.Println("Program continues normally!")
+}
+</pre>
+
+<div class="output">
+10 / 2 = 5, err = &lt;nil&gt;
+10 / 0 = 0, err = recovered from panic: runtime error: integer divide by zero
+Program continues normally!
+</div>
+
+<p>The deferred function catches the panic, converts it into a regular error, and the program continues. It's like having an airbag in your car — you hope you never need it, but when you do, it's there.</p>
+
+<h4>When to Panic (and When NOT to)</h4>
+
+<p>This is important, so let's be crystal clear:</p>
+
+<div class="tip">
+    <strong>When panic IS appropriate:</strong>
+    <ul>
+        <li><strong>Programmer errors</strong> — things that should literally never happen if the code is correct: index out of bounds, nil pointer dereference, impossible switch cases.</li>
+        <li><strong>Initialization failures</strong> — if your program cannot possibly run (can't connect to required database, can't parse required config), panicking during startup is acceptable.</li>
+        <li><strong>Must-succeed functions</strong> — functions prefixed with <code>Must</code> (like <code>regexp.MustCompile</code>) that take a value known at compile time and panic if it's invalid.</li>
+    </ul>
+</div>
+
+<div class="trap">
+    <strong>When panic is NOT appropriate:</strong>
+    <ul>
+        <li><strong>User input validation</strong> — user typed "abc" when you expected a number? Return an error. Don't panic.</li>
+        <li><strong>File not found</strong> — expected failure, return an error.</li>
+        <li><strong>Network timeout</strong> — happens all the time, return an error.</li>
+        <li><strong>Any expected error condition</strong> — if it <em>can</em> happen during normal operation, it's not panic-worthy.</li>
+    </ul>
+    Rule of thumb: if it's the <em>user's</em> fault, return an error. If it's the <em>programmer's</em> fault, panic.
+</div>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "regexp"
+)
+
+// MustCompile panics if the regex is invalid.
+// This is acceptable because regex patterns are typically
+// hardcoded — a bad pattern is a programmer error.
+var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+
+func validateEmail(email string) error {
+    // DON'T panic here — bad email is a user error, not a programmer error
+    if !emailRegex.MatchString(email) {
+        return fmt.Errorf("invalid email: %s", email)
+    }
+    return nil
+}
+
+func main() {
+    emails := []string{"gopher@go.dev", "not-an-email", "hello@world.com"}
+    for _, email := range emails {
+        if err := validateEmail(email); err != nil {
+            fmt.Println("Invalid:", err)
+        } else {
+            fmt.Println("Valid:  ", email)
+        }
+    }
+}
+</pre>
+
+<div class="output">
+Valid:   gopher@go.dev
+Invalid: invalid email: not-an-email
+Valid:   hello@world.com
+</div>
+
+<!-- ============================== -->
+<!-- PANIC / RECOVER PATTERN        -->
+<!-- ============================== -->
+
+<h3>Panic/Recover Pattern</h3>
+
+<p><span class="drop-cap">T</span>he most legitimate use of <code>recover</code> is in long-running servers. If one HTTP request handler panics, you don't want the entire server to crash — that would take down every other user's request too. The standard pattern is a middleware that catches panics and converts them into 500 Internal Server Error responses.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "log"
+)
+
+// Simulated HTTP handler type
+type Handler func(path string) string
+
+// Middleware that recovers from panics
+func recoveryMiddleware(next Handler) Handler {
+    return func(path string) (response string) {
+        defer func() {
+            if r := recover(); r != nil {
+                log.Printf("PANIC recovered in handler for %s: %v", path, r)
+                response = "500 Internal Server Error"
+            }
+        }()
+        return next(path)
+    }
+}
+
+func homeHandler(path string) string {
+    return "Welcome to the homepage!"
+}
+
+func buggyHandler(path string) string {
+    // Oops — a nil map access will panic
+    var data map[string]string
+    return data["key"]  // PANIC: nil map read is fine, but this returns ""
+}
+
+func reallyBuggyHandler(path string) string {
+    // This one actually panics
+    panic("something terrible happened in the handler")
+}
+
+func main() {
+    // Wrap handlers with recovery middleware
+    safeHome := recoveryMiddleware(homeHandler)
+    safeBuggy := recoveryMiddleware(reallyBuggyHandler)
+
+    fmt.Println("Request /home:  ", safeHome("/home"))
+    fmt.Println("Request /buggy: ", safeBuggy("/buggy"))
+    fmt.Println("Server still running!")
+}
+</pre>
+
+<div class="output">
+Request /home:   Welcome to the homepage!
+PANIC recovered in handler for /buggy: something terrible happened in the handler
+Request /buggy:  500 Internal Server Error
+Server still running!
+</div>
+
+<p>The server stays alive even though one handler panicked. This pattern is used in virtually every Go HTTP framework — <code>net/http</code>, Gin, Echo, Chi — they all have panic recovery middleware built in or readily available.</p>
+
+<p>Here's a more general pattern — converting panics to errors in any function:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+)
+
+// safeCall runs fn and converts any panic into an error
+func safeCall(fn func()) (err error) {
+    defer func() {
+        if r := recover(); r != nil {
+            switch v := r.(type) {
+            case error:
+                err = fmt.Errorf("panic caught: %w", v)
+            case string:
+                err = fmt.Errorf("panic caught: %s", v)
+            default:
+                err = fmt.Errorf("panic caught: %v", v)
+            }
+        }
+    }()
+
+    fn()
+    return nil
+}
+
+func main() {
+    // Safe function
+    err := safeCall(func() {
+        fmt.Println("Running safely...")
+    })
+    fmt.Println("Error:", err)
+
+    // Panicking function
+    err = safeCall(func() {
+        panic("kaboom!")
+    })
+    fmt.Println("Error:", err)
+
+    // Panic with error value
+    err = safeCall(func() {
+        var s []int
+        _ = s[5]  // index out of range
+    })
+    fmt.Println("Error:", err)
+
+    fmt.Println("Still alive!")
+}
+</pre>
+
+<div class="output">
+Running safely...
+Error: &lt;nil&gt;
+Error: panic caught: kaboom!
+Error: panic caught: runtime error: index out of range [5] with length 0
+Still alive!
+</div>
+
+<div class="note">
+    The <code>recover()</code> function returns an <code>interface{}</code> (or <code>any</code> in modern Go). You can pass anything to <code>panic()</code> — a string, an error, an integer, even a struct. The type switch in the example handles these different cases gracefully.
+</div>
+
+<!-- ============================== -->
+<!-- ERROR HANDLING BEST PRACTICES  -->
+<!-- ============================== -->
+
+<h3>Error Handling Best Practices</h3>
+
+<p><span class="drop-cap">A</span>fter a decade of collective Go experience, the community has settled on a set of best practices that will save you from debugging nightmares. Here they are — engrave them on your wall.</p>
+
+<h4>1. Handle Errors Immediately</h4>
+
+<p>Don't let errors linger. Check them right after the function call:</p>
+
+<pre>
+// ✅ Good: Handle immediately
+f, err := os.Open("config.yaml")
+if err != nil {
+    return fmt.Errorf("cannot open config: %w", err)
+}
+defer f.Close()
+
+// ❌ Bad: Error check far from the call
+f, err := os.Open("config.yaml")
+// ... 20 lines of other code ...
+if err != nil {  // easy to forget by now!
+    return err
+}
+</pre>
+
+<h4>2. Add Context When Wrapping</h4>
+
+<p>Don't just return the raw error. Add information about what <em>you</em> were doing:</p>
+
+<pre>
+// ✅ Good: Adds context
+if err != nil {
+    return fmt.Errorf("loading user %d: %w", userID, err)
+}
+
+// ❌ Bad: No context — caller has no idea what failed
+if err != nil {
+    return err
+}
+
+// ❌ Bad: Redundant "failed to" — errors are always failures
+if err != nil {
+    return fmt.Errorf("failed to fail at failing: %w", err)
+}
+</pre>
+
+<h4>3. Don't Ignore Errors</h4>
+
+<pre>
+// ✅ Good: Handle it
+data, err := json.Marshal(user)
+if err != nil {
+    return fmt.Errorf("marshaling user: %w", err)
+}
+
+// ❌ Bad: Silent discard
+data, _ := json.Marshal(user)  // what could go wrong? (everything)
+</pre>
+
+<h4>4. Use Custom Types for Actionable Errors</h4>
+
+<pre>
+// ✅ Good: Caller can inspect and take specific action
+type TemporaryError struct {
+    Message    string
+    RetryAfter int
+}
+
+// ❌ Mediocre: Caller can only read the string
+errors.New("temporary failure, retry after 5 seconds")
+</pre>
+
+<h4>5. Use Sentinel Errors for Known Conditions</h4>
+
+<pre>
+// ✅ Good: Caller can check programmatically
+var ErrNotFound = errors.New("user not found")
+
+// ❌ Bad: Caller has to do string comparison
+errors.New("user not found")  // err.Error() == "user not found" is fragile
+</pre>
+
+<h4>6. Don't Panic for Expected Errors</h4>
+
+<pre>
+// ✅ Good: Return an error
+func ParseConfig(path string) (*Config, error) {
+    data, err := os.ReadFile(path)
+    if err != nil {
+        return nil, fmt.Errorf("reading config: %w", err)
+    }
+    // ...
+}
+
+// ❌ Bad: Panic on something that can reasonably happen
+func ParseConfig(path string) *Config {
+    data, err := os.ReadFile(path)
+    if err != nil {
+        panic(err)  // files not existing is NOT an impossible state!
+    }
+    // ...
+}
+</pre>
+
+<h4>7. Keep Error Messages Lowercase</h4>
+
+<pre>
+// ✅ Good: lowercase, no punctuation
+return errors.New("connection refused")
+return fmt.Errorf("reading user %d: %w", id, err)
+
+// ❌ Bad: capitalized, with period
+return errors.New("Connection refused.")
+return fmt.Errorf("Failed to read user: %w", err)
+</pre>
+
+<p>Why? Because errors are often wrapped inside other errors. <code>"loadApp: readConfig: Connection refused."</code> reads poorly. <code>"loadApp: readConfig: connection refused"</code> flows naturally as a sentence.</p>
+
+<div class="tip">
+    The Go team's own style guide says: error strings should not be capitalized (unless starting with a proper noun or acronym) and should not end with punctuation. This way, they compose naturally when wrapped: <code>fmt.Errorf("reading config: %w", err)</code> produces <code>"reading config: open file.yaml: no such file or directory"</code>.
+</div>
+
+<h4>A Complete Example: Putting It All Together</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "errors"
+    "fmt"
+    "strings"
+)
+
+// Sentinel errors
+var (
+    ErrUserNotFound = errors.New("user not found")
+    ErrInvalidJSON  = errors.New("invalid JSON")
+)
+
+// Custom error type
+type ValidationErrors struct {
+    Errors []string
+}
+
+func (e *ValidationErrors) Error() string {
+    return fmt.Sprintf("validation failed: %s", strings.Join(e.Errors, "; "))
+}
+
+type User struct {
+    Name  string `json:"name"`
+    Email string `json:"email"`
+    Age   int    `json:"age"`
+}
+
+func parseUser(data string) (User, error) {
+    var u User
+    if err := json.Unmarshal([]byte(data), &u); err != nil {
+        return User{}, fmt.Errorf("parsing user JSON: %w", ErrInvalidJSON)
+    }
+
+    // Validate
+    var errs []string
+    if u.Name == "" {
+        errs = append(errs, "name is required")
+    }
+    if u.Email == "" {
+        errs = append(errs, "email is required")
+    }
+    if u.Age < 0 || u.Age > 150 {
+        errs = append(errs, fmt.Sprintf("age %d is out of range", u.Age))
+    }
+    if len(errs) > 0 {
+        return User{}, &ValidationErrors{Errors: errs}
+    }
+
+    return u, nil
+}
+
+func main() {
+    tests := []string{
+        `{"name": "Gopher", "email": "go@dev.com", "age": 12}`,
+        `{"name": "", "email": "", "age": -5}`,
+        `not json at all`,
+    }
+
+    for i, data := range tests {
+        fmt.Printf("--- Test %d ---\n", i+1)
+        user, err := parseUser(data)
+        if err != nil {
+            // Check for specific error types/values
+            if errors.Is(err, ErrInvalidJSON) {
+                fmt.Println("Bad JSON! Check your input format.")
+            }
+
+            var valErrs *ValidationErrors
+            if errors.As(err, &valErrs) {
+                fmt.Println("Validation problems:")
+                for _, e := range valErrs.Errors {
+                    fmt.Println("  •", e)
+                }
+            }
+
+            fmt.Println("Error:", err)
+            continue
+        }
+        fmt.Printf("User: %+v\n", user)
+    }
+}
+</pre>
+
+<div class="output">
+--- Test 1 ---
+User: {Name:Gopher Email:go@dev.com Age:12}
+--- Test 2 ---
+Validation problems:
+  • name is required
+  • email is required
+  • age -5 is out of range
+Error: validation failed: name is required; email is required; age -5 is out of range
+--- Test 3 ---
+Bad JSON! Check your input format.
+Error: parsing user JSON: invalid JSON
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<h3>Summary</h3>
+
+<div class="summary">
+    <ul>
+        <li><strong>Errors are values</strong> in Go, not exceptions. Functions return <code>(result, error)</code> and callers check <code>if err != nil</code>.</li>
+        <li>The <strong>error interface</strong> has a single method: <code>Error() string</code>. Any type implementing it is an error.</li>
+        <li>Create simple errors with <code>errors.New("msg")</code> for static messages or <code>fmt.Errorf("msg %v", val)</code> for dynamic ones.</li>
+        <li>The <code>(result, error)</code> convention is Go's signature pattern. The error is <strong>always the last return value</strong>.</li>
+        <li><strong>Custom error types</strong> (structs implementing <code>Error()</code>) carry structured data like fields, codes, and timestamps.</li>
+        <li><strong>Wrap errors</strong> with <code>fmt.Errorf("context: %w", err)</code> to add context while preserving the original error in a chain.</li>
+        <li>Custom types can participate in error chains by implementing <code>Unwrap() error</code>.</li>
+        <li><code>errors.Is(err, target)</code> checks if any error in the chain <strong>equals</strong> a specific value (for sentinel errors).</li>
+        <li><code>errors.As(err, &target)</code> checks if any error in the chain <strong>matches</strong> a specific type (for custom error types).</li>
+        <li><strong>Sentinel errors</strong> are package-level <code>var Err... = errors.New(...)</code> variables for well-known conditions like <code>io.EOF</code> and <code>os.ErrNotExist</code>.</li>
+        <li><code>panic()</code> crashes the program and is reserved for <strong>programmer errors</strong> and impossible states — not for user input or expected failures.</li>
+        <li><code>recover()</code> catches panics but <strong>only works inside deferred functions</strong>. Use it in servers to prevent one request from crashing everything.</li>
+        <li><strong>Best practices:</strong> handle errors immediately, add context when wrapping, never ignore errors, use lowercase error messages, and don't panic for expected conditions.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISE                       -->
+<!-- ============================== -->
+
+<h3>Exercise</h3>
+
+<div class="exercise">
+
+    <p><strong>[A] Theory Questions</strong></p>
+    <ol>
+        <li>How does Go's error handling differ from exception-based languages like Java or Python? What are the advantages and disadvantages of each approach?</li>
+        <li>What is the <code>error</code> interface in Go? Why is it so simple, and what design philosophy does it reflect?</li>
+        <li>Explain the difference between <code>errors.New</code> and <code>fmt.Errorf</code>. When would you use each?</li>
+        <li>What is the <code>if err != nil</code> pattern? Why do Go programmers write it so frequently, and why isn't it considered a flaw in the language?</li>
+        <li>What is error wrapping? Explain the difference between <code>%v</code> and <code>%w</code> in <code>fmt.Errorf</code>.</li>
+        <li>Explain how <code>errors.Is</code> works. How does it differ from a simple <code>==</code> comparison?</li>
+        <li>Explain how <code>errors.As</code> works. How does it differ from a simple type assertion?</li>
+        <li>What is a sentinel error? Give three examples from Go's standard library and explain when you'd check for them.</li>
+        <li>When is it appropriate to use <code>panic()</code>? Give two legitimate use cases and two cases where you should return an error instead.</li>
+        <li>Why does <code>recover()</code> only work inside a deferred function? What would happen if it worked anywhere?</li>
+        <li>What is the <code>Unwrap()</code> method, and how does it relate to <code>errors.Is</code> and <code>errors.As</code>?</li>
+        <li>Why should error messages in Go be lowercase and not end with punctuation?</li>
+    </ol>
+
+    <p><strong>[B] Find the Error in the Following Programs</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import "fmt"
+
+func divide(a, b int) int {
+    if b == 0 {
+        return fmt.Errorf("division by zero")
+    }
+    return a / b
+}
+
+func main() {
+    fmt.Println(divide(10, 0))
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+func findUser(id int) (string, error) {
+    if id <= 0 {
+        return errors.New("invalid id")
+    }
+    return "Alice", nil
+}
+
+func main() {
+    name, err := findUser(-1)
+    fmt.Println(name, err)
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+var ErrNotFound = errors.New("not found")
+
+func fetch(id int) error {
+    return fmt.Errorf("fetch failed: %v", ErrNotFound)
+}
+
+func main() {
+    err := fetch(1)
+    if errors.Is(err, ErrNotFound) {
+        fmt.Println("Not found!")
+    } else {
+        fmt.Println("Some other error:", err)
+    }
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import "fmt"
+
+type AppError struct {
+    Message string
+}
+
+func riskyOp() error {
+    return AppError{Message: "something broke"}
+}
+
+func main() {
+    err := riskyOp()
+    if err != nil {
+        fmt.Println(err)
+    }
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import "fmt"
+
+func safeDivide(a, b int) int {
+    defer func() {
+        if r := recover(); r != nil {
+            fmt.Println("Recovered:", r)
+        }
+    }()
+    return a / b
+}
+
+func main() {
+    fmt.Println(safeDivide(10, 0))
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    r := recover()
+    if r != nil {
+        fmt.Println("Recovered!")
+    }
+    panic("oops")
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+type MyError struct {
+    Code int
+}
+
+func (e MyError) Error() string {
+    return fmt.Sprintf("error code: %d", e.Code)
+}
+
+func doSomething() error {
+    return MyError{Code: 42}
+}
+
+func main() {
+    err := doSomething()
+    var target *MyError
+    if errors.As(err, &target) {
+        fmt.Println("Got MyError:", target.Code)
+    }
+}
+</pre>
+
+    <p>(8)</p>
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+func getError() error {
+    return nil
+}
+
+func main() {
+    err := getError()
+    wrapped := fmt.Errorf("wrapping: %w", err)
+    fmt.Println(wrapped)
+    fmt.Println(errors.Unwrap(wrapped))
+}
+</pre>
+
+    <p><strong>[C] Predict the Output</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+func main() {
+    err1 := errors.New("oops")
+    err2 := errors.New("oops")
+    fmt.Println(err1 == err2)
+    fmt.Println(err1.Error() == err2.Error())
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+var ErrBase = errors.New("base error")
+
+func main() {
+    wrapped := fmt.Errorf("layer 1: %w",
+        fmt.Errorf("layer 2: %w", ErrBase))
+
+    fmt.Println(errors.Is(wrapped, ErrBase))
+    fmt.Println(wrapped)
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    defer fmt.Println("A")
+    defer fmt.Println("B")
+    panic("boom")
+    defer fmt.Println("C")
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import "fmt"
+
+func f() {
+    defer func() {
+        if r := recover(); r != nil {
+            fmt.Println("Recovered:", r)
+        }
+    }()
+    fmt.Println("Before panic")
+    panic("help!")
+    fmt.Println("After panic")
+}
+
+func main() {
+    f()
+    fmt.Println("After f()")
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var err error
+    fmt.Println(err == nil)
+
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Println("No error")
+    }
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import "fmt"
+
+func double() {
+    defer func() {
+        fmt.Println(recover())
+    }()
+    defer func() {
+        panic("second")
+    }()
+    panic("first")
+}
+
+func main() {
+    double()
+    fmt.Println("done")
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+type CodeError struct {
+    Code int
+    Err  error
+}
+
+func (e *CodeError) Error() string {
+    return fmt.Sprintf("[%d] %v", e.Code, e.Err)
+}
+
+func (e *CodeError) Unwrap() error {
+    return e.Err
+}
+
+func main() {
+    inner := errors.New("disk full")
+    outer := &CodeError{Code: 500, Err: inner}
+    wrapped := fmt.Errorf("server: %w", outer)
+
+    fmt.Println(errors.Is(wrapped, inner))
+    fmt.Println(errors.Is(wrapped, outer))
+
+    var ce *CodeError
+    fmt.Println(errors.As(wrapped, &ce))
+    fmt.Println(ce.Code)
+}
+</pre>
+
+    <p>(8)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    defer func() {
+        defer func() {
+            fmt.Println("inner:", recover())
+        }()
+        panic("inner panic")
+    }()
+    panic("outer panic")
+}
+</pre>
+
+    <p><strong>[D] Programming Exercises</strong></p>
+    <ol>
+        <li><strong>Custom Error Type:</strong> Create a <code>TemperatureError</code> type with fields <code>Given float64</code>, <code>Min float64</code>, <code>Max float64</code>, and <code>Unit string</code>. Implement <code>Error()</code>. Write a function <code>validateTemp(celsius float64) error</code> that returns this error for values below -273.15 or above 1000. Test with various values.</li>
+
+        <li><strong>Error Chain Unwrapping:</strong> Create a three-level error chain: a <code>DatabaseError</code> wrapping a <code>ConnectionError</code> wrapping a <code>TimeoutError</code>. Use <code>errors.Is</code> and <code>errors.As</code> to inspect the chain at each level. Print what you find.</li>
+
+        <li><strong>Sentinel Error Library:</strong> Create a small package with sentinel errors: <code>ErrNotFound</code>, <code>ErrAlreadyExists</code>, <code>ErrInvalidInput</code>, <code>ErrUnauthorized</code>, and <code>ErrInternal</code>. Build a simple in-memory user store (add, get, delete, update) that returns these errors appropriately. Write a <code>handleError</code> function that maps each sentinel to an HTTP status code.</li>
+
+        <li><strong>File Processor with Error Handling:</strong> Write a program that reads a file of integers (one per line), computes the sum, and handles all errors: file not found, permission denied, non-integer lines (skip with warning), and empty file. Use error wrapping throughout.</li>
+
+        <li><strong>Validation Library:</strong> Build a reusable <code>Validator</code> struct that collects multiple validation errors. It should have methods like <code>Required(field, value string)</code>, <code>MinLength(field, value string, min int)</code>, <code>IsEmail(field, value string)</code>, and <code>InRange(field string, value, min, max int)</code>. Return a <code>*ValidationErrors</code> with all failures, or <code>nil</code> if everything passes.</li>
+
+        <li><strong>Retry with Error Classification:</strong> Write a <code>retry(attempts int, delay time.Duration, fn func() error) error</code> function that retries an operation up to N times. Create a <code>TemporaryError</code> interface with an <code>IsTemporary() bool</code> method. Only retry if the error is temporary.</li>
+
+        <li><strong>Calculator with Panic Recovery:</strong> Write a calculator that evaluates expressions like <code>"10 / 0"</code>, <code>"5 + 3"</code>, <code>"abc * 2"</code>. Use <code>recover()</code> to catch any panics from bad operations and convert them to user-friendly error messages.</li>
+
+        <li><strong>Multi-Error Collector:</strong> Implement a <code>MultiError</code> type that collects multiple errors into one. It should implement the <code>error</code> interface and have an <code>Add(error)</code> method. The <code>Error()</code> string should list all errors. If no errors were added, <code>Err() error</code> should return <code>nil</code>.</li>
+
+        <li><strong>HTTP Status Mapper:</strong> Create an <code>APIError</code> type with <code>StatusCode int</code>, <code>Message string</code>, and <code>Details map[string]string</code>. Write constructor functions: <code>NewBadRequest</code>, <code>NewNotFound</code>, <code>NewInternalError</code>. Write a function that takes an <code>error</code> and converts it to an <code>APIError</code> (using <code>errors.As</code> to detect known types, defaulting to 500).</li>
+
+        <li><strong>Bank Account with Error Handling:</strong> Build a bank account system with <code>Deposit</code>, <code>Withdraw</code>, and <code>Transfer</code> methods. Create custom errors: <code>InsufficientFundsError</code> (includes balance and attempted amount), <code>InvalidAmountError</code> (negative or zero), and <code>AccountNotFoundError</code>. Handle all edge cases.</li>
+
+        <li><strong>JSON Config Loader:</strong> Write a function that loads a JSON config file and returns a struct. Handle and wrap errors at every step: file reading errors, JSON parsing errors, and validation errors (required fields, value ranges). Provide helpful error messages at each layer.</li>
+
+        <li><strong>Graceful Server Simulation:</strong> Write a simulated server that processes "requests" (strings from a slice). Some requests should cause panics. Implement a recovery middleware that logs the panic, returns an error response, and keeps processing remaining requests. Track and print statistics: total requests, successes, recovered panics, normal errors.</li>
+
+        <li><strong>Error Tree Printer:</strong> Write a function that takes an <code>error</code> and prints its entire unwrap chain in a tree format, showing the type and message at each level. For example:<br>
+        <code>→ *fmt.wrapError: "loading config: reading file: open x.yaml: no such file"</code><br>
+        <code>&nbsp;&nbsp;→ *fmt.wrapError: "reading file: open x.yaml: no such file"</code><br>
+        <code>&nbsp;&nbsp;&nbsp;&nbsp;→ *fs.PathError: "open x.yaml: no such file or directory"</code></li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter15.html">← Chapter 15</a>
+    <a href="chapter17.html">Chapter 17 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 16: Error Handling</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

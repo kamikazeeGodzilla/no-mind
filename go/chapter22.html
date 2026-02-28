@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 22: The Go Standard Library — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 22</span>
+    <h2>The Go Standard Library</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>The Well-Stocked Kitchen</li>
+        <li>net/http — Web Servers &amp; Clients</li>
+        <li>encoding/json — The Language of the Web</li>
+        <li>time — Taming the Clock</li>
+        <li>sort — Putting Things in Order</li>
+        <li>regexp — Pattern Matching</li>
+        <li>log — Recording What Happened</li>
+        <li>os/exec — Running External Commands</li>
+        <li>math — Numbers and Crunching</li>
+        <li>io — The Glue of Go</li>
+        <li>path/filepath — Navigating the File System</li>
+        <li>sync — Concurrency Primitives Recap</li>
+        <li>embed — Files Baked Into Your Binary</li>
+        <li>Summary</li>
+        <li>Exercises</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- OPENING — THE WELL-STOCKED KITCHEN -->
+<!-- ============================== -->
+
+<h3>The Well-Stocked Kitchen</h3>
+
+<p class="drop-cap">Imagine you've just moved into a new apartment. You open the kitchen cabinets and — surprise! — they're fully stocked. Pots, pans, knives, a blender, spices, flour, sugar, olive oil, a pasta maker, a rice cooker, and even one of those fancy garlic presses that nobody actually needs but everyone secretly wants. You don't have to go to the store. You don't have to comparison-shop twelve brands of spatulas on Amazon. You can just start cooking. <em>That</em> is what Go's standard library feels like.</p>
+
+<p>Most programming languages give you a kitchen with a sink and maybe a rusty spoon, then tell you to go download everything else from the internet. Want to make an HTTP request in Node.js? <code>npm install axios</code>. Want to parse JSON in Java? Import three libraries and write a factory for your factory. Want to read a file in Python? Okay, Python is actually fine at that one. But you get the point.</p>
+
+<p>Go ships with <strong>over 150 packages</strong> in its standard library. You can build web servers, parse JSON, work with databases, handle cryptography, compress files, test your code, profile performance, manipulate images, send emails, and even play with Unicode — all without a single external dependency. The Go team made a deliberate choice: <em>make the standard library so good that you rarely need anything else.</em></p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> The complete standard library documentation lives at <a href="https://pkg.go.dev/std">pkg.go.dev/std</a>. Bookmark it. Visit it often. Fall in love with it. It's the best reference you'll ever have.
+</div>
+
+<p>In this chapter, we're going on a grand tour of the most important packages. We won't cover every single function — that would take a book of its own — but we'll hit the highlights, the essentials, the things you'll reach for again and again in real-world Go programming. Think of this as a guided tasting menu of Go's finest ingredients.</p>
+
+<p>Let's start cooking.</p>
+
+<!-- ============================== -->
+<!-- net/http                        -->
+<!-- ============================== -->
+
+<h3>net/http — Web Servers &amp; Clients</h3>
+
+<p class="drop-cap">If Go's standard library were a rock band, <code>net/http</code> would be the lead singer. It's the package that made Go famous. The fact that you can build a production-quality web server in about ten lines of code — without any framework — blew people's minds when Go first appeared. In other languages, you need a framework (Express, Flask, Spring Boot) just to say "Hello, World" over HTTP. In Go, the standard library <em>is</em> the framework.</p>
+
+<h4>A Simple HTTP Server</h4>
+
+<p>Let's build a web server. Brace yourself for the sheer brevity:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "net/http"
+)
+
+func homeHandler(w http.ResponseWriter, r *http.Request) {
+    fmt.Fprintf(w, "Welcome to no-mind!")
+}
+
+func greetHandler(w http.ResponseWriter, r *http.Request) {
+    name := r.URL.Query().Get("name")
+    if name == "" {
+        name = "Gopher"
+    }
+    fmt.Fprintf(w, "Hello, %s! 👋", name)
+}
+
+func main() {
+    http.HandleFunc("/", homeHandler)
+    http.HandleFunc("/greet", greetHandler)
+
+    fmt.Println("Server starting on :8080...")
+    err := http.ListenAndServe(":8080", nil)
+    if err != nil {
+        fmt.Println("Server failed:", err)
+    }
+}
+</pre>
+
+<p>That's it. Run it, open your browser to <code>http://localhost:8080/greet?name=Saurabh</code>, and you'll see "Hello, Saurabh! 👋". No framework. No middleware stack. No 47 configuration files. Just Go.</p>
+
+<p><code>http.HandleFunc</code> registers a function to handle requests to a given path. The handler function always takes two arguments: an <code>http.ResponseWriter</code> (where you write the response) and an <code>*http.Request</code> (which contains everything about the incoming request). <code>http.ListenAndServe</code> starts the server on the given address.</p>
+
+<h4>Creating an HTTP Client</h4>
+
+<p>Go is equally good at <em>making</em> HTTP requests as it is at <em>serving</em> them:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io"
+    "net/http"
+    "time"
+)
+
+func main() {
+    // Simple GET request
+    resp, err := http.Get("https://httpbin.org/get")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer resp.Body.Close()
+
+    body, _ := io.ReadAll(resp.Body)
+    fmt.Println("Status:", resp.StatusCode)
+    fmt.Println("Body:", string(body[:100]), "...")
+}
+</pre>
+
+<h4>Setting Timeouts with http.Client</h4>
+
+<p>The default <code>http.Get</code> has no timeout — it'll wait forever like a loyal dog at the train station. In production, always use a custom client with timeouts:</p>
+
+<pre>
+client := &amp;http.Client{
+    Timeout: 10 * time.Second,
+}
+
+resp, err := client.Get("https://httpbin.org/delay/5")
+if err != nil {
+    fmt.Println("Request failed (maybe timeout?):", err)
+    return
+}
+defer resp.Body.Close()
+fmt.Println("Status:", resp.StatusCode)
+</pre>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> Never use the default <code>http.Get</code> or <code>http.Post</code> in production without a timeout. A misbehaving remote server can hang your goroutine forever. Always create a custom <code>http.Client</code> with a <code>Timeout</code>.
+</div>
+
+<h4>Making a POST Request</h4>
+
+<pre>
+package main
+
+import (
+    "bytes"
+    "fmt"
+    "io"
+    "net/http"
+)
+
+func main() {
+    jsonBody := []byte(`{"name": "Gopher", "age": 15}`)
+    resp, err := http.Post(
+        "https://httpbin.org/post",
+        "application/json",
+        bytes.NewBuffer(jsonBody),
+    )
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer resp.Body.Close()
+
+    body, _ := io.ReadAll(resp.Body)
+    fmt.Println(string(body))
+}
+</pre>
+
+<h4>Middleware Concept</h4>
+
+<p>Middleware in Go is just a function that wraps a handler. No magic, no decorators, no annotations — just functions calling functions:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "log"
+    "net/http"
+    "time"
+)
+
+// Middleware that logs every request
+func loggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        start := time.Now()
+        next(w, r)
+        log.Printf("%s %s took %v", r.Method, r.URL.Path, time.Since(start))
+    }
+}
+
+func helloHandler(w http.ResponseWriter, r *http.Request) {
+    fmt.Fprintf(w, "Hello, middleware world!")
+}
+
+func main() {
+    http.HandleFunc("/", loggingMiddleware(helloHandler))
+    fmt.Println("Server with middleware on :8080")
+    http.ListenAndServe(":8080", nil)
+}
+</pre>
+
+<div class="note">
+    <strong>📝 Note:</strong> The middleware pattern is just higher-order functions. A function takes a handler, wraps it with extra behavior (logging, authentication, rate limiting), and returns a new handler. Simple, composable, and beautiful.
+</div>
+
+<!-- ============================== -->
+<!-- encoding/json                   -->
+<!-- ============================== -->
+
+<h3>encoding/json — The Language of the Web</h3>
+
+<p class="drop-cap">JSON is everywhere. APIs speak it. Config files use it. Your frontend sends it. Your backend receives it. If HTTP is the postal service of the internet, JSON is the language everyone writes their letters in. Go's <code>encoding/json</code> package makes working with JSON almost effortless — as long as you understand struct tags, which are basically little name badges you pin onto your struct fields so the JSON encoder knows what to call them.</p>
+
+<h4>Marshal — Go to JSON</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+)
+
+type Person struct {
+    Name    string `json:"name"`
+    Age     int    `json:"age"`
+    Email   string `json:"email,omitempty"`
+    Secret  string `json:"-"` // never included in JSON
+}
+
+func main() {
+    p := Person{
+        Name:   "Saurabh",
+        Age:    30,
+        Secret: "I still use print debugging",
+    }
+
+    // Compact JSON
+    data, _ := json.Marshal(p)
+    fmt.Println(string(data))
+
+    // Pretty JSON
+    pretty, _ := json.MarshalIndent(p, "", "    ")
+    fmt.Println(string(pretty))
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+{"name":"Saurabh","age":30}
+{
+    "name": "Saurabh",
+    "age": 30
+}
+</pre>
+</div>
+
+<p>Notice that <code>Email</code> is omitted because it's empty and we used <code>omitempty</code>. And <code>Secret</code> is never included because of the <code>"-"</code> tag. Struct tags are like whispered instructions to the JSON encoder: "Call this field <em>name</em>, skip that one if it's empty, and pretend <em>Secret</em> doesn't exist."</p>
+
+<h4>Unmarshal — JSON to Go</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+)
+
+type Book struct {
+    Title  string `json:"title"`
+    Author string `json:"author"`
+    Pages  int    `json:"pages"`
+}
+
+func main() {
+    jsonStr := `{"title": "no-mind", "author": "Gopher", "pages": 450}`
+
+    var book Book
+    err := json.Unmarshal([]byte(jsonStr), &amp;book)
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+
+    fmt.Printf("Title: %s, Author: %s, Pages: %d\n", book.Title, book.Author, book.Pages)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+Title: no-mind, Author: Gopher, Pages: 450
+</pre>
+</div>
+
+<h4>Encoder and Decoder — Streaming JSON</h4>
+
+<p>When working with <code>io.Reader</code> or <code>io.Writer</code> (like HTTP request/response bodies), use <code>json.NewEncoder</code> and <code>json.NewDecoder</code> instead of Marshal/Unmarshal:</p>
+
+<pre>
+// In an HTTP handler:
+func createUser(w http.ResponseWriter, r *http.Request) {
+    var user User
+    // Decode JSON from request body
+    err := json.NewDecoder(r.Body).Decode(&amp;user)
+    if err != nil {
+        http.Error(w, "Bad JSON", http.StatusBadRequest)
+        return
+    }
+
+    // Encode JSON to response
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(user)
+}
+</pre>
+
+<h4>Working with Unknown JSON</h4>
+
+<p>Sometimes you don't know the shape of the JSON ahead of time. Use <code>map[string]any</code>:</p>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+)
+
+func main() {
+    mystery := `{"name": "Gopher", "scores": [95, 87, 92], "active": true}`
+
+    var data map[string]any
+    json.Unmarshal([]byte(mystery), &amp;data)
+
+    fmt.Println("Name:", data["name"])
+    fmt.Println("Active:", data["active"])
+    fmt.Println("Scores:", data["scores"])
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+Name: Gopher
+Active: true
+Scores: [95 87 92]
+</pre>
+</div>
+
+<h4>Custom Marshaling</h4>
+
+<p>Need special JSON output? Implement the <code>json.Marshaler</code> interface:</p>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "time"
+)
+
+type Event struct {
+    Name string    `json:"name"`
+    Date time.Time `json:"date"`
+}
+
+// Custom marshaling: output date as "YYYY-MM-DD"
+func (e Event) MarshalJSON() ([]byte, error) {
+    type Alias Event
+    return json.Marshal(struct {
+        Alias
+        Date string `json:"date"`
+    }{
+        Alias: Alias(e),
+        Date:  e.Date.Format("2006-01-02"),
+    })
+}
+
+func main() {
+    event := Event{
+        Name: "GopherCon",
+        Date: time.Date(2025, 7, 15, 0, 0, 0, 0, time.UTC),
+    }
+
+    data, _ := json.MarshalIndent(event, "", "  ")
+    fmt.Println(string(data))
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+{
+  "name": "GopherCon",
+  "date": "2025-07-15"
+}
+</pre>
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> The <code>type Alias Event</code> trick inside <code>MarshalJSON</code> prevents infinite recursion. Without it, calling <code>json.Marshal(e)</code> would call <code>MarshalJSON</code> again, which calls <code>Marshal</code>, which calls <code>MarshalJSON</code>... you see where this is going.
+</div>
+
+<!-- ============================== -->
+<!-- time                            -->
+<!-- ============================== -->
+
+<h3>time — Taming the Clock</h3>
+
+<p class="drop-cap">Time is one of the hardest things in programming. Not because clocks are complicated (they are), but because humans have made time absurdly complex with time zones, daylight saving, leap seconds, and the fact that February sometimes has 29 days because the Earth can't orbit the Sun in a nice round number of days. Go's <code>time</code> package handles all of this with surprising grace.</p>
+
+<h4>The Basics</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    // Current time
+    now := time.Now()
+    fmt.Println("Now:", now)
+
+    // Measuring elapsed time
+    start := time.Now()
+    time.Sleep(100 * time.Millisecond)
+    elapsed := time.Since(start)
+    fmt.Println("Elapsed:", elapsed)
+
+    // Creating specific times
+    birthday := time.Date(2009, time.November, 10, 0, 0, 0, 0, time.UTC)
+    fmt.Println("Go's birthday:", birthday)
+
+    // Duration
+    fmt.Println("Hours since Go was born:", time.Since(birthday).Hours())
+}
+</pre>
+
+<h4>The Magic Reference Time</h4>
+
+<p>Go's time formatting is unique — and initially confusing. Instead of <code>%Y-%m-%d</code> or <code>yyyy-MM-dd</code>, Go uses a <strong>reference time</strong>:</p>
+
+<p style="text-align: center; font-size: 1.15em; font-weight: bold; padding: 10px; background: #f0f0f0; border-radius: 5px;">
+    Mon Jan 2 15:04:05 MST 2006
+</p>
+
+<p>This is January 2nd, 2006 at 3:04:05 PM. The mnemonic is: <strong>1-2-3-4-5-6-7</strong> (month=1, day=2, hour=15→3, minute=04, second=05, year=2006, timezone offset=-0700). You rearrange these components to create your format:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    now := time.Now()
+
+    fmt.Println(now.Format("2006-01-02"))                  // 2025-01-15
+    fmt.Println(now.Format("02/01/2006"))                  // 15/01/2025
+    fmt.Println(now.Format("Mon, 02 Jan 2006 15:04:05"))   // Wed, 15 Jan 2025 14:30:00
+    fmt.Println(now.Format("3:04 PM"))                     // 2:30 PM
+    fmt.Println(now.Format(time.RFC3339))                  // 2025-01-15T14:30:00Z
+
+    // Parsing a time string
+    t, err := time.Parse("2006-01-02", "2025-12-25")
+    if err != nil {
+        fmt.Println("Parse error:", err)
+        return
+    }
+    fmt.Println("Christmas:", t)
+}
+</pre>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> The reference time is <em>not</em> arbitrary. You must use exactly those numbers: 2006 for year, 01 for month, 02 for day, 15 for hour (24h), 04 for minute, 05 for second. If you write <code>"2025-03-14"</code> as a format string, Go won't understand it — those are just random numbers, not format directives.
+</div>
+
+<h4>Tickers and Timers</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    // time.After — fires once after a duration
+    fmt.Println("Waiting...")
+    &lt;-time.After(1 * time.Second)
+    fmt.Println("1 second passed!")
+
+    // time.NewTicker — fires repeatedly
+    ticker := time.NewTicker(500 * time.Millisecond)
+    defer ticker.Stop()
+
+    count := 0
+    for t := range ticker.C {
+        count++
+        fmt.Println("Tick at", t.Format("15:04:05.000"))
+        if count == 3 {
+            break
+        }
+    }
+
+    // time.NewTimer — fires once (resettable)
+    timer := time.NewTimer(2 * time.Second)
+    timer.Stop() // Cancel before it fires
+    fmt.Println("Timer cancelled!")
+}
+</pre>
+
+<div class="note">
+    <strong>📝 Note:</strong> Always call <code>ticker.Stop()</code> when you're done with a ticker, or it will keep ticking in the background and leak a goroutine. Tickers are like alarm clocks — if you don't turn them off, they'll keep ringing.
+</div>
+
+<!-- ============================== -->
+<!-- sort                            -->
+<!-- ============================== -->
+
+<h3>sort — Putting Things in Order</h3>
+
+<p class="drop-cap">Sorting is one of those things you do so often that you stop thinking about it — until you have to sort a slice of custom structs by three different fields and suddenly you're questioning your career choices. Go's <code>sort</code> package makes the easy things trivial and the complex things manageable.</p>
+
+<h4>Sorting Built-in Types</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sort"
+)
+
+func main() {
+    nums := []int{5, 2, 8, 1, 9, 3}
+    sort.Ints(nums)
+    fmt.Println("Sorted ints:", nums)
+
+    names := []string{"Charlie", "Alice", "Bob"}
+    sort.Strings(names)
+    fmt.Println("Sorted strings:", names)
+
+    prices := []float64{19.99, 5.49, 12.00, 7.99}
+    sort.Float64s(prices)
+    fmt.Println("Sorted floats:", prices)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+Sorted ints: [1 2 3 5 8 9]
+Sorted strings: [Alice Bob Charlie]
+Sorted floats: [5.49 7.99 12 19.99]
+</pre>
+</div>
+
+<h4>sort.Slice — Custom Sorting</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sort"
+)
+
+type Employee struct {
+    Name   string
+    Salary int
+}
+
+func main() {
+    employees := []Employee{
+        {"Alice", 75000},
+        {"Bob", 60000},
+        {"Charlie", 90000},
+        {"Diana", 60000},
+    }
+
+    // Sort by salary descending
+    sort.Slice(employees, func(i, j int) bool {
+        return employees[i].Salary > employees[j].Salary
+    })
+    fmt.Println("By salary (desc):", employees)
+
+    // sort.SliceStable preserves original order for equal elements
+    sort.SliceStable(employees, func(i, j int) bool {
+        return employees[i].Salary > employees[j].Salary
+    })
+    fmt.Println("Stable sort:", employees)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+By salary (desc): [{Charlie 90000} {Alice 75000} {Bob 60000} {Diana 60000}]
+Stable sort: [{Charlie 90000} {Alice 75000} {Bob 60000} {Diana 60000}]
+</pre>
+</div>
+
+<h4>Implementing sort.Interface</h4>
+
+<p>For full control, implement the <code>sort.Interface</code> — three methods: <code>Len()</code>, <code>Less(i, j int)</code>, and <code>Swap(i, j int)</code>:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sort"
+)
+
+type Student struct {
+    Name  string
+    Grade int
+}
+
+type ByGrade []Student
+
+func (s ByGrade) Len() int           { return len(s) }
+func (s ByGrade) Less(i, j int) bool { return s[i].Grade &lt; s[j].Grade }
+func (s ByGrade) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
+
+func main() {
+    students := []Student{
+        {"Alice", 92},
+        {"Bob", 78},
+        {"Charlie", 85},
+    }
+
+    sort.Sort(ByGrade(students))
+    fmt.Println("By grade:", students)
+
+    // Reverse sort
+    sort.Sort(sort.Reverse(ByGrade(students)))
+    fmt.Println("Reversed:", students)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+By grade: [{Bob 78} {Charlie 85} {Alice 92}]
+Reversed: [{Alice 92} {Charlie 85} {Bob 78}]
+</pre>
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> For most cases, <code>sort.Slice</code> is simpler than implementing <code>sort.Interface</code>. Use the full interface only when you need to sort the same type in multiple places or want to use <code>sort.Reverse</code>.
+</div>
+
+<!-- ============================== -->
+<!-- regexp                          -->
+<!-- ============================== -->
+
+<h3>regexp — Pattern Matching</h3>
+
+<p class="drop-cap">Regular expressions are like a superpower with a terrible user interface. They can find, match, and transform text with surgical precision — but reading a regex is like deciphering ancient hieroglyphics after three cups of coffee. Go's <code>regexp</code> package gives you the power while trying to keep things sane. It uses the RE2 syntax, which deliberately avoids some features (like backreferences) that can cause catastrophic backtracking.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "regexp"
+)
+
+func main() {
+    // Compile a pattern (MustCompile panics if invalid — use for constants)
+    emailRegex := regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+
+    // MatchString — does it match?
+    fmt.Println(emailRegex.MatchString("gopher@go.dev"))    // true
+    fmt.Println(emailRegex.MatchString("not-an-email"))      // false
+
+    // FindString — find first match
+    text := "Call me at 123-456-7890 or 987-654-3210"
+    phoneRegex := regexp.MustCompile(`\d{3}-\d{3}-\d{4}`)
+    fmt.Println("First match:", phoneRegex.FindString(text))
+
+    // FindAllString — find all matches
+    all := phoneRegex.FindAllString(text, -1)
+    fmt.Println("All matches:", all)
+
+    // ReplaceAllString — replace matches
+    censored := phoneRegex.ReplaceAllString(text, "XXX-XXX-XXXX")
+    fmt.Println("Censored:", censored)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+true
+false
+First match: 123-456-7890
+All matches: [123-456-7890 987-654-3210]
+Censored: Call me at XXX-XXX-XXXX or XXX-XXX-XXXX
+</pre>
+</div>
+
+<h4>Named Groups</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "regexp"
+)
+
+func main() {
+    re := regexp.MustCompile(`(?P&lt;year&gt;\d{4})-(?P&lt;month&gt;\d{2})-(?P&lt;day&gt;\d{2})`)
+    match := re.FindStringSubmatch("2025-07-15")
+    names := re.SubexpNames()
+
+    for i, name := range names {
+        if i != 0 &amp;&amp; name != "" {
+            fmt.Printf("%s: %s\n", name, match[i])
+        }
+    }
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+year: 2025
+month: 07
+day: 15
+</pre>
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> <code>regexp.Compile</code> returns an error if the pattern is invalid. <code>regexp.MustCompile</code> panics instead. Use <code>MustCompile</code> only for compile-time constants (like package-level variables). For user-supplied patterns, always use <code>Compile</code> and handle the error.
+</div>
+
+<!-- ============================== -->
+<!-- log                             -->
+<!-- ============================== -->
+
+<h3>log — Recording What Happened</h3>
+
+<p class="drop-cap">Logging is like keeping a diary, except instead of writing about your feelings, you write about what your program did, when it did it, and why it broke at 2 AM on a Saturday. Go's <code>log</code> package is simple but effective — and since Go 1.21, you also get structured logging with <code>log/slog</code>, which is like upgrading from a paper notebook to a searchable database.</p>
+
+<h4>Basic Logging</h4>
+
+<pre>
+package main
+
+import "log"
+
+func main() {
+    log.Println("Server starting...")
+    log.Printf("Listening on port %d", 8080)
+
+    // log.Fatal prints the message and calls os.Exit(1)
+    // log.Fatal("Cannot connect to database")
+
+    // log.Panic prints the message and panics
+    // log.Panic("Something terrible happened")
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+2025/01/15 14:30:00 Server starting...
+2025/01/15 14:30:00 Listening on port 8080
+</pre>
+</div>
+
+<h4>Customizing the Logger</h4>
+
+<pre>
+package main
+
+import (
+    "log"
+    "os"
+)
+
+func main() {
+    // Change prefix and flags
+    log.SetPrefix("APP: ")
+    log.SetFlags(log.Ldate | log.Ltime | log.Lshortfile)
+    log.Println("Custom prefix and file info!")
+
+    // Create a custom logger that writes to a file
+    file, err := os.OpenFile("app.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer file.Close()
+
+    fileLogger := log.New(file, "FILE: ", log.Ldate|log.Ltime|log.Lmicroseconds)
+    fileLogger.Println("This goes to the file!")
+
+    // A logger that writes to stderr with full timestamps
+    errLogger := log.New(os.Stderr, "ERROR: ", log.Ldate|log.Ltime|log.Llongfile)
+    errLogger.Println("Something went wrong!")
+}
+</pre>
+
+<h4>Structured Logging with log/slog (Go 1.21+)</h4>
+
+<pre>
+package main
+
+import (
+    "log/slog"
+    "os"
+)
+
+func main() {
+    // Default text handler
+    slog.Info("User logged in", "username", "gopher", "ip", "192.168.1.1")
+
+    // JSON handler — perfect for log aggregation tools
+    jsonLogger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+    jsonLogger.Info("Order placed",
+        "order_id", 12345,
+        "amount", 99.99,
+        "currency", "USD",
+    )
+
+    // With persistent attributes
+    logger := slog.New(slog.NewTextHandler(os.Stdout, nil)).
+        With("service", "api", "version", "1.0")
+    logger.Info("Request received", "path", "/users", "method", "GET")
+    logger.Error("Database timeout", "retry_count", 3)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+2025/01/15 14:30:00 INFO User logged in username=gopher ip=192.168.1.1
+{"time":"2025-01-15T14:30:00Z","level":"INFO","msg":"Order placed","order_id":12345,"amount":99.99,"currency":"USD"}
+time=2025-01-15T14:30:00Z level=INFO msg="Request received" service=api version=1.0 path=/users method=GET
+time=2025-01-15T14:30:00Z level=ERROR msg="Database timeout" service=api version=1.0 retry_count=3
+</pre>
+</div>
+
+<div class="note">
+    <strong>📝 Note:</strong> <code>log/slog</code> is the future of logging in Go. It supports structured key-value pairs, different output formats (text, JSON), log levels, and custom handlers. If you're starting a new project, use <code>slog</code>.
+</div>
+
+<!-- ============================== -->
+<!-- os/exec                         -->
+<!-- ============================== -->
+
+<h3>os/exec — Running External Commands</h3>
+
+<p class="drop-cap">Sometimes Go needs to call in reinforcements. Maybe you need to run a shell command, invoke a Python script, or call <code>ffmpeg</code> to convert a video. The <code>os/exec</code> package lets you run external commands from your Go program — like a manager who delegates tasks to other programs.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os/exec"
+    "strings"
+)
+
+func main() {
+    // Simple command — get output
+    out, err := exec.Command("echo", "Hello from the shell!").Output()
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    fmt.Println(string(out))
+
+    // CombinedOutput includes both stdout and stderr
+    combined, err := exec.Command("ls", "-la", "/tmp").CombinedOutput()
+    if err != nil {
+        fmt.Println("Error:", err)
+    }
+    fmt.Println(string(combined[:200])) // First 200 chars
+
+    // Piping stdin to a command
+    cmd := exec.Command("tr", "a-z", "A-Z")
+    cmd.Stdin = strings.NewReader("hello gopher")
+    upper, err := cmd.Output()
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    fmt.Println(string(upper)) // HELLO GOPHER
+}
+</pre>
+
+<h4>Running a Command with Run()</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+    "os/exec"
+)
+
+func main() {
+    cmd := exec.Command("go", "version")
+    cmd.Stdout = os.Stdout
+    cmd.Stderr = os.Stderr
+
+    err := cmd.Run() // Run waits for the command to finish
+    if err != nil {
+        fmt.Println("Command failed:", err)
+    }
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+go version go1.23.0 linux/amd64
+</pre>
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> <code>exec.Command</code> does NOT run commands through a shell. So you can't use pipes (<code>|</code>), redirects (<code>&gt;</code>), or wildcards (<code>*</code>) directly. If you need shell features, run the shell explicitly: <code>exec.Command("sh", "-c", "ls | grep .go")</code>.
+</div>
+
+<!-- ============================== -->
+<!-- math                            -->
+<!-- ============================== -->
+
+<h3>math — Numbers and Crunching</h3>
+
+<p class="drop-cap">The <code>math</code> package is Go's calculator. It handles the numerical heavy lifting — square roots, powers, rounding, absolute values, trigonometry, and all those functions you thought you'd never use after high school but keep popping up in real-world code. And when you need random numbers, Go gives you two flavors: <code>math/rand</code> for when you need "random enough" and <code>crypto/rand</code> for when you need "actually random."</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "math"
+)
+
+func main() {
+    fmt.Println("Max:", math.Max(3.14, 2.71))       // 3.14
+    fmt.Println("Min:", math.Min(3.14, 2.71))       // 2.71
+    fmt.Println("Abs:", math.Abs(-42.5))             // 42.5
+    fmt.Println("Sqrt:", math.Sqrt(144))             // 12
+    fmt.Println("Pow:", math.Pow(2, 10))             // 1024
+    fmt.Println("Round:", math.Round(3.7))           // 4
+    fmt.Println("Ceil:", math.Ceil(3.2))             // 4
+    fmt.Println("Floor:", math.Floor(3.9))           // 3
+    fmt.Println("Pi:", math.Pi)                      // 3.141592653589793
+    fmt.Println("E:", math.E)                        // 2.718281828459045
+    fmt.Println("MaxInt64:", math.MaxInt64)
+}
+</pre>
+
+<h4>Random Numbers</h4>
+
+<pre>
+package main
+
+import (
+    "crypto/rand"
+    "fmt"
+    "math/big"
+    mathrand "math/rand/v2"
+)
+
+func main() {
+    // math/rand/v2 — good for games, simulations, shuffling
+    // Auto-seeded since Go 1.20, no need to seed manually!
+    fmt.Println("Random int:", mathrand.IntN(100))        // 0-99
+    fmt.Println("Random float:", mathrand.Float64())      // 0.0-1.0
+
+    // Shuffle a slice
+    deck := []string{"♠A", "♥K", "♦Q", "♣J", "♠10"}
+    mathrand.Shuffle(len(deck), func(i, j int) {
+        deck[i], deck[j] = deck[j], deck[i]
+    })
+    fmt.Println("Shuffled:", deck)
+
+    // crypto/rand — for passwords, tokens, security
+    n, _ := rand.Int(rand.Reader, big.NewInt(1000))
+    fmt.Println("Secure random:", n)
+}
+</pre>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> <code>math/rand</code> is fast but predictable — never use it for security. <code>crypto/rand</code> is cryptographically secure but slower. Use <code>math/rand</code> for games and simulations, <code>crypto/rand</code> for passwords and tokens.
+</div>
+
+<!-- ============================== -->
+<!-- io                              -->
+<!-- ============================== -->
+
+<h3>io — The Glue of Go</h3>
+
+<p class="drop-cap">If Go's standard library were a house, the <code>io</code> package would be the plumbing. You never think about it, but it connects everything. Files, network connections, HTTP bodies, compression streams, encryption layers — they all communicate through two humble interfaces: <code>io.Reader</code> and <code>io.Writer</code>. If you understand these two interfaces, you understand half of Go.</p>
+
+<pre>
+// The two most important interfaces in Go:
+type Reader interface {
+    Read(p []byte) (n int, err error)
+}
+
+type Writer interface {
+    Write(p []byte) (n int, err error)
+}
+</pre>
+
+<p>Anything that produces bytes is a Reader. Anything that consumes bytes is a Writer. Files, HTTP responses, buffers, compression streams, network connections — all of them implement these interfaces. This means any function that reads from a Reader can read from <em>any</em> source.</p>
+
+<h4>io.Copy, io.ReadAll, and Friends</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io"
+    "os"
+    "strings"
+)
+
+func main() {
+    // io.ReadAll — read everything from a reader
+    reader := strings.NewReader("Hello, io package!")
+    data, _ := io.ReadAll(reader)
+    fmt.Println(string(data))
+
+    // io.Copy — stream from reader to writer
+    src := strings.NewReader("Copying this text to stdout\n")
+    io.Copy(os.Stdout, src)
+
+    // io.MultiReader — concatenate readers
+    r1 := strings.NewReader("First part. ")
+    r2 := strings.NewReader("Second part. ")
+    r3 := strings.NewReader("Third part.\n")
+    multi := io.MultiReader(r1, r2, r3)
+    io.Copy(os.Stdout, multi)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+Hello, io package!
+Copying this text to stdout
+First part. Second part. Third part.
+</pre>
+</div>
+
+<h4>io.TeeReader — Read and Spy</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io"
+    "os"
+    "strings"
+)
+
+func main() {
+    // TeeReader: everything read from the reader also gets written to the writer
+    // Like a wiretap for data streams!
+    original := strings.NewReader("Secret message\n")
+    tee := io.TeeReader(original, os.Stdout) // Prints to stdout as we read
+
+    data, _ := io.ReadAll(tee) // Reading triggers the copy
+    fmt.Printf("Also got: %s", data)
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+Secret message
+Also got: Secret message
+</pre>
+</div>
+
+<h4>io.Pipe — In-Memory Pipeline</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io"
+)
+
+func main() {
+    pr, pw := io.Pipe()
+
+    // Writer goroutine
+    go func() {
+        defer pw.Close()
+        pw.Write([]byte("Data through the pipe!"))
+    }()
+
+    // Reader side
+    data, _ := io.ReadAll(pr)
+    fmt.Println(string(data))
+}
+</pre>
+
+<div class="output">
+<strong>Output:</strong>
+<pre>
+Data through the pipe!
+</pre>
+</div>
+
+<div class="note">
+    <strong>📝 Note:</strong> The beauty of <code>io.Reader</code> and <code>io.Writer</code> is composability. You can stack readers and writers like LEGO bricks — a file reader wrapped in a gzip reader wrapped in a buffered reader. Each layer adds functionality without knowing about the others. This is the "Unix philosophy" at its finest.
+</div>
+
+<!-- ============================== -->
+<!-- path/filepath                   -->
+<!-- ============================== -->
+
+<h3>path/filepath — Navigating the File System</h3>
+
+<p class="drop-cap">Working with file paths is like giving directions to someone in a different country. Windows uses backslashes, Unix uses forward slashes, and everyone gets confused about trailing separators. Go's <code>path/filepath</code> package handles all the platform-specific nonsense so you don't have to. It's like having a multilingual GPS for your file system.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "path/filepath"
+)
+
+func main() {
+    // Join paths (OS-aware separator)
+    p := filepath.Join("home", "gopher", "projects", "app", "main.go")
+    fmt.Println("Joined:", p)
+
+    // Extract components
+    fmt.Println("Dir:", filepath.Dir(p))       // home/gopher/projects/app
+    fmt.Println("Base:", filepath.Base(p))      // main.go
+    fmt.Println("Ext:", filepath.Ext(p))        // .go
+
+    // Absolute and relative paths
+    abs, _ := filepath.Abs(".")
+    fmt.Println("Absolute CWD:", abs)
+
+    rel, _ := filepath.Rel("/home/gopher", "/home/gopher/projects/app")
+    fmt.Println("Relative:", rel) // projects/app
+}
+</pre>
+
+<h4>Walking the File Tree</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+    "path/filepath"
+)
+
+func main() {
+    root := "."
+    err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+        if err != nil {
+            return err
+        }
+        if info.IsDir() {
+            fmt.Printf("📁 %s/\n", path)
+        } else {
+            fmt.Printf("📄 %s (%d bytes)\n", path, info.Size())
+        }
+        return nil
+    })
+    if err != nil {
+        fmt.Println("Error walking:", err)
+    }
+}
+</pre>
+
+<h4>Glob — Pattern Matching for Files</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "path/filepath"
+)
+
+func main() {
+    // Find all .go files
+    goFiles, _ := filepath.Glob("*.go")
+    fmt.Println("Go files:", goFiles)
+
+    // Find all files in subdirectories (one level)
+    allFiles, _ := filepath.Glob("*/*")
+    fmt.Println("Subdir files:", allFiles)
+}
+</pre>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Always use <code>filepath.Join</code> instead of string concatenation for paths. <code>filepath.Join("dir", "file.txt")</code> gives you <code>dir/file.txt</code> on Unix and <code>dir\file.txt</code> on Windows. Concatenating strings with <code>/</code> will break on Windows.
+</div>
+
+<!-- ============================== -->
+<!-- sync                            -->
+<!-- ============================== -->
+
+<h3>sync — Concurrency Primitives Recap</h3>
+
+<p class="drop-cap">We covered the <code>sync</code> package in detail back in Chapter 18, but since this is our grand tour of the standard library, here's a quick reference card — your cheat sheet for when you need to coordinate goroutines. Think of this section as the "greatest hits" album.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    // ── sync.WaitGroup ─────────────────────────────
+    // Wait for a group of goroutines to finish
+    var wg sync.WaitGroup
+    for i := 0; i &lt; 3; i++ {
+        wg.Add(1)
+        go func(id int) {
+            defer wg.Done()
+            fmt.Printf("Worker %d done\n", id)
+        }(i)
+    }
+    wg.Wait()
+
+    // ── sync.Mutex ─────────────────────────────────
+    // Protect shared data from concurrent access
+    var mu sync.Mutex
+    counter := 0
+    for i := 0; i &lt; 100; i++ {
+        wg.Add(1)
+        go func() {
+            defer wg.Done()
+            mu.Lock()
+            counter++
+            mu.Unlock()
+        }()
+    }
+    wg.Wait()
+    fmt.Println("Counter:", counter) // Always 100
+
+    // ── sync.Once ──────────────────────────────────
+    // Run something exactly once, no matter how many goroutines call it
+    var once sync.Once
+    for i := 0; i &lt; 5; i++ {
+        once.Do(func() {
+            fmt.Println("This prints only once!")
+        })
+    }
+}
+</pre>
+
+<h4>Quick Reference Table</h4>
+
+<table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+    <tr style="background: #2d2d2d; color: #f8f8f2;">
+        <th style="padding: 10px; text-align: left;">Type</th>
+        <th style="padding: 10px; text-align: left;">Purpose</th>
+        <th style="padding: 10px; text-align: left;">Key Methods</th>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 10px;"><code>sync.Mutex</code></td>
+        <td style="padding: 10px;">Mutual exclusion lock</td>
+        <td style="padding: 10px;"><code>Lock()</code>, <code>Unlock()</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 10px;"><code>sync.RWMutex</code></td>
+        <td style="padding: 10px;">Read-write lock (many readers OR one writer)</td>
+        <td style="padding: 10px;"><code>RLock()</code>, <code>RUnlock()</code>, <code>Lock()</code>, <code>Unlock()</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 10px;"><code>sync.WaitGroup</code></td>
+        <td style="padding: 10px;">Wait for goroutines to finish</td>
+        <td style="padding: 10px;"><code>Add(n)</code>, <code>Done()</code>, <code>Wait()</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 10px;"><code>sync.Once</code></td>
+        <td style="padding: 10px;">Execute function exactly once</td>
+        <td style="padding: 10px;"><code>Do(func())</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 10px;"><code>sync.Map</code></td>
+        <td style="padding: 10px;">Thread-safe map</td>
+        <td style="padding: 10px;"><code>Store()</code>, <code>Load()</code>, <code>Delete()</code>, <code>Range()</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 10px;"><code>sync.Pool</code></td>
+        <td style="padding: 10px;">Reusable object pool (reduce GC pressure)</td>
+        <td style="padding: 10px;"><code>Get()</code>, <code>Put()</code></td>
+    </tr>
+</table>
+
+<div class="note">
+    <strong>📝 Note:</strong> Prefer channels for communication between goroutines and mutexes for protecting shared state. If you find yourself using <code>sync.Map</code>, consider whether a regular map with a mutex might be clearer. <code>sync.Map</code> is optimized for specific patterns — lots of reads, few writes, and disjoint key sets.
+</div>
+
+<!-- ============================== -->
+<!-- embed                           -->
+<!-- ============================== -->
+
+<h3>embed — Files Baked Into Your Binary</h3>
+
+<p class="drop-cap">Here's a problem that haunted Go developers for years: you build a web server, deploy the binary, but forget to deploy the HTML templates. Or you ship a CLI tool but the config file didn't travel along. The solution? <code>embed</code>, introduced in Go 1.16. It lets you bake files directly into your compiled binary. No external files needed. Your binary carries everything it needs like a turtle carries its home.</p>
+
+<pre>
+package main
+
+import (
+    "embed"
+    "fmt"
+)
+
+// Embed a single file
+//go:embed hello.txt
+var greeting string
+
+// Embed a file as bytes
+//go:embed logo.png
+var logo []byte
+
+// Embed entire directories
+//go:embed templates/*
+var templates embed.FS
+
+func main() {
+    // Use the embedded string directly
+    fmt.Println(greeting)
+
+    // Read a file from the embedded filesystem
+    data, err := templates.ReadFile("templates/index.html")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    fmt.Println(string(data))
+
+    fmt.Printf("Logo size: %d bytes\n", len(logo))
+}
+</pre>
+
+<h4>Embedding in a Web Server</h4>
+
+<pre>
+package main
+
+import (
+    "embed"
+    "io/fs"
+    "net/http"
+)
+
+//go:embed static/*
+var staticFiles embed.FS
+
+func main() {
+    // Strip the "static/" prefix so URLs are cleaner
+    subFS, _ := fs.Sub(staticFiles, "static")
+    fileServer := http.FileServer(http.FS(subFS))
+
+    http.Handle("/", fileServer)
+    http.ListenAndServe(":8080", nil)
+}
+</pre>
+
+<p>Now your entire web application — HTML, CSS, JavaScript, images — lives inside a single binary. Deploy by copying one file. No <code>Docker</code>, no <code>zip</code>, no "did you remember to include the assets folder?" Just one binary to rule them all.</p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> The <code>//go:embed</code> directive must appear directly above the variable declaration, with no blank lines in between. The comment must start with <code>//go:embed</code> (no space between <code>//</code> and <code>go</code>). It looks like a comment, but the Go compiler treats it as a special instruction.
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> You can only embed files that are in the same package directory or its subdirectories. You cannot embed <code>../secrets.txt</code> or <code>/etc/passwd</code>. This is a security feature, not a limitation.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                         -->
+<!-- ============================== -->
+
+<h3>Summary</h3>
+
+<div class="summary">
+    <ul>
+        <li><strong>Go's standard library is one of its greatest strengths</strong> — with over 150 packages, you can build production software without any external dependencies.</li>
+        <li><strong>net/http</strong> gives you both a web server and an HTTP client. Use <code>http.HandleFunc</code> for routing, <code>http.Client</code> with timeouts for requests, and plain functions for middleware.</li>
+        <li><strong>encoding/json</strong> handles marshaling (Go → JSON) and unmarshaling (JSON → Go). Use struct tags to control field names, <code>omitempty</code> to skip zero values, and <code>"-"</code> to hide fields.</li>
+        <li><strong>time</strong> provides time manipulation, formatting (using the reference time <code>Mon Jan 2 15:04:05 MST 2006</code>), durations, tickers, and timers.</li>
+        <li><strong>sort</strong> sorts slices of built-in types with <code>sort.Ints</code>/<code>sort.Strings</code>, custom types with <code>sort.Slice</code>, and offers full control via <code>sort.Interface</code>.</li>
+        <li><strong>regexp</strong> provides RE2-based regular expressions. Use <code>MustCompile</code> for constants and <code>Compile</code> for user input. Supports matching, finding, replacing, and named groups.</li>
+        <li><strong>log</strong> provides basic logging, custom loggers, and since Go 1.21, structured logging with <code>log/slog</code> for key-value pairs and JSON output.</li>
+        <li><strong>os/exec</strong> runs external commands. Use <code>Output()</code> for stdout, <code>CombinedOutput()</code> for stdout+stderr, and <code>Run()</code> when you just need the exit code.</li>
+        <li><strong>math</strong> provides numeric functions. <code>math/rand</code> is for simulations, <code>crypto/rand</code> is for security-sensitive randomness.</li>
+        <li><strong>io</strong> defines <code>io.Reader</code> and <code>io.Writer</code> — the two interfaces that connect everything in Go. Use <code>io.Copy</code>, <code>io.ReadAll</code>, <code>io.TeeReader</code>, and <code>io.Pipe</code> for composable data streaming.</li>
+        <li><strong>path/filepath</strong> handles file paths in a platform-independent way. Use <code>filepath.Join</code> (never string concatenation) and <code>filepath.Walk</code> for recursive directory traversal.</li>
+        <li><strong>sync</strong> provides <code>Mutex</code>, <code>RWMutex</code>, <code>WaitGroup</code>, <code>Once</code>, <code>Map</code>, and <code>Pool</code> for safe concurrent access to shared state.</li>
+        <li><strong>embed</strong> (Go 1.16+) lets you bake files directly into your binary with the <code>//go:embed</code> directive — perfect for web assets, templates, and config files.</li>
+        <li><strong>The full standard library documentation</strong> is at <a href="https://pkg.go.dev/std">pkg.go.dev/std</a> — your ultimate reference for everything Go.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                       -->
+<!-- ============================== -->
+
+<h3>Exercises</h3>
+
+<div class="exercise">
+
+<h4>[A] Theory Questions</h4>
+<ol>
+    <li>What two arguments does every <code>http.HandlerFunc</code> receive? What is the purpose of each?</li>
+    <li>Explain the difference between <code>json.Marshal</code> and <code>json.NewEncoder</code>. When would you use each?</li>
+    <li>What is Go's "reference time" for formatting? Why does Go use an actual date instead of format codes like <code>%Y-%m-%d</code>?</li>
+    <li>What is the difference between <code>sort.Slice</code> and <code>sort.SliceStable</code>? When does the difference matter?</li>
+    <li>Why does Go's <code>regexp</code> package use RE2 syntax instead of PCRE? What does this prevent?</li>
+    <li>What is the difference between <code>log.Fatal</code> and <code>log.Panic</code>? When would you use each?</li>
+    <li>Why can't you use pipe (<code>|</code>) or redirect (<code>&gt;</code>) operators directly in <code>exec.Command</code>? How do you work around this?</li>
+    <li>Explain the difference between <code>math/rand</code> and <code>crypto/rand</code>. Give a use case for each.</li>
+    <li>Why are <code>io.Reader</code> and <code>io.Writer</code> considered the most important interfaces in Go? Name at least four types that implement <code>io.Reader</code>.</li>
+    <li>What is the <code>//go:embed</code> directive? What restrictions does it have regarding file paths?</li>
+    <li>What is the advantage of <code>log/slog</code> over the basic <code>log</code> package? What output formats does it support?</li>
+    <li>Why should you always use <code>filepath.Join</code> instead of string concatenation to build file paths?</li>
+</ol>
+
+<h4>[B] Match the Package to the Function</h4>
+<p>Match each function on the left with its package on the right:</p>
+
+<table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+    <tr style="background: #2d2d2d; color: #f8f8f2;">
+        <th style="padding: 10px; text-align: left;">Function / Type</th>
+        <th style="padding: 10px; text-align: left;">Package</th>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">1. <code>MustCompile</code></td>
+        <td style="padding: 8px;">a. <code>encoding/json</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">2. <code>MarshalIndent</code></td>
+        <td style="padding: 8px;">b. <code>net/http</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">3. <code>ListenAndServe</code></td>
+        <td style="padding: 8px;">c. <code>regexp</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">4. <code>ReadAll</code></td>
+        <td style="padding: 8px;">d. <code>time</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">5. <code>Walk</code></td>
+        <td style="padding: 8px;">e. <code>os/exec</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">6. <code>SliceStable</code></td>
+        <td style="padding: 8px;">f. <code>io</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">7. <code>CombinedOutput</code></td>
+        <td style="padding: 8px;">g. <code>sort</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">8. <code>Since</code></td>
+        <td style="padding: 8px;">h. <code>path/filepath</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">9. <code>embed.FS</code></td>
+        <td style="padding: 8px;">i. <code>sync</code></td>
+    </tr>
+    <tr style="border-bottom: 1px solid #444;">
+        <td style="padding: 8px;">10. <code>Once</code></td>
+        <td style="padding: 8px;">j. <code>embed</code></td>
+    </tr>
+</table>
+
+<p><em>Answers: 1-c, 2-a, 3-b, 4-f, 5-h, 6-g, 7-e, 8-d, 9-j, 10-i</em></p>
+
+<h4>[C] Programming Exercises</h4>
+<ol>
+    <li><strong>Mini REST API:</strong> Build a REST API with <code>net/http</code> that supports CRUD operations for a "Todo" resource. Store todos in a slice. Support <code>GET /todos</code>, <code>POST /todos</code>, <code>GET /todos/{id}</code>, and <code>DELETE /todos/{id}</code>. Use <code>encoding/json</code> for request/response bodies.</li>
+
+    <li><strong>JSON Config Parser:</strong> Write a program that reads a JSON config file (<code>config.json</code>) into a struct, provides default values for missing fields, validates that required fields are present, and prints the final configuration. Support nested objects.</li>
+
+    <li><strong>Custom Logger:</strong> Create a logging system that writes to both the console and a file simultaneously. Include timestamps, log levels (INFO, WARN, ERROR), and the ability to set a minimum log level that filters out less severe messages.</li>
+
+    <li><strong>Regex Validator:</strong> Build a command-line tool that validates different types of input using regular expressions: email addresses, phone numbers (multiple formats), URLs, IP addresses (v4), and dates (YYYY-MM-DD). Accept the input type and value as command-line arguments.</li>
+
+    <li><strong>File Search Tool:</strong> Create a tool that recursively searches a directory for files matching a pattern (by name or content). Use <code>filepath.Walk</code> and <code>regexp</code> together. Support flags for case-insensitive search, showing line numbers, and limiting results.</li>
+
+    <li><strong>Simple Web Scraper:</strong> Write a program that fetches a web page using <code>net/http</code>, extracts all hyperlinks (<code>&lt;a href="..."&gt;</code>) using <code>regexp</code>, and prints them. Use a custom <code>http.Client</code> with a 10-second timeout.</li>
+
+    <li><strong>Time-Based Greeting:</strong> Write a program that prints a different greeting depending on the current time of day — "Good morning" (5 AM–12 PM), "Good afternoon" (12 PM–5 PM), "Good evening" (5 PM–9 PM), and "Good night" (9 PM–5 AM). Display the greeting with the current time formatted as "3:04 PM, Monday January 2".</li>
+
+    <li><strong>Random Password Generator:</strong> Build a password generator using <code>crypto/rand</code> that accepts the desired length and generates a password with a mix of uppercase, lowercase, digits, and special characters. Ensure at least one character from each category is included.</li>
+
+    <li><strong>Sorting Dashboard:</strong> Create a program that reads a CSV of employees (name, department, salary, join_date) and displays them sorted by different criteria. Use <code>sort.Slice</code> with custom comparators. Support sorting by salary (ascending/descending), name (alphabetical), or tenure (oldest first).</li>
+
+    <li><strong>HTTP Middleware Chain:</strong> Build a web server with a chain of three middlewares: (a) request logging with timing, (b) CORS headers, and (c) basic authentication. Each middleware should wrap the next handler. Test with <code>curl</code>.</li>
+
+    <li><strong>JSON-to-Struct Generator:</strong> Write a program that reads a JSON string (from stdin or a file), analyzes its structure, and prints out Go struct definitions with appropriate struct tags. Handle nested objects and arrays.</li>
+
+    <li><strong>Command Runner:</strong> Build a CLI tool using <code>os/exec</code> that runs a list of commands from a JSON file in sequence. Log the output of each command, track which commands succeeded or failed, and produce a summary report at the end.</li>
+
+    <li><strong>io.Reader Pipeline:</strong> Create a pipeline that reads a text file, converts all text to uppercase (custom reader wrapper), counts the bytes flowing through (using <code>io.TeeReader</code>), and writes the result to a new file — all using composable <code>io.Reader</code>/<code>io.Writer</code> interfaces without loading the entire file into memory.</li>
+
+    <li><strong>Embedded Static Website:</strong> Build a web server that serves a small static website (HTML, CSS, one image) entirely from embedded files using the <code>embed</code> package. The resulting binary should need zero external files to run.</li>
+
+    <li><strong>Standard Library Explorer:</strong> Write a program that uses <code>os/exec</code> to run <code>go doc</code> for a package name given as a command-line argument. Pretty-print the output and highlight function names using <code>regexp</code>. Add a cache (using a map) so repeated lookups are instant.</li>
+</ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CLOSING NOTE                    -->
+<!-- ============================== -->
+
+<h3>The Journey So Far — and the Road Ahead</h3>
+
+<p class="drop-cap">If you've made it this far — through variables and loops, through pointers and structs, through goroutines and channels, through interfaces and generics, through testing and the entire standard library tour — then let me say something from the heart: <strong>you are ready.</strong> You're not just someone who has "read about Go." You're someone who <em>understands</em> Go. You know why it was designed the way it was. You know when to use a goroutine and when a simple function will do. You know the difference between a value receiver and a pointer receiver, and more importantly, you know <em>why</em> you'd choose one over the other.</p>
+
+<p>Go is a language that rewards simplicity, clarity, and discipline. It won't let you write clever one-liners that impress your friends but confuse your future self. It won't let you build 17 layers of abstraction when 2 would suffice. It will, however, let you build software that is fast, reliable, readable, and — perhaps most importantly — <em>maintainable</em>. Software that your team can understand. Software that you can come back to in six months and still know what's going on.</p>
+
+<p>The standard library you've explored in this chapter is proof of that philosophy. Simple interfaces. Composable packages. Clear documentation. No magic.</p>
+
+<p>So go ahead. Build that web service. Create that CLI tool. Contribute to an open-source project. Start your own. The Go community is warm, welcoming, and full of people who were once exactly where you are now. You'll fit right in.</p>
+
+<p style="font-size: 1.2em; text-align: center; margin: 30px 0; font-weight: bold;">
+    🎓 Congratulations, Gopher. The world is your <code>func main()</code>. Go write something amazing.
+</p>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter21.html">← Chapter 21</a>
+    <a href="index.html">Back to Contents →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 22: The Go Standard Library</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

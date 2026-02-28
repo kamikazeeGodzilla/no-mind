@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 17: Goroutines and Channels — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 17</span>
+    <h2>Goroutines and Channels</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Concurrency vs Parallelism</li>
+        <li>What are Goroutines</li>
+        <li>Creating Goroutines</li>
+        <li>The Problem: Main Exits Too Early</li>
+        <li>sync.WaitGroup</li>
+        <li>What are Channels</li>
+        <li>Sending and Receiving</li>
+        <li>Buffered Channels</li>
+        <li>Channel Direction</li>
+        <li>Closing Channels</li>
+        <li>Range Over Channels</li>
+        <li>The select Statement</li>
+        <li>Common Patterns</li>
+        <li>Deadlock</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- CONCURRENCY VS PARALLELISM     -->
+<!-- ============================== -->
+
+<h3>Concurrency vs Parallelism</h3>
+
+<p><span class="drop-cap">I</span>magine you're a chef in a busy restaurant kitchen. You've got pasta boiling on one burner, a sauce simmering on another, bread warming in the oven, and a salad that needs chopping. You're one person, but you're managing all four tasks — stirring the sauce, checking the pasta, tossing the salad — jumping between them seamlessly. You're not doing them all at the <em>exact same instant</em>, but you're <em>dealing with</em> all of them at once. That's <strong>concurrency</strong>.</p>
+
+<p>Now imagine four chefs in the kitchen, each handling one dish simultaneously. The pasta chef boils pasta, the sauce chef stirs sauce, the salad chef chops lettuce, and the bread chef watches the oven — all at the very same moment. That's <strong>parallelism</strong>.</p>
+
+<p>See the difference? Concurrency is about <em>structure</em> — how you organize your program to deal with multiple things. Parallelism is about <em>execution</em> — actually doing multiple things at the same time. You can have concurrency without parallelism (one CPU, multiple tasks), and you can have parallelism without good concurrency (four CPUs running the same monolithic code badly).</p>
+
+<p>Rob Pike, one of Go's creators, put it perfectly:</p>
+
+<div class="note">
+    <strong>"Concurrency is about dealing with lots of things at once. Parallelism is about doing lots of things at once."</strong> — Rob Pike
+</div>
+
+<p>Most languages treat concurrency as an afterthought — you get threads, mutexes, condition variables, and a headache. Go was <em>designed from the ground up</em> for concurrency. It's baked into the language itself, not bolted on as a library. And the tools Go gives you — goroutines and channels — are so elegant, so lightweight, and so simple that you'll wonder how you ever lived without them.</p>
+
+<p>This is the chapter where Go stops being "a nice language with good tooling" and becomes <em>"the language that makes concurrency fun."</em> Buckle up.</p>
+
+<!-- ============================== -->
+<!-- WHAT ARE GOROUTINES             -->
+<!-- ============================== -->
+
+<h3>What are Goroutines</h3>
+
+<p><span class="drop-cap">A</span> goroutine is a lightweight thread of execution managed by the Go runtime. If a regular OS thread is a full-sized delivery truck, a goroutine is a bicycle courier — nimble, cheap, and you can have thousands of them zipping around without breaking a sweat.</p>
+
+<p>Here's the key difference in numbers:</p>
+
+<ul>
+    <li>An <strong>OS thread</strong> typically starts with a stack of about <strong>1 MB</strong> of memory</li>
+    <li>A <strong>goroutine</strong> starts with a stack of about <strong>2 KB</strong> — yes, <em>kilobytes</em></li>
+    <li>You can run <strong>hundreds of thousands</strong> of goroutines on a single machine</li>
+    <li>The Go runtime multiplexes goroutines onto a smaller number of OS threads</li>
+</ul>
+
+<p>Think about that. Creating a new OS thread in Java or C++ is like hiring a new employee — paperwork, benefits, office space. Creating a goroutine in Go is like asking your friend to hold something for a second. The overhead is almost nothing.</p>
+
+<p>The Go runtime has its own scheduler (sometimes called the M:N scheduler) that maps M goroutines onto N OS threads. It handles all the messy details — scheduling, context switching, stack growth — so you don't have to. You just say "go do this thing" and the runtime figures out the rest.</p>
+
+<div class="tip">
+    A typical Go web server can handle tens of thousands of concurrent connections, each in its own goroutine, using far less memory than an equivalent Java or Python server. This is why Go became the language of choice for cloud infrastructure tools like Docker and Kubernetes.
+</div>
+
+<!-- ============================== -->
+<!-- CREATING GOROUTINES             -->
+<!-- ============================== -->
+
+<h3>Creating Goroutines</h3>
+
+<p><span class="drop-cap">C</span>reating a goroutine is embarrassingly simple. You take any function call and put the keyword <code>go</code> in front of it. That's it. No thread pools. No executor services. No callback hell. Just <code>go</code>.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func sayHello() {
+    fmt.Println("Hello from a goroutine!")
+}
+
+func main() {
+    go sayHello()
+    time.Sleep(100 * time.Millisecond)
+    fmt.Println("Hello from main!")
+}
+</pre>
+
+<div class="output">
+Hello from a goroutine!
+Hello from main!
+</div>
+
+<p>The <code>go sayHello()</code> line launches <code>sayHello</code> as a goroutine — it runs concurrently with the <code>main</code> function. The <code>time.Sleep</code> is there to give the goroutine time to finish (we'll fix this crude approach shortly).</p>
+
+<p>You can also launch goroutines with <strong>anonymous functions</strong>:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    go func() {
+        fmt.Println("I'm an anonymous goroutine!")
+    }()
+
+    go func(name string) {
+        fmt.Println("Hello,", name, "from a goroutine!")
+    }("Gopher")
+
+    time.Sleep(100 * time.Millisecond)
+}
+</pre>
+
+<div class="output">
+I'm an anonymous goroutine!
+Hello, Gopher from a goroutine!
+</div>
+
+<p>Notice the <code>()</code> after the anonymous function — that's the invocation. Without it, you'd just be defining a function and never calling it. And the second anonymous function takes a parameter — we pass <code>"Gopher"</code> right there.</p>
+
+<p>Let's see multiple goroutines in action:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func printNumbers(label string) {
+    for i := 1; i <= 5; i++ {
+        fmt.Printf("%s: %d\n", label, i)
+        time.Sleep(50 * time.Millisecond)
+    }
+}
+
+func main() {
+    go printNumbers("Goroutine A")
+    go printNumbers("Goroutine B")
+    go printNumbers("Goroutine C")
+
+    time.Sleep(500 * time.Millisecond)
+    fmt.Println("Main done.")
+}
+</pre>
+
+<div class="output">
+Goroutine C: 1
+Goroutine A: 1
+Goroutine B: 1
+Goroutine C: 2
+Goroutine B: 2
+Goroutine A: 2
+...
+Main done.
+</div>
+
+<p>The output is interleaved and <em>non-deterministic</em> — every time you run it, the order might differ. That's concurrency for you. The Go scheduler decides which goroutine runs when. You don't control the order, and you shouldn't try to.</p>
+
+<div class="note">
+    Every Go program starts with at least one goroutine — the <strong>main goroutine</strong>. When you call <code>go f()</code>, a new goroutine is created. But the main goroutine is special: when it exits, <em>all other goroutines are killed immediately</em>, whether they've finished or not. It's like the captain going down with the ship — except the captain goes down and takes the entire crew with him.
+</div>
+
+<!-- ============================== -->
+<!-- THE PROBLEM: MAIN EXITS EARLY  -->
+<!-- ============================== -->
+
+<h3>The Problem: Main Exits Too Early</h3>
+
+<p><span class="drop-cap">Y</span>ou've probably noticed us using <code>time.Sleep</code> to keep main alive. This is the programming equivalent of setting your alarm 10 minutes early "just in case." It works... sort of... sometimes. But it's fragile, unreliable, and embarrassing.</p>
+
+<p>Watch what happens without the sleep:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    go fmt.Println("Will I print?")
+    go fmt.Println("Will I print?")
+    go fmt.Println("Will I print?")
+}
+</pre>
+
+<div class="output">
+(nothing — or maybe one line, or maybe two, or maybe all three)
+</div>
+
+<p>The main goroutine launches three goroutines and immediately exits. The other goroutines might not even get a chance to run. It's like lighting three fireworks and then running away before any of them go off.</p>
+
+<p>Using <code>time.Sleep</code> is not a solution — it's a hack. If your goroutine takes 200ms and you sleep for 100ms, you've got a bug. If you sleep for 10 seconds "just to be safe," you've got a slow program. What we need is a way for the main goroutine to <em>wait</em> until the other goroutines are done. Enter <code>sync.WaitGroup</code>.</p>
+
+<div class="trap">
+    Never use <code>time.Sleep</code> to synchronize goroutines in production code. It's a race condition waiting to happen. Always use proper synchronization primitives like <code>WaitGroup</code> or channels.
+</div>
+
+<!-- ============================== -->
+<!-- SYNC.WAITGROUP                  -->
+<!-- ============================== -->
+
+<h3>sync.WaitGroup</h3>
+
+<p><span class="drop-cap">A</span> <code>sync.WaitGroup</code> is like a bouncer at a nightclub who keeps a headcount. People come in (<code>Add</code>), people leave (<code>Done</code>), and the bouncer waits at the door until everyone has left (<code>Wait</code>). Simple, effective, no one gets lost.</p>
+
+<p>Here's the pattern:</p>
+
+<ul>
+    <li><code>wg.Add(n)</code> — tells the WaitGroup that <code>n</code> goroutines are about to start</li>
+    <li><code>wg.Done()</code> — called by each goroutine when it finishes (decrements the counter by 1)</li>
+    <li><code>wg.Wait()</code> — blocks until the counter reaches zero</li>
+</ul>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func greet(name string, wg *sync.WaitGroup) {
+    defer wg.Done()
+    fmt.Println("Hello,", name)
+}
+
+func main() {
+    var wg sync.WaitGroup
+
+    names := []string{"Alice", "Bob", "Charlie", "Diana"}
+
+    for _, name := range names {
+        wg.Add(1)
+        go greet(name, &wg)
+    }
+
+    wg.Wait()
+    fmt.Println("All greetings done!")
+}
+</pre>
+
+<div class="output">
+Hello, Diana
+Hello, Alice
+Hello, Charlie
+Hello, Bob
+All greetings done!
+</div>
+
+<p>A few important details:</p>
+
+<ul>
+    <li>We pass <code>&wg</code> (a pointer) to the goroutine — if you pass by value, each goroutine gets its own copy, and <code>Wait</code> will block forever</li>
+    <li>We use <code>defer wg.Done()</code> — this guarantees <code>Done</code> is called even if the function panics</li>
+    <li>We call <code>wg.Add(1)</code> <em>before</em> launching the goroutine, not inside it — otherwise, <code>Wait</code> might return before <code>Add</code> is called</li>
+</ul>
+
+<p>Let's do a more realistic example — simulating parallel file downloads:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "math/rand"
+    "sync"
+    "time"
+)
+
+func download(fileID int, wg *sync.WaitGroup) {
+    defer wg.Done()
+
+    fmt.Printf("Starting download of file %d...\n", fileID)
+    // Simulate variable download time
+    duration := time.Duration(rand.Intn(3000)) * time.Millisecond
+    time.Sleep(duration)
+    fmt.Printf("File %d downloaded in %v\n", fileID, duration)
+}
+
+func main() {
+    var wg sync.WaitGroup
+
+    start := time.Now()
+
+    for i := 1; i <= 5; i++ {
+        wg.Add(1)
+        go download(i, &wg)
+    }
+
+    wg.Wait()
+    fmt.Printf("\nAll files downloaded in %v\n", time.Since(start))
+}
+</pre>
+
+<div class="output">
+Starting download of file 3...
+Starting download of file 1...
+Starting download of file 5...
+Starting download of file 2...
+Starting download of file 4...
+File 2 downloaded in 487ms
+File 5 downloaded in 1.23s
+File 1 downloaded in 1.89s
+File 3 downloaded in 2.1s
+File 4 downloaded in 2.7s
+
+All files downloaded in 2.7s
+</div>
+
+<p>If we had downloaded them sequentially, it would have taken the <em>sum</em> of all download times. With goroutines, it only takes as long as the <em>slowest</em> download. That's the power of concurrency!</p>
+
+<div class="tip">
+    The <code>sync.WaitGroup</code> is perfect when you want to "fire and forget" — launch a bunch of goroutines and wait for them all to finish. But what if you need to <em>communicate</em> between goroutines? That's where channels come in.
+</div>
+
+<!-- ============================== -->
+<!-- WHAT ARE CHANNELS               -->
+<!-- ============================== -->
+
+<h3>What are Channels</h3>
+
+<p><span class="drop-cap">C</span>hannels are Go's answer to the most dangerous question in concurrent programming: "How do goroutines talk to each other?"</p>
+
+<p>In most languages, the answer is shared memory — goroutines (or threads) read and write to the same variables, protected by mutexes, locks, and prayers. It works, but it's like a shared whiteboard in an office — if two people try to write on it at the same time, things get ugly fast.</p>
+
+<p>Go's philosophy is radically different:</p>
+
+<div class="note">
+    <strong>"Don't communicate by sharing memory; share memory by communicating."</strong> — Go Proverb
+</div>
+
+<p>A channel is a <strong>typed conduit</strong> — a pipe through which you can send and receive values of a specific type. Think of it as a pneumatic tube system in an old department store: you put a message in a capsule, shove it in the tube, and it arrives at the other end. The sender doesn't need to know who's receiving, and the receiver doesn't need to know who sent it. They just use the tube.</p>
+
+<pre>
+// Declare a channel of integers
+var ch chan int
+
+// Create a channel (you MUST use make)
+ch = make(chan int)
+
+// Short declaration
+ch := make(chan int)
+
+// Channel of strings
+messages := make(chan string)
+
+// Channel of custom types
+type Order struct {
+    ID    int
+    Item  string
+}
+orders := make(chan Order)
+</pre>
+
+<p>A channel that hasn't been initialized with <code>make</code> has the zero value <code>nil</code>. Sending to or receiving from a <code>nil</code> channel blocks forever. Always use <code>make</code>.</p>
+
+<div class="trap">
+    A <code>nil</code> channel blocks forever on both send and receive. This is actually useful in advanced <code>select</code> patterns, but it's a nasty bug if you forget to initialize your channel.
+</div>
+
+<!-- ============================== -->
+<!-- SENDING AND RECEIVING           -->
+<!-- ============================== -->
+
+<h3>Sending and Receiving</h3>
+
+<p><span class="drop-cap">T</span>he arrow operator <code>&lt;-</code> is the heart of channel operations. Think of the channel as a mailbox: you put letters in and take letters out.</p>
+
+<pre>
+ch &lt;- 42       // Send: put 42 into the channel
+value := &lt;-ch  // Receive: take a value out of the channel
+</pre>
+
+<p>The arrow always points in the direction of data flow: <code>ch &lt;- value</code> means "value flows into ch." <code>&lt;-ch</code> means "a value flows out of ch."</p>
+
+<p>Here's a complete example:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := make(chan string)
+
+    go func() {
+        ch &lt;- "Hello from the goroutine!"
+    }()
+
+    msg := &lt;-ch
+    fmt.Println(msg)
+}
+</pre>
+
+<div class="output">
+Hello from the goroutine!
+</div>
+
+<p>No <code>time.Sleep</code>. No <code>WaitGroup</code>. The channel handles synchronization for us! Here's what happened:</p>
+
+<ol>
+    <li>Main creates an unbuffered channel</li>
+    <li>Main launches a goroutine that sends a string into the channel</li>
+    <li>Main tries to receive from the channel (<code>&lt;-ch</code>) — and <strong>blocks</strong> until something is sent</li>
+    <li>The goroutine sends the string, unblocking main</li>
+    <li>Main prints the message</li>
+</ol>
+
+<p>This is the crucial thing about <strong>unbuffered channels</strong>:</p>
+
+<ul>
+    <li><strong>Send blocks</strong> until another goroutine receives</li>
+    <li><strong>Receive blocks</strong> until another goroutine sends</li>
+</ul>
+
+<p>It's like a hand-to-hand relay: the sender holds the baton until the receiver grabs it. Neither can proceed without the other. This built-in synchronization is what makes channels so powerful.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func sum(numbers []int, ch chan int) {
+    total := 0
+    for _, n := range numbers {
+        total += n
+    }
+    ch &lt;- total
+}
+
+func main() {
+    numbers := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+
+    ch := make(chan int)
+
+    // Split work between two goroutines
+    go sum(numbers[:5], ch)   // 1+2+3+4+5 = 15
+    go sum(numbers[5:], ch)   // 6+7+8+9+10 = 40
+
+    result1 := &lt;-ch
+    result2 := &lt;-ch
+
+    fmt.Println("Partial sums:", result1, result2)
+    fmt.Println("Total:", result1+result2)
+}
+</pre>
+
+<div class="output">
+Partial sums: 40 15
+Total: 55
+</div>
+
+<p>We split the work in half, computed each half concurrently, and collected the results through a channel. The order of <code>result1</code> and <code>result2</code> might vary — whichever goroutine finishes first sends first.</p>
+
+<!-- ============================== -->
+<!-- BUFFERED CHANNELS               -->
+<!-- ============================== -->
+
+<h3>Buffered Channels</h3>
+
+<p><span class="drop-cap">U</span>nbuffered channels are like a phone call — both parties must be present at the same time. But sometimes you want a voicemail system: the sender leaves a message and moves on, and the receiver picks it up later. That's a <strong>buffered channel</strong>.</p>
+
+<pre>
+// Unbuffered — send blocks until receive
+ch := make(chan int)
+
+// Buffered with capacity 3 — send blocks only when buffer is full
+ch := make(chan int, 3)
+</pre>
+
+<p>A buffered channel has an internal queue. Sends succeed without blocking as long as the buffer isn't full. Receives succeed without blocking as long as the buffer isn't empty.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := make(chan string, 3)
+
+    // These sends don't block — buffer has room
+    ch &lt;- "first"
+    ch &lt;- "second"
+    ch &lt;- "third"
+
+    // These receives don't block — buffer has data
+    fmt.Println(&lt;-ch)
+    fmt.Println(&lt;-ch)
+    fmt.Println(&lt;-ch)
+}
+</pre>
+
+<div class="output">
+first
+second
+third
+</div>
+
+<p>Notice something interesting: we sent <em>and</em> received all in the same goroutine! With an unbuffered channel, this would deadlock (the first send would block forever waiting for a receiver). But with a buffered channel, the sends succeed because the buffer absorbs them.</p>
+
+<p>Here's a practical example — a logging system:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func logger(logs chan string) {
+    for msg := range logs {
+        fmt.Println("[LOG]", time.Now().Format("15:04:05"), msg)
+        time.Sleep(100 * time.Millisecond) // Simulate slow disk write
+    }
+}
+
+func main() {
+    logs := make(chan string, 10) // Buffer 10 messages
+
+    go logger(logs)
+
+    // These won't block (unless buffer fills up)
+    logs &lt;- "Server started"
+    logs &lt;- "Listening on port 8080"
+    logs &lt;- "Connection from 192.168.1.1"
+    logs &lt;- "Request: GET /index.html"
+    logs &lt;- "Response: 200 OK"
+
+    close(logs)
+    time.Sleep(time.Second) // Let logger finish
+}
+</pre>
+
+<div class="output">
+[LOG] 14:30:01 Server started
+[LOG] 14:30:01 Listening on port 8080
+[LOG] 14:30:01 Connection from 192.168.1.1
+[LOG] 14:30:01 Request: GET /index.html
+[LOG] 14:30:01 Response: 200 OK
+</div>
+
+<h4>When to use buffered vs unbuffered?</h4>
+
+<ul>
+    <li><strong>Unbuffered:</strong> When you need guaranteed synchronization — the sender knows the receiver has the value. Use this by default.</li>
+    <li><strong>Buffered:</strong> When you want to decouple sender and receiver — the sender can get ahead of the receiver. Use for producer-consumer patterns, logging, rate limiting.</li>
+</ul>
+
+<div class="tip">
+    Start with unbuffered channels. Add a buffer only when you have a specific reason to — like reducing goroutine blocking or batching work. A buffer size is a design decision, not a performance knob.
+</div>
+
+<!-- ============================== -->
+<!-- CHANNEL DIRECTION               -->
+<!-- ============================== -->
+
+<h3>Channel Direction</h3>
+
+<p><span class="drop-cap">W</span>hen you pass a channel to a function, you can restrict whether the function can send, receive, or both. This is like giving someone a walkie-talkie that only transmits, or one that only receives. It prevents mistakes at compile time.</p>
+
+<pre>
+// Bidirectional — can send and receive
+func both(ch chan int)
+
+// Send-only — can only send into the channel
+func producer(ch chan&lt;- int)
+
+// Receive-only — can only receive from the channel
+func consumer(ch &lt;-chan int)
+</pre>
+
+<p>The arrow's position relative to <code>chan</code> tells you the direction: <code>chan&lt;-</code> means "arrows go in" (send-only), and <code>&lt;-chan</code> means "arrows come out" (receive-only).</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func producer(ch chan&lt;- int) {
+    for i := 0; i &lt; 5; i++ {
+        ch &lt;- i * i
+    }
+    close(ch)
+}
+
+func consumer(ch &lt;-chan int) {
+    for val := range ch {
+        fmt.Printf("Received: %d\n", val)
+    }
+}
+
+func main() {
+    ch := make(chan int)
+
+    go producer(ch) // ch is implicitly converted to chan&lt;-
+    consumer(ch)    // ch is implicitly converted to &lt;-chan
+}
+</pre>
+
+<div class="output">
+Received: 0
+Received: 1
+Received: 4
+Received: 9
+Received: 16
+</div>
+
+<p>A bidirectional channel is automatically converted to a directional one when passed to a function. But you can't go the other way — you can't convert a send-only channel to bidirectional. It's a one-way narrowing, like giving someone read-only access to a file.</p>
+
+<div class="tip">
+    Always use directional channels in function signatures. It documents intent, prevents bugs, and makes the data flow obvious at a glance. If a function shouldn't close a channel, make it receive-only.
+</div>
+
+<!-- ============================== -->
+<!-- CLOSING CHANNELS                -->
+<!-- ============================== -->
+
+<h3>Closing Channels</h3>
+
+<p><span class="drop-cap">C</span>losing a channel is like hanging up the phone — it signals that no more values will be sent. The receiver can still pick up any values that were sent before the close, but after that, they'll get zero values.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := make(chan int, 5)
+
+    ch &lt;- 10
+    ch &lt;- 20
+    ch &lt;- 30
+    close(ch)
+
+    // These still work — values were sent before close
+    fmt.Println(&lt;-ch) // 10
+    fmt.Println(&lt;-ch) // 20
+    fmt.Println(&lt;-ch) // 30
+
+    // Channel is closed and empty — returns zero value
+    fmt.Println(&lt;-ch) // 0
+    fmt.Println(&lt;-ch) // 0
+}
+</pre>
+
+<div class="output">
+10
+20
+30
+0
+0
+</div>
+
+<p>But how do you tell the difference between a legitimate zero and a "channel is closed" zero? Use the two-value receive:</p>
+
+<pre>
+val, ok := &lt;-ch
+if !ok {
+    fmt.Println("Channel is closed!")
+}
+</pre>
+
+<p>The <code>ok</code> value is <code>true</code> if the value was sent normally, and <code>false</code> if the channel is closed and empty.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := make(chan int, 3)
+    ch &lt;- 10
+    ch &lt;- 0  // A legitimate zero!
+    close(ch)
+
+    for {
+        val, ok := &lt;-ch
+        if !ok {
+            fmt.Println("Channel closed, exiting.")
+            break
+        }
+        fmt.Printf("Received %d (ok=%v)\n", val, ok)
+    }
+}
+</pre>
+
+<div class="output">
+Received 10 (ok=true)
+Received 0 (ok=true)
+Channel closed, exiting.
+</div>
+
+<p>See? The <code>0</code> with <code>ok=true</code> is a real value. The one after that would have <code>ok=false</code>.</p>
+
+<div class="trap">
+    <strong>Rules of closing channels:</strong><br>
+    1. Only the <strong>sender</strong> should close a channel — never the receiver.<br>
+    2. Sending on a closed channel causes a <strong>panic</strong>.<br>
+    3. Closing an already closed channel causes a <strong>panic</strong>.<br>
+    4. Closing a nil channel causes a <strong>panic</strong>.<br>
+    5. You don't <em>have</em> to close a channel — it's only needed when the receiver needs to know no more values are coming (e.g., to stop a <code>range</code> loop).
+</div>
+
+<!-- ============================== -->
+<!-- RANGE OVER CHANNELS             -->
+<!-- ============================== -->
+
+<h3>Range Over Channels</h3>
+
+<p><span class="drop-cap">T</span>he <code>for...range</code> loop works on channels just like it works on slices, maps, and strings. It receives values from the channel one by one until the channel is closed.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func fibonacci(n int, ch chan int) {
+    a, b := 0, 1
+    for i := 0; i &lt; n; i++ {
+        ch &lt;- a
+        a, b = b, a+b
+    }
+    close(ch) // Signal that we're done
+}
+
+func main() {
+    ch := make(chan int)
+    go fibonacci(10, ch)
+
+    for val := range ch {
+        fmt.Print(val, " ")
+    }
+    fmt.Println()
+}
+</pre>
+
+<div class="output">
+0 1 1 2 3 5 8 13 21 34
+</div>
+
+<p>The <code>range</code> loop automatically detects when the channel is closed and stops. Without the <code>close(ch)</code> in the goroutine, the range loop would block forever waiting for more values — deadlock!</p>
+
+<p>This pattern — "produce values, send them through a channel, close when done" — is one of the most common in Go. It's clean, readable, and perfectly concurrent.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func wordGenerator(words []string, ch chan string) {
+    for _, word := range words {
+        ch &lt;- strings.ToUpper(word)
+    }
+    close(ch)
+}
+
+func main() {
+    words := []string{"go", "is", "awesome", "for", "concurrency"}
+    ch := make(chan string)
+
+    go wordGenerator(words, ch)
+
+    for word := range ch {
+        fmt.Print(word, " ")
+    }
+    fmt.Println()
+}
+</pre>
+
+<div class="output">
+GO IS AWESOME FOR CONCURRENCY
+</div>
+
+<!-- ============================== -->
+<!-- THE SELECT STATEMENT            -->
+<!-- ============================== -->
+
+<h3>The select Statement</h3>
+
+<p><span class="drop-cap">W</span>hat if you're waiting on multiple channels at once? Maybe you have a data channel and a quit channel. Or you're merging results from three different services. You can't just do <code>&lt;-ch1</code> because that blocks until ch1 has data, ignoring ch2 and ch3 entirely.</p>
+
+<p>Enter <code>select</code> — the multiplexer for channels. It's like a <code>switch</code> statement, but for channel operations:</p>
+
+<pre>
+select {
+case val := &lt;-ch1:
+    fmt.Println("Received from ch1:", val)
+case val := &lt;-ch2:
+    fmt.Println("Received from ch2:", val)
+case ch3 &lt;- 42:
+    fmt.Println("Sent 42 to ch3")
+}
+</pre>
+
+<p>The <code>select</code> statement blocks until one of its cases can proceed. If multiple cases are ready, it picks one <strong>at random</strong> — this prevents starvation.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    ch1 := make(chan string)
+    ch2 := make(chan string)
+
+    go func() {
+        time.Sleep(200 * time.Millisecond)
+        ch1 &lt;- "result from service A"
+    }()
+
+    go func() {
+        time.Sleep(100 * time.Millisecond)
+        ch2 &lt;- "result from service B"
+    }()
+
+    // Wait for the first result
+    select {
+    case msg := &lt;-ch1:
+        fmt.Println(msg)
+    case msg := &lt;-ch2:
+        fmt.Println(msg)
+    }
+}
+</pre>
+
+<div class="output">
+result from service B
+</div>
+
+<p>Service B was faster, so <code>select</code> picked that case. This pattern is perfect for "first response wins" scenarios — query multiple servers and use whichever answers first.</p>
+
+<h4>Non-blocking operations with default</h4>
+
+<p>Add a <code>default</code> case to make the <code>select</code> non-blocking:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := make(chan int)
+
+    select {
+    case val := &lt;-ch:
+        fmt.Println("Received:", val)
+    default:
+        fmt.Println("No data available, moving on!")
+    }
+}
+</pre>
+
+<div class="output">
+No data available, moving on!
+</div>
+
+<p>Without <code>default</code>, the <code>select</code> would block forever. With <code>default</code>, it tries the channel operations and immediately falls through if none are ready.</p>
+
+<h4>Timeout with time.After</h4>
+
+<p><code>time.After</code> returns a channel that sends a value after the specified duration. This is perfect for timeouts:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func slowOperation() chan string {
+    ch := make(chan string)
+    go func() {
+        time.Sleep(3 * time.Second) // Simulate slow work
+        ch &lt;- "finally done!"
+    }()
+    return ch
+}
+
+func main() {
+    result := slowOperation()
+
+    select {
+    case val := &lt;-result:
+        fmt.Println("Got result:", val)
+    case &lt;-time.After(1 * time.Second):
+        fmt.Println("Timed out! Took too long.")
+    }
+}
+</pre>
+
+<div class="output">
+Timed out! Took too long.
+</div>
+
+<p>The operation takes 3 seconds, but we only wait 1 second. The timeout fires first, and we move on. This is how real-world Go services handle slow dependencies — you don't wait forever, you set a deadline.</p>
+
+<p>You can also use <code>select</code> in a loop to continuously process from multiple channels:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    tick := time.Tick(500 * time.Millisecond)
+    boom := time.After(2 * time.Second)
+
+    for {
+        select {
+        case &lt;-tick:
+            fmt.Println("tick.")
+        case &lt;-boom:
+            fmt.Println("BOOM!")
+            return
+        default:
+            fmt.Println("    .")
+            time.Sleep(100 * time.Millisecond)
+        }
+    }
+}
+</pre>
+
+<div class="output">
+    .
+    .
+    .
+    .
+tick.
+    .
+    .
+    .
+    .
+    .
+tick.
+    .
+    .
+    .
+    .
+    .
+tick.
+    .
+    .
+    .
+    .
+BOOM!
+</div>
+
+<!-- ============================== -->
+<!-- COMMON PATTERNS                 -->
+<!-- ============================== -->
+
+<h3>Common Patterns</h3>
+
+<p><span class="drop-cap">G</span>o's concurrency primitives are simple, but they combine into powerful patterns. Here are the most important ones you'll use again and again.</p>
+
+<h4>The Done Channel Pattern</h4>
+
+<p>A "done" channel signals a goroutine to stop what it's doing and clean up. It's the polite way to say, "Hey, you can stop now."</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func worker(done chan bool) {
+    fmt.Println("Working...")
+    time.Sleep(2 * time.Second)
+    fmt.Println("Done working.")
+    done &lt;- true
+}
+
+func main() {
+    done := make(chan bool)
+    go worker(done)
+
+    &lt;-done // Block until worker signals completion
+    fmt.Println("Worker finished. Exiting.")
+}
+</pre>
+
+<div class="output">
+Working...
+Done working.
+Worker finished. Exiting.
+</div>
+
+<h4>The Generator Pattern</h4>
+
+<p>A generator is a function that returns a channel and produces values on it. The caller doesn't know (or care) how the values are generated.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func squares(max int) &lt;-chan int {
+    ch := make(chan int)
+    go func() {
+        for i := 1; i &lt;= max; i++ {
+            ch &lt;- i * i
+        }
+        close(ch)
+    }()
+    return ch
+}
+
+func main() {
+    for val := range squares(8) {
+        fmt.Print(val, " ")
+    }
+    fmt.Println()
+}
+</pre>
+
+<div class="output">
+1 4 9 16 25 36 49 64
+</div>
+
+<p>This is beautifully lazy — values are computed on demand, one at a time, without storing them all in memory.</p>
+
+<h4>Fan-Out Pattern</h4>
+
+<p>Fan-out means distributing work from one channel to multiple goroutines. It's like a manager handing tasks to a team of workers.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+    "time"
+)
+
+func worker(id int, jobs &lt;-chan int, wg *sync.WaitGroup) {
+    defer wg.Done()
+    for job := range jobs {
+        fmt.Printf("Worker %d processing job %d\n", id, job)
+        time.Sleep(500 * time.Millisecond) // Simulate work
+    }
+}
+
+func main() {
+    jobs := make(chan int, 20)
+    var wg sync.WaitGroup
+
+    // Start 3 workers (fan-out)
+    for w := 1; w &lt;= 3; w++ {
+        wg.Add(1)
+        go worker(w, jobs, &wg)
+    }
+
+    // Send 9 jobs
+    for j := 1; j &lt;= 9; j++ {
+        jobs &lt;- j
+    }
+    close(jobs)
+
+    wg.Wait()
+    fmt.Println("All jobs completed!")
+}
+</pre>
+
+<div class="output">
+Worker 3 processing job 1
+Worker 1 processing job 2
+Worker 2 processing job 3
+Worker 1 processing job 4
+Worker 3 processing job 5
+Worker 2 processing job 6
+Worker 3 processing job 7
+Worker 1 processing job 8
+Worker 2 processing job 9
+All jobs completed!
+</div>
+
+<p>Nine jobs, three workers, each worker grabs the next available job from the channel. The work is distributed automatically — no manual task assignment needed.</p>
+
+<h4>The Ping-Pong Pattern</h4>
+
+<p>Two goroutines passing a value back and forth — like a table tennis rally:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func player(name string, table chan int) {
+    for {
+        ball, ok := &lt;-table
+        if !ok {
+            fmt.Printf("%s: table gone, game over!\n", name)
+            return
+        }
+        ball++
+        fmt.Printf("%s: hit #%d\n", name, ball)
+        time.Sleep(100 * time.Millisecond)
+        table &lt;- ball
+    }
+}
+
+func main() {
+    table := make(chan int)
+
+    go player("Ping", table)
+    go player("Pong", table)
+
+    table &lt;- 0            // Serve the ball
+    time.Sleep(time.Second) // Let them play
+    &lt;-table                 // Catch the ball
+    close(table)            // End the game
+
+    time.Sleep(100 * time.Millisecond)
+    fmt.Println("Game over.")
+}
+</pre>
+
+<div class="output">
+Ping: hit #1
+Pong: hit #2
+Ping: hit #3
+Pong: hit #4
+Ping: hit #5
+Pong: hit #6
+Ping: hit #7
+Pong: hit #8
+Ping: hit #9
+Pong: hit #10
+Game over.
+</div>
+
+<p>The channel acts as the "table" — the ball (an integer) bounces between the two players. Each player receives, increments, and sends it back. It's a delightful demonstration of goroutine cooperation.</p>
+
+<!-- ============================== -->
+<!-- DEADLOCK                        -->
+<!-- ============================== -->
+
+<h3>Deadlock</h3>
+
+<p><span class="drop-cap">A</span> deadlock is when every goroutine is stuck waiting for something that will never happen. It's like two people meeting in a narrow hallway, each waiting for the other to move aside. Neither moves. They stand there forever. Or until the Go runtime puts them out of their misery.</p>
+
+<p>Go's runtime can detect simple deadlocks — when <em>all</em> goroutines are blocked:</p>
+
+<pre>
+package main
+
+func main() {
+    ch := make(chan int)
+    ch &lt;- 42 // Blocks forever — no one is receiving!
+}
+</pre>
+
+<div class="output">
+fatal error: all goroutines are asleep - deadlock!
+
+goroutine 1 [chan send]:
+main.main()
+    /tmp/main.go:5 +0x37
+</div>
+
+<p>The main goroutine tries to send on an unbuffered channel, but there's no other goroutine to receive. Everyone is asleep. Deadlock.</p>
+
+<p>Here's another classic deadlock:</p>
+
+<pre>
+package main
+
+func main() {
+    ch := make(chan int)
+    &lt;-ch // Blocks forever — no one is sending!
+}
+</pre>
+
+<div class="output">
+fatal error: all goroutines are asleep - deadlock!
+</div>
+
+<p>And a subtler one:</p>
+
+<pre>
+package main
+
+func main() {
+    ch1 := make(chan int)
+    ch2 := make(chan int)
+
+    go func() {
+        val := &lt;-ch1 // Waiting for ch1
+        ch2 &lt;- val   // Then sends to ch2
+    }()
+
+    val := &lt;-ch2 // Waiting for ch2
+    ch1 &lt;- val   // Then sends to ch1
+    // DEADLOCK: goroutine waits for ch1, main waits for ch2
+}
+</pre>
+
+<div class="output">
+fatal error: all goroutines are asleep - deadlock!
+</div>
+
+<p>The goroutine is waiting to receive from <code>ch1</code>. Main is waiting to receive from <code>ch2</code>. Nobody sends first. Stalemate.</p>
+
+<h4>Common causes of deadlock:</h4>
+
+<ul>
+    <li>Sending on an unbuffered channel with no receiver</li>
+    <li>Receiving from a channel with no sender</li>
+    <li>Circular dependencies between channels</li>
+    <li>Forgetting to close a channel that a <code>range</code> loop is waiting on</li>
+    <li>Forgetting to call <code>wg.Done()</code> in a goroutine when using <code>WaitGroup</code></li>
+</ul>
+
+<h4>How to avoid deadlock:</h4>
+
+<ul>
+    <li>Always ensure sends have matching receives (and vice versa)</li>
+    <li>Use buffered channels when appropriate</li>
+    <li>Use <code>select</code> with <code>default</code> or timeout to prevent indefinite blocking</li>
+    <li>Close channels when you're done sending</li>
+    <li>Draw your data flow on paper if things get complicated</li>
+</ul>
+
+<div class="trap">
+    Go's runtime can only detect deadlocks when <strong>all</strong> goroutines are blocked. If even one goroutine is running (like an HTTP server or a ticker), the runtime won't detect the deadlock in the others. These "partial deadlocks" are much harder to find and debug.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                         -->
+<!-- ============================== -->
+
+<h3>Summary</h3>
+
+<div class="summary">
+    <ul>
+        <li><strong>Concurrency</strong> is about structure (dealing with many things); <strong>parallelism</strong> is about execution (doing many things simultaneously).</li>
+        <li><strong>Goroutines</strong> are lightweight threads (~2KB stack) managed by the Go runtime. Launch with <code>go f()</code>.</li>
+        <li>The <strong>main goroutine</strong> is special — when it exits, all other goroutines are killed.</li>
+        <li><strong>sync.WaitGroup</strong> coordinates multiple goroutines: <code>Add</code>, <code>Done</code>, <code>Wait</code>.</li>
+        <li><strong>Channels</strong> are typed conduits for communication between goroutines: <code>ch := make(chan int)</code>.</li>
+        <li><strong>Unbuffered channels</strong> block until both sender and receiver are ready — hand-to-hand synchronization.</li>
+        <li><strong>Buffered channels</strong> (<code>make(chan int, n)</code>) allow sends without blocking until the buffer is full.</li>
+        <li>Use <code>ch &lt;- val</code> to send and <code>val := &lt;-ch</code> to receive. The arrow shows data flow direction.</li>
+        <li><strong>Channel direction</strong> restricts usage in function signatures: <code>chan&lt;-</code> (send-only), <code>&lt;-chan</code> (receive-only).</li>
+        <li><strong>Closing</strong> a channel signals no more values. Only the sender should close. Use <code>val, ok := &lt;-ch</code> to check.</li>
+        <li><strong>range</strong> over a channel receives values until the channel is closed.</li>
+        <li><strong>select</strong> multiplexes channel operations — waits on multiple channels, picks the first ready case.</li>
+        <li>Use <code>default</code> in <code>select</code> for non-blocking operations; <code>time.After</code> for timeouts.</li>
+        <li>Common patterns: <strong>Done channel</strong>, <strong>Generator</strong>, <strong>Fan-out</strong>, <strong>Ping-pong</strong>.</li>
+        <li><strong>Deadlock</strong> occurs when all goroutines are stuck. Go detects and reports it. Avoid by matching sends with receives and using proper synchronization.</li>
+        <li>Go proverb: <em>"Don't communicate by sharing memory; share memory by communicating."</em></li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                       -->
+<!-- ============================== -->
+
+<h3>Exercise</h3>
+
+<div class="exercise">
+
+    <h4>[A] Theory Questions</h4>
+
+    <ol>
+        <li>What is the difference between concurrency and parallelism? Can you have concurrency on a single-core machine?</li>
+        <li>What is a goroutine, and how does it differ from an OS thread in terms of memory and management?</li>
+        <li>What happens when the main goroutine exits while other goroutines are still running?</li>
+        <li>Why should you pass a <code>*sync.WaitGroup</code> (pointer) to goroutines instead of a <code>sync.WaitGroup</code> (value)?</li>
+        <li>What does Go's proverb "Don't communicate by sharing memory; share memory by communicating" mean? Give an example.</li>
+        <li>Explain the difference between an unbuffered channel and a buffered channel. When would you choose one over the other?</li>
+        <li>What happens when you send on a closed channel? What about receiving from a closed channel?</li>
+        <li>Why should only the sender close a channel, not the receiver?</li>
+        <li>How does the <code>select</code> statement choose between multiple ready cases?</li>
+        <li>What is a deadlock? Can the Go runtime always detect them?</li>
+        <li>Explain the fan-out pattern. When is it useful?</li>
+        <li>What is the purpose of <code>time.After</code> in a <code>select</code> statement?</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+
+    <p>Each of these code snippets has a bug — a deadlock, race condition, or logical error. Find and explain the problem.</p>
+
+    <p><strong>B1.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int)
+    ch &lt;- 10
+    fmt.Println(&lt;-ch)
+}
+</pre>
+
+    <p><strong>B2.</strong></p>
+<pre>
+func main() {
+    var wg sync.WaitGroup
+    for i := 0; i &lt; 5; i++ {
+        go func() {
+            defer wg.Done()
+            fmt.Println(i)
+        }()
+        wg.Add(1)
+    }
+    wg.Wait()
+}
+</pre>
+
+    <p><strong>B3.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int)
+    go func() {
+        for i := 0; i &lt; 5; i++ {
+            ch &lt;- i
+        }
+    }()
+    for val := range ch {
+        fmt.Println(val)
+    }
+}
+</pre>
+
+    <p><strong>B4.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int)
+    go func() {
+        ch &lt;- 1
+        ch &lt;- 2
+        close(ch)
+        ch &lt;- 3
+    }()
+    for val := range ch {
+        fmt.Println(val)
+    }
+}
+</pre>
+
+    <p><strong>B5.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int, 2)
+    ch &lt;- 1
+    ch &lt;- 2
+    ch &lt;- 3
+    fmt.Println(&lt;-ch, &lt;-ch, &lt;-ch)
+}
+</pre>
+
+    <p><strong>B6.</strong></p>
+<pre>
+func main() {
+    var wg sync.WaitGroup
+    wg.Add(1)
+    go func(wg sync.WaitGroup) {
+        defer wg.Done()
+        fmt.Println("Hello")
+    }(wg)
+    wg.Wait()
+}
+</pre>
+
+    <p><strong>B7.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int)
+    go func(c &lt;-chan int) {
+        c &lt;- 42
+    }(ch)
+    fmt.Println(&lt;-ch)
+}
+</pre>
+
+    <p><strong>B8.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int)
+    close(ch)
+    close(ch)
+}
+</pre>
+
+    <h4>[C] Predict the Output</h4>
+
+    <p><strong>C1.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int, 3)
+    ch &lt;- 10
+    ch &lt;- 20
+    ch &lt;- 30
+    fmt.Println(&lt;-ch)
+    fmt.Println(&lt;-ch)
+    fmt.Println(&lt;-ch)
+}
+</pre>
+
+    <p><strong>C2.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int)
+    go func() { ch &lt;- 5 }()
+    go func() { ch &lt;- 10 }()
+    a := &lt;-ch
+    b := &lt;-ch
+    fmt.Println(a + b)
+}
+</pre>
+
+    <p><strong>C3.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int, 2)
+    ch &lt;- 1
+    ch &lt;- 2
+    close(ch)
+    for val := range ch {
+        fmt.Println(val)
+    }
+}
+</pre>
+
+    <p><strong>C4.</strong></p>
+<pre>
+func main() {
+    ch := make(chan string, 1)
+    ch &lt;- "hello"
+    ch &lt;- "world"
+    fmt.Println(&lt;-ch)
+}
+</pre>
+
+    <p><strong>C5.</strong></p>
+<pre>
+func main() {
+    ch := make(chan int)
+    go func() {
+        ch &lt;- 1
+        ch &lt;- 2
+        ch &lt;- 3
+        close(ch)
+    }()
+    for val := range ch {
+        fmt.Print(val, " ")
+    }
+    fmt.Println()
+}
+</pre>
+
+    <p><strong>C6.</strong></p>
+<pre>
+func main() {
+    ch := make(chan bool, 1)
+    ch &lt;- true
+    val, ok := &lt;-ch
+    fmt.Println(val, ok)
+    close(ch)
+    val2, ok2 := &lt;-ch
+    fmt.Println(val2, ok2)
+}
+</pre>
+
+    <p><strong>C7.</strong></p>
+<pre>
+func main() {
+    ch1 := make(chan string, 1)
+    ch2 := make(chan string, 1)
+    ch1 &lt;- "one"
+    ch2 &lt;- "two"
+    select {
+    case v := &lt;-ch1:
+        fmt.Println(v)
+    case v := &lt;-ch2:
+        fmt.Println(v)
+    }
+}
+</pre>
+
+    <p><strong>C8.</strong></p>
+<pre>
+func main() {
+    var wg sync.WaitGroup
+    for i := 0; i &lt; 3; i++ {
+        wg.Add(1)
+        go func(n int) {
+            defer wg.Done()
+            fmt.Print(n, " ")
+        }(i)
+    }
+    wg.Wait()
+    fmt.Println()
+}
+</pre>
+
+    <h4>[D] Programming Exercises</h4>
+
+    <ol>
+        <li><strong>Concurrent Prime Sieve:</strong> Implement the Sieve of Eratosthenes using goroutines and channels. Each stage in the pipeline filters out multiples of a prime. The first stage generates integers starting from 2, and each subsequent stage filters out multiples of its prime. Print the first 30 primes.</li>
+
+        <li><strong>Parallel Merge Sort:</strong> Implement merge sort where each recursive call runs in its own goroutine. Use channels to return sorted sub-slices. Compare the performance with a sequential merge sort for a large random slice (e.g., 1 million elements).</li>
+
+        <li><strong>Pipeline:</strong> Build a three-stage pipeline using channels: Stage 1 generates numbers 1-20. Stage 2 squares each number. Stage 3 filters out values greater than 100. Print the final results.</li>
+
+        <li><strong>Producer-Consumer:</strong> Create 3 producer goroutines that each generate 10 random numbers and send them on a shared channel. Create 2 consumer goroutines that read from the channel and print each value with the consumer ID. Use a <code>WaitGroup</code> to ensure all values are processed.</li>
+
+        <li><strong>Chat Room Simulation:</strong> Simulate a chat room where 5 users send messages concurrently. Each user is a goroutine that sends 3 messages to a shared channel. A "broadcaster" goroutine reads from the channel and prints each message with a timestamp. Ensure all messages are printed before the program exits.</li>
+
+        <li><strong>Timeout Fetcher:</strong> Write a function that simulates fetching data from 3 slow services (each taking a random 1-5 seconds). Use <code>select</code> with <code>time.After</code> to implement a 2-second timeout. Return the first successful result or a timeout error.</li>
+
+        <li><strong>Rate Limiter:</strong> Implement a simple rate limiter using a buffered channel as a token bucket. Allow at most 3 requests per second. Simulate 10 incoming requests and show that they're processed at the limited rate.</li>
+
+        <li><strong>Fan-In Merge:</strong> Write a <code>fanIn</code> function that takes any number of <code>&lt;-chan int</code> channels and returns a single <code>&lt;-chan int</code> that outputs all values from all input channels. Test with 4 generator channels.</li>
+
+        <li><strong>Concurrent Web Crawler (Simulation):</strong> Simulate a web crawler that "visits" URLs concurrently. Start with a seed URL. Each visit returns 2-3 new URLs. Limit concurrency to 5 goroutines. Use a channel or map to avoid visiting the same URL twice. Stop after visiting 20 URLs.</li>
+
+        <li><strong>Dining Philosophers:</strong> Implement the classic dining philosophers problem with 5 philosophers and 5 forks (channels). Each philosopher thinks, picks up left fork, picks up right fork, eats, puts down forks. Ensure no deadlock occurs. Run for 3 rounds each.</li>
+
+        <li><strong>Parallel Map:</strong> Write a generic function <code>parallelMap[T, R any](items []T, fn func(T) R) []R</code> that applies a function to each element of a slice concurrently and returns the results in the original order. Test it by squaring 20 numbers.</li>
+
+        <li><strong>Heartbeat Monitor:</strong> Write a worker goroutine that sends a "heartbeat" on a channel every 500ms while doing work. The main goroutine monitors the heartbeat and prints a warning if no heartbeat is received within 2 seconds (indicating the worker is stuck). Simulate the worker getting stuck after 5 heartbeats.</li>
+
+        <li><strong>Concurrent File Word Counter:</strong> Simulate counting words in multiple files concurrently. Create a function that takes a "filename" and "content" string, counts words, and sends the result on a channel. Process 5 files concurrently and print each file's word count plus the total.</li>
+
+        <li><strong>Graceful Shutdown:</strong> Write a long-running server simulation with a done channel. The server processes "requests" from a buffered channel. When a signal is received on the done channel, the server should stop accepting new requests but finish processing any remaining requests in the channel before exiting. Print status messages at each step.</li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter16.html">← Chapter 16</a>
+    <a href="chapter18.html">Chapter 18 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 17: Goroutines and Channels</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

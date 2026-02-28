@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 21: Generics — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 21</span>
+    <h2>Generics</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Why Generics</li>
+        <li>The Problem Without Generics</li>
+        <li>Type Parameters</li>
+        <li>Type Constraints</li>
+        <li>Defining Custom Constraints</li>
+        <li>Generic Functions</li>
+        <li>Generic Types</li>
+        <li>Type Inference</li>
+        <li>The <code>comparable</code> Constraint</li>
+        <li>Generic Interfaces</li>
+        <li>Limitations and Best Practices</li>
+        <li>Real-World Examples</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ==================== Why Generics ==================== -->
+<h3>Why Generics</h3>
+
+<p><span class="drop-cap">I</span>magine you run a photocopy shop. A customer walks in and says, "I need 50 copies — but each one on a different color of paper." So you fire up the machine, change the paper tray, print one copy, change it again, print another... by the tenth copy you're questioning every life decision that led you to this moment.</p>
+
+<p>That's what writing Go code without generics felt like. Want an <code>Add</code> function for <code>int</code>? Write one. For <code>float32</code>? Write another. For <code>float64</code>? Yet another. The logic is <em>identical</em> — only the type changes. You're essentially running the same photocopier but swapping paper trays every single time.</p>
+
+<p>Before Go 1.18 (released March 2022), you had three equally painful options:</p>
+
+<ol>
+    <li><strong>Copy-paste</strong> — Write <code>AddInt</code>, <code>AddFloat32</code>, <code>AddFloat64</code>... and maintain them all forever. Fun!</li>
+    <li><strong>Use <code>interface{}</code></strong> — Accept anything, lose all type safety, and sprinkle type assertions everywhere like hot sauce on a bad burrito.</li>
+    <li><strong>Code generation</strong> — Use tools like <code>go generate</code> to auto-produce typed code. Powerful, but feels like hiring a robot to do your homework.</li>
+</ol>
+
+<p>The Go community debated generics for <em>over a decade</em>. Proposals were written, rejected, rewritten, debated on mailing lists, argued about at conferences, and memed into oblivion. When generics finally landed in Go 1.18, it was like waiting 12 years for your pizza delivery — but honestly? The pizza was worth the wait.</p>
+
+<p>Generics let you write <strong>one function or type</strong> that works with <strong>many types</strong>, while keeping full compile-time type safety. No <code>interface{}</code> gymnastics. No copy-paste. Just clean, reusable, type-safe code.</p>
+
+<p>Let's see what life was like before, and then bask in the glory of generics.</p>
+
+<!-- ==================== The Problem Without Generics ==================== -->
+<h3>The Problem Without Generics</h3>
+
+<p>Suppose you need a function that returns the maximum of two values. Before generics, here's what you'd write:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func MaxInt(a, b int) int {
+    if a > b {
+        return a
+    }
+    return b
+}
+
+func MaxFloat64(a, b float64) float64 {
+    if a > b {
+        return a
+    }
+    return b
+}
+
+func MaxString(a, b string) string {
+    if a > b {
+        return a
+    }
+    return b
+}
+
+func main() {
+    fmt.Println(MaxInt(3, 7))           // 7
+    fmt.Println(MaxFloat64(3.14, 2.71)) // 3.14
+    fmt.Println(MaxString("go", "rust")) // rust
+}
+</pre>
+
+<div class="output">
+7
+3.14
+rust
+</div>
+
+<p>Three functions. Identical logic. The only difference is the type in the signature. This is the programming equivalent of ordering the same sandwich at three different restaurants because each one only serves one size.</p>
+
+<p>The "clever" alternative? Use <code>interface{}</code>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func MaxAny(a, b interface{}) interface{} {
+    // Uh oh... how do we compare?
+    // interface{} doesn't support > operator!
+    // We need type assertions...
+
+    switch a := a.(type) {
+    case int:
+        b := b.(int)
+        if a > b {
+            return a
+        }
+        return b
+    case float64:
+        b := b.(float64)
+        if a > b {
+            return a
+        }
+        return b
+    case string:
+        b := b.(string)
+        if a > b {
+            return a
+        }
+        return b
+    default:
+        panic("unsupported type")
+    }
+}
+
+func main() {
+    fmt.Println(MaxAny(3, 7))
+    fmt.Println(MaxAny(3.14, 2.71))
+    fmt.Println(MaxAny("go", "rust"))
+
+    // This compiles fine but panics at runtime!
+    // fmt.Println(MaxAny([]int{1}, []int{2}))
+}
+</pre>
+
+<div class="output">
+7
+3.14
+rust
+</div>
+
+<div class="trap">
+<strong>Trap:</strong> The <code>interface{}</code> approach compiles happily even if you pass incompatible types like <code>MaxAny(3, "hello")</code>. The bug only shows up at <em>runtime</em> — the worst time to discover you've been living a lie.
+</div>
+
+<p>Both approaches are ugly. One is verbose, the other is unsafe. We needed a better way. Enter generics.</p>
+
+<!-- ==================== Type Parameters ==================== -->
+<h3>Type Parameters</h3>
+
+<p>Generics introduce <strong>type parameters</strong> — placeholders for types that get filled in when you call the function. Think of them as "blanks" in a Mad Libs game: "Give me the maximum of two ____s" — where the blank could be <code>int</code>, <code>float64</code>, <code>string</code>, or anything that supports comparison.</p>
+
+<p>Here's our Max function, reborn:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "golang.org/x/exp/constraints"
+)
+
+func Max[T constraints.Ordered](a, b T) T {
+    if a > b {
+        return a
+    }
+    return b
+}
+
+func main() {
+    // Explicit type argument
+    fmt.Println(Max[int](3, 7))
+
+    // Type inference — Go figures out T = float64
+    fmt.Println(Max(3.14, 2.71))
+
+    // Type inference — T = string
+    fmt.Println(Max("go", "rust"))
+}
+</pre>
+
+<div class="output">
+7
+3.14
+rust
+</div>
+
+<p>Let's break down the syntax:</p>
+
+<ul>
+    <li><code>[T constraints.Ordered]</code> — This is the <strong>type parameter list</strong>, enclosed in square brackets. <code>T</code> is the type parameter name (by convention, single uppercase letters).</li>
+    <li><code>constraints.Ordered</code> — This is the <strong>constraint</strong>. It says "T must be a type that supports ordering operators (<code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>)."</li>
+    <li><code>(a, b T) T</code> — Both parameters and the return type use <code>T</code>. Whatever type you plug in, everything stays consistent.</li>
+</ul>
+
+<p>You can call the function two ways:</p>
+
+<pre>
+Max[int](3, 5)     // Explicit: "I want Max for ints"
+Max(3, 5)          // Inferred: Go sees 3 and 5 are ints, so T = int
+</pre>
+
+<div class="note">
+<strong>Note:</strong> As of Go 1.21, <code>min()</code> and <code>max()</code> are built-in functions — you don't even need to write your own anymore! But understanding how to write <code>Max</code> generically teaches you the fundamentals.
+</div>
+
+<p>Here's another simple example — a generic <code>Add</code> function:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Numeric interface {
+    ~int | ~int8 | ~int16 | ~int32 | ~int64 |
+        ~float32 | ~float64
+}
+
+func Add[T Numeric](a, b T) T {
+    return a + b
+}
+
+func main() {
+    fmt.Println(Add(10, 20))       // 30
+    fmt.Println(Add(3.14, 2.86))   // 6
+    fmt.Println(Add[int32](5, 10)) // 15
+}
+</pre>
+
+<div class="output">
+30
+6
+15
+</div>
+
+<!-- ==================== Type Constraints ==================== -->
+<h3>Type Constraints</h3>
+
+<p>A <strong>type constraint</strong> tells the compiler what operations a type parameter supports. Without constraints, the compiler would have no idea whether <code>T</code> supports <code>+</code>, <code>&lt;</code>, <code>==</code>, or anything at all.</p>
+
+<p>Think of constraints like job requirements: "Applicant must know Go, must have 2+ years experience, must not panic during interviews." A constraint says: "Type must support these operations."</p>
+
+<p>Here are the most commonly used constraints:</p>
+
+<table>
+    <tr>
+        <th>Constraint</th>
+        <th>What It Means</th>
+        <th>Package</th>
+    </tr>
+    <tr>
+        <td><code>any</code></td>
+        <td>Any type at all (alias for <code>interface{}</code>)</td>
+        <td>builtin</td>
+    </tr>
+    <tr>
+        <td><code>comparable</code></td>
+        <td>Types that support <code>==</code> and <code>!=</code></td>
+        <td>builtin</td>
+    </tr>
+    <tr>
+        <td><code>constraints.Ordered</code></td>
+        <td>Types that support <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code></td>
+        <td><code>golang.org/x/exp/constraints</code></td>
+    </tr>
+    <tr>
+        <td><code>constraints.Integer</code></td>
+        <td>All integer types</td>
+        <td><code>golang.org/x/exp/constraints</code></td>
+    </tr>
+    <tr>
+        <td><code>constraints.Float</code></td>
+        <td>All floating-point types</td>
+        <td><code>golang.org/x/exp/constraints</code></td>
+    </tr>
+    <tr>
+        <td><code>constraints.Complex</code></td>
+        <td>Complex number types</td>
+        <td><code>golang.org/x/exp/constraints</code></td>
+    </tr>
+    <tr>
+        <td><code>constraints.Signed</code></td>
+        <td>Signed integer types</td>
+        <td><code>golang.org/x/exp/constraints</code></td>
+    </tr>
+    <tr>
+        <td><code>constraints.Unsigned</code></td>
+        <td>Unsigned integer types</td>
+        <td><code>golang.org/x/exp/constraints</code></td>
+    </tr>
+</table>
+
+<p>Let's see constraints in action:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// any — accepts literally anything
+func PrintValue[T any](v T) {
+    fmt.Println(v)
+}
+
+// comparable — can use == and !=
+func Equal[T comparable](a, b T) bool {
+    return a == b
+}
+
+func main() {
+    PrintValue(42)
+    PrintValue("hello")
+    PrintValue([]int{1, 2, 3})
+
+    fmt.Println(Equal(3, 3))       // true
+    fmt.Println(Equal("go", "Go")) // false
+}
+</pre>
+
+<div class="output">
+42
+hello
+[1 2 3]
+true
+false
+</div>
+
+<div class="tip">
+<strong>Tip:</strong> <code>any</code> is just a pretty alias for <code>interface{}</code> introduced in Go 1.18. You can use either, but <code>any</code> reads better in generic code. <code>var x any = 42</code> is the same as <code>var x interface{} = 42</code>.
+</div>
+
+<!-- ==================== Defining Custom Constraints ==================== -->
+<h3>Defining Custom Constraints</h3>
+
+<p>The built-in and standard library constraints are great, but sometimes you need your own. A custom constraint is just an <strong>interface with type elements</strong>.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Custom constraint: only numeric types
+type Number interface {
+    ~int | ~int8 | ~int16 | ~int32 | ~int64 |
+        ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
+        ~float32 | ~float64
+}
+
+func Sum[T Number](numbers []T) T {
+    var total T
+    for _, n := range numbers {
+        total += n
+    }
+    return total
+}
+
+func main() {
+    ints := []int{1, 2, 3, 4, 5}
+    fmt.Println(Sum(ints)) // 15
+
+    floats := []float64{1.1, 2.2, 3.3}
+    fmt.Println(Sum(floats)) // 6.6
+}
+</pre>
+
+<div class="output">
+15
+6.6000000000000005
+</div>
+
+<p>Wait — what's that <code>~</code> (tilde) doing there?</p>
+
+<p>The tilde means "this type <strong>or any type whose underlying type</strong> is this." Without the tilde, only the exact type matches. With the tilde, named types based on it also match:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Celsius float64
+type Fahrenheit float64
+
+// Without tilde: only float64 itself works
+type StrictFloat interface {
+    float64
+}
+
+// With tilde: float64 AND types based on float64
+type FlexFloat interface {
+    ~float64
+}
+
+func AddFlex[T FlexFloat](a, b T) T {
+    return a + b
+}
+
+func main() {
+    var a Celsius = 36.6
+    var b Celsius = 0.4
+
+    fmt.Println(AddFlex(a, b)) // 37 — works because ~float64 matches Celsius
+}
+</pre>
+
+<div class="output">
+37
+</div>
+
+<div class="trap">
+<strong>Trap:</strong> Without the tilde, <code>AddFlex(a, b)</code> would fail to compile because <code>Celsius</code> is not literally <code>float64</code> — it's a distinct named type whose <em>underlying type</em> is <code>float64</code>. Always use <code>~</code> unless you specifically want to restrict to the exact built-in type.
+</div>
+
+<p>You can also compose constraints using embedding:</p>
+
+<pre>
+type Signed interface {
+    ~int | ~int8 | ~int16 | ~int32 | ~int64
+}
+
+type Unsigned interface {
+    ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64
+}
+
+// Combine constraints — must satisfy BOTH
+type Integer interface {
+    Signed | Unsigned
+}
+</pre>
+
+<p>And you can mix type elements with method requirements:</p>
+
+<pre>
+type Stringer interface {
+    ~int | ~string
+    String() string
+}
+</pre>
+
+<p>This means: "Must have underlying type <code>int</code> or <code>string</code>, AND must have a <code>String()</code> method." That's a pretty exclusive club.</p>
+
+<!-- ==================== Generic Functions ==================== -->
+<h3>Generic Functions</h3>
+
+<p>Now that we understand the basics, let's write some genuinely useful generic functions. These are the kind of utilities you'll reach for every day.</p>
+
+<h4>Multiple Type Parameters</h4>
+
+<p>A generic function can have <em>multiple</em> type parameters:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Map transforms a slice of T into a slice of U
+func Map[T, U any](s []T, f func(T) U) []U {
+    result := make([]U, len(s))
+    for i, v := range s {
+        result[i] = f(v)
+    }
+    return result
+}
+
+func main() {
+    numbers := []int{1, 2, 3, 4, 5}
+
+    // int → string
+    words := Map(numbers, func(n int) string {
+        return fmt.Sprintf("num_%d", n)
+    })
+    fmt.Println(words)
+
+    // int → int (doubling)
+    doubled := Map(numbers, func(n int) int {
+        return n * 2
+    })
+    fmt.Println(doubled)
+}
+</pre>
+
+<div class="output">
+[num_1 num_2 num_3 num_4 num_5]
+[2 4 6 8 10]
+</div>
+
+<h4>Filter</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func Filter[T any](s []T, predicate func(T) bool) []T {
+    var result []T
+    for _, v := range s {
+        if predicate(v) {
+            result = append(result, v)
+        }
+    }
+    return result
+}
+
+func main() {
+    numbers := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+
+    evens := Filter(numbers, func(n int) bool {
+        return n%2 == 0
+    })
+    fmt.Println(evens) // [2 4 6 8 10]
+
+    names := []string{"Alice", "Bob", "Amanda", "Charlie", "April"}
+    aNames := Filter(names, func(s string) bool {
+        return s[0] == 'A'
+    })
+    fmt.Println(aNames) // [Alice Amanda April]
+}
+</pre>
+
+<div class="output">
+[2 4 6 8 10]
+[Alice Amanda April]
+</div>
+
+<h4>Reduce</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func Reduce[T, U any](s []T, initial U, f func(U, T) U) U {
+    result := initial
+    for _, v := range s {
+        result = f(result, v)
+    }
+    return result
+}
+
+func main() {
+    numbers := []int{1, 2, 3, 4, 5}
+
+    sum := Reduce(numbers, 0, func(acc, n int) int {
+        return acc + n
+    })
+    fmt.Println("Sum:", sum) // 15
+
+    product := Reduce(numbers, 1, func(acc, n int) int {
+        return acc * n
+    })
+    fmt.Println("Product:", product) // 120
+
+    // Reduce strings into one
+    words := []string{"Go", " ", "is", " ", "awesome"}
+    sentence := Reduce(words, "", func(acc, w string) string {
+        return acc + w
+    })
+    fmt.Println(sentence) // Go is awesome
+}
+</pre>
+
+<div class="output">
+Sum: 15
+Product: 120
+Go is awesome
+</div>
+
+<h4>Contains</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func Contains[T comparable](s []T, target T) bool {
+    for _, v := range s {
+        if v == target {
+            return true
+        }
+    }
+    return false
+}
+
+func main() {
+    fruits := []string{"apple", "banana", "cherry"}
+    fmt.Println(Contains(fruits, "banana")) // true
+    fmt.Println(Contains(fruits, "mango"))  // false
+
+    nums := []int{10, 20, 30}
+    fmt.Println(Contains(nums, 20)) // true
+    fmt.Println(Contains(nums, 99)) // false
+}
+</pre>
+
+<div class="output">
+true
+false
+true
+false
+</div>
+
+<h4>Keys and Values from a Map</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sort"
+)
+
+func Keys[K comparable, V any](m map[K]V) []K {
+    keys := make([]K, 0, len(m))
+    for k := range m {
+        keys = append(keys, k)
+    }
+    return keys
+}
+
+func Values[K comparable, V any](m map[K]V) []V {
+    vals := make([]V, 0, len(m))
+    for _, v := range m {
+        vals = append(vals, v)
+    }
+    return vals
+}
+
+func main() {
+    scores := map[string]int{
+        "Alice": 95,
+        "Bob":   87,
+        "Carol": 92,
+    }
+
+    k := Keys(scores)
+    sort.Strings(k)
+    fmt.Println("Keys:", k)
+
+    fmt.Println("Values:", Values(scores))
+}
+</pre>
+
+<div class="output">
+Keys: [Alice Bob Carol]
+Values: [95 87 92]
+</div>
+
+<div class="tip">
+<strong>Tip:</strong> As of Go 1.21+, many of these utilities exist in the <code>slices</code> and <code>maps</code> packages in the standard library. But writing them yourself is the best way to learn generics!
+</div>
+
+<!-- ==================== Generic Types ==================== -->
+<h3>Generic Types</h3>
+
+<p>Functions aren't the only things that can be generic — <strong>types</strong> can too! This is where generics really shine. Imagine creating a Stack, a Queue, a Linked List, or a Result type that works with any data type. No more <code>interface{}</code> shenanigans.</p>
+
+<h4>Generic Stack</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+type Stack[T any] struct {
+    items []T
+}
+
+func (s *Stack[T]) Push(item T) {
+    s.items = append(s.items, item)
+}
+
+func (s *Stack[T]) Pop() (T, bool) {
+    var zero T
+    if len(s.items) == 0 {
+        return zero, false
+    }
+    item := s.items[len(s.items)-1]
+    s.items = s.items[:len(s.items)-1]
+    return item, true
+}
+
+func (s *Stack[T]) Peek() (T, bool) {
+    var zero T
+    if len(s.items) == 0 {
+        return zero, false
+    }
+    return s.items[len(s.items)-1], true
+}
+
+func (s *Stack[T]) Size() int {
+    return len(s.items)
+}
+
+func main() {
+    // Stack of ints
+    intStack := Stack[int]{}
+    intStack.Push(10)
+    intStack.Push(20)
+    intStack.Push(30)
+
+    val, _ := intStack.Pop()
+    fmt.Println("Popped:", val)   // 30
+    fmt.Println("Size:", intStack.Size()) // 2
+
+    // Stack of strings
+    strStack := Stack[string]{}
+    strStack.Push("hello")
+    strStack.Push("world")
+
+    top, _ := strStack.Peek()
+    fmt.Println("Top:", top) // world
+}
+</pre>
+
+<div class="output">
+Popped: 30
+Size: 2
+Top: world
+</div>
+
+<p>Notice how methods on generic types use <code>[T]</code> in the receiver: <code>func (s *Stack[T]) Push(item T)</code>. You <em>must</em> include the type parameter in the receiver, even though you don't repeat the constraint.</p>
+
+<h4>Generic Pair</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+type Pair[T, U any] struct {
+    First  T
+    Second U
+}
+
+func NewPair[T, U any](first T, second U) Pair[T, U] {
+    return Pair[T, U]{First: first, Second: second}
+}
+
+func main() {
+    p1 := NewPair("age", 30)
+    fmt.Printf("%s: %d\n", p1.First, p1.Second)
+
+    p2 := NewPair(3.14, true)
+    fmt.Printf("%.2f: %v\n", p2.First, p2.Second)
+
+    // Pair of pairs? Why not!
+    p3 := NewPair(NewPair("x", 1), NewPair("y", 2))
+    fmt.Printf("(%s,%d) and (%s,%d)\n",
+        p3.First.First, p3.First.Second,
+        p3.Second.First, p3.Second.Second)
+}
+</pre>
+
+<div class="output">
+age: 30
+3.14: true
+(x,1) and (y,2)
+</div>
+
+<h4>Generic Linked List</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+type Node[T any] struct {
+    Value T
+    Next  *Node[T]
+}
+
+type LinkedList[T any] struct {
+    Head *Node[T]
+    Size int
+}
+
+func (ll *LinkedList[T]) Prepend(value T) {
+    newNode := &Node[T]{Value: value, Next: ll.Head}
+    ll.Head = newNode
+    ll.Size++
+}
+
+func (ll *LinkedList[T]) Print() {
+    current := ll.Head
+    for current != nil {
+        fmt.Printf("%v", current.Value)
+        if current.Next != nil {
+            fmt.Print(" → ")
+        }
+        current = current.Next
+    }
+    fmt.Println()
+}
+
+func main() {
+    list := LinkedList[int]{}
+    list.Prepend(30)
+    list.Prepend(20)
+    list.Prepend(10)
+    list.Print() // 10 → 20 → 30
+
+    strList := LinkedList[string]{}
+    strList.Prepend("world")
+    strList.Prepend("hello")
+    strList.Print() // hello → world
+}
+</pre>
+
+<div class="output">
+10 → 20 → 30
+hello → world
+</div>
+
+<h4>Generic Result Type</h4>
+
+<p>Inspired by Rust's <code>Result&lt;T, E&gt;</code>, here's a generic result type for Go:</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+    "strconv"
+)
+
+type Result[T any] struct {
+    Value T
+    Err   error
+}
+
+func Ok[T any](value T) Result[T] {
+    return Result[T]{Value: value}
+}
+
+func Fail[T any](err error) Result[T] {
+    return Result[T]{Err: err}
+}
+
+func (r Result[T]) Unwrap() T {
+    if r.Err != nil {
+        panic(r.Err)
+    }
+    return r.Value
+}
+
+func (r Result[T]) UnwrapOr(defaultVal T) T {
+    if r.Err != nil {
+        return defaultVal
+    }
+    return r.Value
+}
+
+func ParseInt(s string) Result[int] {
+    n, err := strconv.Atoi(s)
+    if err != nil {
+        return Fail[int](err)
+    }
+    return Ok(n)
+}
+
+func main() {
+    r1 := ParseInt("42")
+    fmt.Println(r1.Unwrap()) // 42
+
+    r2 := ParseInt("oops")
+    fmt.Println(r2.UnwrapOr(-1)) // -1
+
+    r3 := ParseInt("100")
+    fmt.Println(r3.Err == nil, r3.Value) // true 100
+
+    r4 := Fail[string](errors.New("something broke"))
+    fmt.Println(r4.UnwrapOr("default")) // default
+}
+</pre>
+
+<div class="output">
+42
+-1
+true 100
+default
+</div>
+
+<!-- ==================== Type Inference ==================== -->
+<h3>Type Inference</h3>
+
+<p>One of the nicest features of Go's generics is <strong>type inference</strong>. In many cases, you don't need to explicitly specify the type parameter — the compiler figures it out from the arguments you pass.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func First[T any](s []T) T {
+    return s[0]
+}
+
+func Swap[T any](a, b T) (T, T) {
+    return b, a
+}
+
+func main() {
+    // Type inference works — compiler sees []int, deduces T = int
+    fmt.Println(First([]int{10, 20, 30}))       // 10
+    fmt.Println(First([]string{"a", "b", "c"}))  // a
+
+    // Swap also infers types
+    x, y := Swap(1, 2)
+    fmt.Println(x, y) // 2 1
+
+    s1, s2 := Swap("hello", "world")
+    fmt.Println(s1, s2) // world hello
+}
+</pre>
+
+<div class="output">
+10
+a
+2 1
+world hello
+</div>
+
+<p>But type inference doesn't always work. Here are cases where you <strong>must</strong> specify the type explicitly:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func NewSlice[T any]() []T {
+    return make([]T, 0)
+}
+
+func Zero[T any]() T {
+    var zero T
+    return zero
+}
+
+func main() {
+    // No arguments → compiler can't infer T
+    // s := NewSlice()    // ERROR: cannot infer T
+    s := NewSlice[int]()  // Must specify
+    s = append(s, 1, 2, 3)
+    fmt.Println(s)
+
+    // Same here — no arguments to infer from
+    fmt.Println(Zero[int]())     // 0
+    fmt.Println(Zero[string]())  // ""
+    fmt.Println(Zero[bool]())    // false
+}
+</pre>
+
+<div class="output">
+[1 2 3]
+0
+
+false
+</div>
+
+<div class="note">
+<strong>Note:</strong> The rule of thumb: if the type parameter appears in the function's argument types, Go can usually infer it. If it only appears in the return type or isn't used in arguments at all, you must specify it explicitly.
+</div>
+
+<p>Type inference also works with generic types when calling constructors:</p>
+
+<pre>
+// This works — Go infers T = string, U = int from the arguments
+p := NewPair("name", 42)
+
+// But creating a zero-value struct requires explicit types
+var s Stack[int]
+</pre>
+
+<!-- ==================== The comparable Constraint ==================== -->
+<h3>The <code>comparable</code> Constraint</h3>
+
+<p>The <code>comparable</code> constraint is special — it's a built-in interface that allows <code>==</code> and <code>!=</code> operations. This is critical for things like map keys (which must be comparable) and equality checks.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Generic Set — requires comparable for map keys
+type Set[T comparable] struct {
+    items map[T]struct{}
+}
+
+func NewSet[T comparable]() Set[T] {
+    return Set[T]{items: make(map[T]struct{})}
+}
+
+func (s *Set[T]) Add(item T) {
+    s.items[item] = struct{}{}
+}
+
+func (s *Set[T]) Contains(item T) bool {
+    _, ok := s.items[item]
+    return ok
+}
+
+func (s *Set[T]) Remove(item T) {
+    delete(s.items, item)
+}
+
+func (s *Set[T]) Size() int {
+    return len(s.items)
+}
+
+func (s *Set[T]) Values() []T {
+    vals := make([]T, 0, len(s.items))
+    for k := range s.items {
+        vals = append(vals, k)
+    }
+    return vals
+}
+
+func main() {
+    s := NewSet[string]()
+    s.Add("apple")
+    s.Add("banana")
+    s.Add("apple") // duplicate — ignored
+
+    fmt.Println("Size:", s.Size())              // 2
+    fmt.Println("Has apple?", s.Contains("apple"))   // true
+    fmt.Println("Has mango?", s.Contains("mango"))   // false
+
+    s.Remove("banana")
+    fmt.Println("After remove:", s.Values()) // [apple]
+
+    // Works with ints too
+    nums := NewSet[int]()
+    nums.Add(1)
+    nums.Add(2)
+    nums.Add(1)
+    fmt.Println("Int set size:", nums.Size()) // 2
+}
+</pre>
+
+<div class="output">
+Size: 2
+Has apple? true
+Has mango? false
+After remove: [apple]
+Int set size: 2
+</div>
+
+<div class="trap">
+<strong>Trap:</strong> Slices, maps, and functions are <em>not</em> comparable. You cannot create a <code>Set[[]int]</code> — the compiler will reject it. Only types that support <code>==</code> qualify: all numeric types, strings, bools, pointers, channels, structs of comparable fields, and arrays of comparable elements.
+</div>
+
+<p>Here's another handy use of <code>comparable</code> — finding the index of an element:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func IndexOf[T comparable](s []T, target T) int {
+    for i, v := range s {
+        if v == target {
+            return i
+        }
+    }
+    return -1
+}
+
+func main() {
+    fmt.Println(IndexOf([]string{"a", "b", "c"}, "b")) // 1
+    fmt.Println(IndexOf([]int{10, 20, 30}, 99))         // -1
+}
+</pre>
+
+<div class="output">
+1
+-1
+</div>
+
+<!-- ==================== Generic Interfaces ==================== -->
+<h3>Generic Interfaces</h3>
+
+<p>Interfaces can also have type parameters. This lets you define contracts that work with multiple types:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Generic Container interface
+type Container[T any] interface {
+    Add(item T)
+    Get(index int) T
+    Size() int
+}
+
+// SliceContainer implements Container[T]
+type SliceContainer[T any] struct {
+    items []T
+}
+
+func (sc *SliceContainer[T]) Add(item T) {
+    sc.items = append(sc.items, item)
+}
+
+func (sc *SliceContainer[T]) Get(index int) T {
+    return sc.items[index]
+}
+
+func (sc *SliceContainer[T]) Size() int {
+    return len(sc.items)
+}
+
+// Generic function that works with any Container
+func FillContainer[T any](c Container[T], items ...T) {
+    for _, item := range items {
+        c.Add(item)
+    }
+}
+
+func main() {
+    c := &SliceContainer[string]{}
+    FillContainer[string](c, "Go", "is", "generic", "now")
+
+    for i := 0; i < c.Size(); i++ {
+        fmt.Printf("[%d] %s\n", i, c.Get(i))
+    }
+}
+</pre>
+
+<div class="output">
+[0] Go
+[1] is
+[2] generic
+[3] now
+</div>
+
+<p>Here's a more practical example — a generic <code>Repository</code> interface:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Entity interface {
+    comparable
+    GetID() string
+}
+
+type Repository[T Entity] interface {
+    Save(entity T) error
+    FindByID(id string) (T, bool)
+    FindAll() []T
+    Delete(id string) error
+}
+
+// In-memory implementation
+type MemoryRepo[T Entity] struct {
+    store map[string]T
+}
+
+func NewMemoryRepo[T Entity]() *MemoryRepo[T] {
+    return &MemoryRepo[T]{store: make(map[string]T)}
+}
+
+func (r *MemoryRepo[T]) Save(entity T) error {
+    r.store[entity.GetID()] = entity
+    return nil
+}
+
+func (r *MemoryRepo[T]) FindByID(id string) (T, bool) {
+    entity, ok := r.store[id]
+    return entity, ok
+}
+
+func (r *MemoryRepo[T]) FindAll() []T {
+    entities := make([]T, 0, len(r.store))
+    for _, e := range r.store {
+        entities = append(entities, e)
+    }
+    return entities
+}
+
+func (r *MemoryRepo[T]) Delete(id string) error {
+    delete(r.store, id)
+    return nil
+}
+
+// A concrete entity
+type User struct {
+    ID   string
+    Name string
+    Age  int
+}
+
+func (u User) GetID() string { return u.ID }
+
+func main() {
+    repo := NewMemoryRepo[User]()
+    repo.Save(User{ID: "1", Name: "Alice", Age: 30})
+    repo.Save(User{ID: "2", Name: "Bob", Age: 25})
+
+    user, found := repo.FindByID("1")
+    fmt.Printf("Found: %v, User: %+v\n", found, user)
+
+    all := repo.FindAll()
+    fmt.Printf("Total users: %d\n", len(all))
+}
+</pre>
+
+<div class="output">
+Found: true, User: {ID:1 Name:Alice Age:30}
+Total users: 2
+</div>
+
+<!-- ==================== Limitations and Best Practices ==================== -->
+<h3>Limitations and Best Practices</h3>
+
+<p>Generics in Go are powerful, but they come with some deliberate limitations. The Go team chose simplicity over feature-completeness (as is tradition).</p>
+
+<h4>Limitation 1: No Method Type Parameters</h4>
+
+<p>You can have type parameters on <strong>functions</strong> and on <strong>types</strong>, but <em>not</em> on individual methods:</p>
+
+<pre>
+type Converter struct{}
+
+// THIS DOES NOT COMPILE!
+// func (c Converter) Convert[T, U any](val T) U {
+//     ...
+// }
+
+// Instead, make the type generic:
+type Converter[T, U any] struct{}
+
+func (c Converter[T, U]) Convert(val T) U {
+    // ...
+    var zero U
+    return zero
+}
+
+// Or use a standalone generic function:
+func Convert[T, U any](val T) U {
+    var zero U
+    return zero
+}
+</pre>
+
+<div class="note">
+<strong>Note:</strong> The reason? Allowing method type parameters would complicate interface satisfaction and make the compiler significantly harder to implement. The Go team decided: "Not worth it — use generic functions or generic types instead."
+</div>
+
+<h4>Limitation 2: No Specialization</h4>
+
+<p>You can't provide a specialized implementation for a specific type. In C++ you could say, "For T = string, do this differently." In Go, one implementation must handle all types:</p>
+
+<pre>
+// You CANNOT do this in Go:
+// func Print[T any](v T) { fmt.Println(v) }
+// func Print[string](v string) { fmt.Println("String:", v) }  // ERROR
+
+// Instead, use type switches if behavior varies:
+func PrintSpecial[T any](v T) {
+    switch val := any(v).(type) {
+    case string:
+        fmt.Println("String:", val)
+    default:
+        fmt.Println("Other:", val)
+    }
+}
+</pre>
+
+<h4>Limitation 3: No Operator Constraints (Beyond What Exists)</h4>
+
+<p>You can't define a constraint that says "must support the <code>+</code> operator." The only way to allow <code>+</code> is by listing all types that support it in a union constraint. There's no abstract <code>Addable</code> interface.</p>
+
+<h4>When TO Use Generics</h4>
+
+<ul>
+    <li>When you'd otherwise write the <strong>same logic</strong> for multiple types (like <code>Max</code>, <code>Contains</code>, <code>Filter</code>).</li>
+    <li>For <strong>container types</strong> — stacks, queues, trees, caches.</li>
+    <li>For <strong>utility functions</strong> on slices, maps, and channels.</li>
+    <li>When the algorithm is <strong>type-agnostic</strong> — the logic doesn't change based on the type.</li>
+</ul>
+
+<h4>When NOT to Use Generics</h4>
+
+<ul>
+    <li>When you only need <strong>2-3 concrete types</strong> — just write specific functions. Simplicity wins.</li>
+    <li>When <strong>behavior differs by type</strong> — that's what interfaces and polymorphism are for.</li>
+    <li>When <code>interface{}</code> or <code>any</code> with type assertions is <strong>actually fine</strong> — like JSON unmarshaling.</li>
+    <li>When it makes the code <strong>harder to read</strong> for no real benefit. "Look, I used generics!" is not a valid engineering reason.</li>
+</ul>
+
+<div class="tip">
+<strong>Tip:</strong> The Go proverb applies: "A little copying is better than a little dependency." Similarly, a little copying is sometimes better than a little generics. If your generic function has 5 type parameters and 3 constraints, maybe just write two concrete functions instead.
+</div>
+
+<!-- ==================== Real-World Examples ==================== -->
+<h3>Real-World Examples</h3>
+
+<h4>Generic Min/Max (Now in Go 1.21 stdlib!)</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+// These are built-in as of Go 1.21, but here's how they work:
+func Min[T interface{ ~int | ~float64 | ~string }](a, b T) T {
+    if a < b {
+        return a
+    }
+    return b
+}
+
+func Clamp[T interface{ ~int | ~float64 }](val, low, high T) T {
+    if val < low {
+        return low
+    }
+    if val > high {
+        return high
+    }
+    return val
+}
+
+func main() {
+    fmt.Println(Min(3, 7))         // 3
+    fmt.Println(Min(3.14, 2.71))   // 2.71
+    fmt.Println(Min("abc", "xyz")) // abc
+
+    fmt.Println(Clamp(15, 0, 10))    // 10
+    fmt.Println(Clamp(-5, 0, 10))    // 0
+    fmt.Println(Clamp(5, 0, 10))     // 5
+    fmt.Println(Clamp(3.7, 1.0, 3.0)) // 3
+}
+</pre>
+
+<div class="output">
+3
+2.71
+abc
+10
+0
+5
+3
+</div>
+
+<h4>Generic Cache</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+type Cache[K comparable, V any] struct {
+    mu    sync.RWMutex
+    store map[K]V
+}
+
+func NewCache[K comparable, V any]() *Cache[K, V] {
+    return &Cache[K, V]{store: make(map[K]V)}
+}
+
+func (c *Cache[K, V]) Set(key K, value V) {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    c.store[key] = value
+}
+
+func (c *Cache[K, V]) Get(key K) (V, bool) {
+    c.mu.RLock()
+    defer c.mu.RUnlock()
+    val, ok := c.store[key]
+    return val, ok
+}
+
+func (c *Cache[K, V]) Delete(key K) {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    delete(c.store, key)
+}
+
+func (c *Cache[K, V]) Size() int {
+    c.mu.RLock()
+    defer c.mu.RUnlock()
+    return len(c.store)
+}
+
+func main() {
+    // String → int cache
+    scores := NewCache[string, int]()
+    scores.Set("Alice", 95)
+    scores.Set("Bob", 87)
+
+    if val, ok := scores.Get("Alice"); ok {
+        fmt.Println("Alice:", val) // 95
+    }
+
+    // Int → string cache
+    names := NewCache[int, string]()
+    names.Set(1, "one")
+    names.Set(2, "two")
+
+    fmt.Println("Cache size:", names.Size()) // 2
+}
+</pre>
+
+<div class="output">
+Alice: 95
+Cache size: 2
+</div>
+
+<h4>Generic Sort With Custom Comparator</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func SortFunc[T any](s []T, less func(a, b T) bool) {
+    // Simple bubble sort for demonstration
+    n := len(s)
+    for i := 0; i < n-1; i++ {
+        for j := 0; j < n-i-1; j++ {
+            if less(s[j+1], s[j]) {
+                s[j], s[j+1] = s[j+1], s[j]
+            }
+        }
+    }
+}
+
+type Employee struct {
+    Name   string
+    Salary float64
+}
+
+func main() {
+    employees := []Employee{
+        {"Charlie", 75000},
+        {"Alice", 90000},
+        {"Bob", 60000},
+    }
+
+    // Sort by salary (ascending)
+    SortFunc(employees, func(a, b Employee) bool {
+        return a.Salary < b.Salary
+    })
+    fmt.Println("By salary:")
+    for _, e := range employees {
+        fmt.Printf("  %s: $%.0f\n", e.Name, e.Salary)
+    }
+
+    // Sort by name
+    SortFunc(employees, func(a, b Employee) bool {
+        return a.Name < b.Name
+    })
+    fmt.Println("By name:")
+    for _, e := range employees {
+        fmt.Printf("  %s: $%.0f\n", e.Name, e.Salary)
+    }
+}
+</pre>
+
+<div class="output">
+By salary:
+  Bob: $60000
+  Charlie: $75000
+  Alice: $90000
+By name:
+  Alice: $90000
+  Bob: $60000
+  Charlie: $75000
+</div>
+
+<h4>Generic Option Type</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+type Option[T any] struct {
+    value *T
+}
+
+func Some[T any](val T) Option[T] {
+    return Option[T]{value: &val}
+}
+
+func None[T any]() Option[T] {
+    return Option[T]{value: nil}
+}
+
+func (o Option[T]) IsSome() bool {
+    return o.value != nil
+}
+
+func (o Option[T]) Unwrap() T {
+    if o.value == nil {
+        panic("called Unwrap on None")
+    }
+    return *o.value
+}
+
+func (o Option[T]) UnwrapOr(def T) T {
+    if o.value == nil {
+        return def
+    }
+    return *o.value
+}
+
+func FindUser(id int) Option[string] {
+    users := map[int]string{1: "Alice", 2: "Bob"}
+    if name, ok := users[id]; ok {
+        return Some(name)
+    }
+    return None[string]()
+}
+
+func main() {
+    u1 := FindUser(1)
+    fmt.Println(u1.IsSome(), u1.Unwrap()) // true Alice
+
+    u2 := FindUser(99)
+    fmt.Println(u2.IsSome())              // false
+    fmt.Println(u2.UnwrapOr("Unknown"))   // Unknown
+}
+</pre>
+
+<div class="output">
+true Alice
+false
+Unknown
+</div>
+
+<!-- ==================== Summary ==================== -->
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li><strong>Generics</strong> let you write functions and types that work with multiple types while retaining compile-time type safety.</li>
+        <li><strong>Type parameters</strong> are declared in square brackets: <code>func Max[T constraints.Ordered](a, b T) T</code>.</li>
+        <li><strong>Constraints</strong> define what operations a type parameter supports: <code>any</code>, <code>comparable</code>, <code>constraints.Ordered</code>, or custom interfaces.</li>
+        <li>The <code>~</code> <strong>tilde</strong> in constraints means "this type or any type with this as its underlying type."</li>
+        <li><strong>Custom constraints</strong> are interfaces with type element unions: <code>type Number interface { ~int | ~float64 }</code>.</li>
+        <li><strong>Generic functions</strong> can have multiple type parameters: <code>func Map[T, U any](...)</code>.</li>
+        <li><strong>Generic types</strong> let you create reusable data structures: <code>type Stack[T any] struct { ... }</code>.</li>
+        <li><strong>Type inference</strong> lets Go deduce type parameters from arguments — you don't always need to specify them explicitly.</li>
+        <li>The <code>comparable</code> constraint enables <code>==</code> and <code>!=</code> operations and is required for map keys.</li>
+        <li><strong>Generic interfaces</strong> define contracts parameterized by types.</li>
+        <li><strong>Limitations:</strong> No method type parameters, no specialization.</li>
+        <li><strong>Best practice:</strong> Use generics when the algorithm is type-agnostic. Don't use them just to show off.</li>
+        <li>Go 1.21+ includes built-in <code>min</code>, <code>max</code>, and packages like <code>slices</code> and <code>maps</code> that use generics.</li>
+    </ul>
+</div>
+
+<!-- ==================== Exercise ==================== -->
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] State whether the following statements are True or False:</h4>
+    <ol>
+        <li>Generics were introduced in Go 1.16.</li>
+        <li>The <code>any</code> constraint allows any type to be used as a type parameter.</li>
+        <li>Type parameters are declared inside parentheses <code>()</code>.</li>
+        <li>The <code>~</code> tilde operator in a constraint matches the exact type only.</li>
+        <li>You can have type parameters on individual methods in Go.</li>
+        <li>The <code>comparable</code> constraint allows use of <code>&lt;</code> and <code>&gt;</code> operators.</li>
+        <li>Slices can be used as map keys if wrapped in a generic type with <code>comparable</code>.</li>
+        <li>Type inference always works, even when type parameters appear only in the return type.</li>
+        <li>A custom constraint can combine type unions with method requirements.</li>
+        <li>Go generics support specialization — providing different implementations for specific types.</li>
+        <li><code>any</code> is an alias for <code>interface{}</code>.</li>
+        <li>A generic type's methods must include the type parameter in the receiver.</li>
+    </ol>
+
+    <h4>[B] Find the errors in the following code snippets:</h4>
+    <ol>
+        <li>
+<pre>
+func Max[T](a, b T) T {
+    if a > b {
+        return a
+    }
+    return b
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Stack[T any] struct {
+    items []T
+}
+
+func (s *Stack) Push(item T) {
+    s.items = append(s.items, item)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+func Contains[T any](s []T, target T) bool {
+    for _, v := range s {
+        if v == target {
+            return true
+        }
+    }
+    return false
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Adder struct{}
+
+func (a Adder) Add[T Numeric](x, y T) T {
+    return x + y
+}
+</pre>
+        </li>
+        <li>
+<pre>
+func NewSlice[T any]() []T {
+    return make([]T, 0)
+}
+
+s := NewSlice()
+</pre>
+        </li>
+        <li>
+<pre>
+type Number interface {
+    int | float64
+}
+
+type Celsius float64
+
+func Add[T Number](a, b T) T {
+    return a + b
+}
+
+var x, y Celsius = 1.0, 2.0
+Add(x, y)
+</pre>
+        </li>
+        <li>
+<pre>
+func PrintAll[T any](items ...T) {
+    for _, item := range items {
+        fmt.Println(item)
+    }
+}
+
+PrintAll(1, "hello", 3.14)
+</pre>
+        </li>
+        <li>
+<pre>
+type Set[T any] struct {
+    items map[T]struct{}
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[C] What will be the output of the following programs?</h4>
+    <ol>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func Identity[T any](v T) T {
+    return v
+}
+
+func main() {
+    fmt.Println(Identity(42))
+    fmt.Println(Identity("hello"))
+    fmt.Println(Identity(true))
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func Repeat[T any](val T, count int) []T {
+    result := make([]T, count)
+    for i := range result {
+        result[i] = val
+    }
+    return result
+}
+
+func main() {
+    fmt.Println(Repeat("Go", 3))
+    fmt.Println(Repeat(0, 5))
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Pair[T any] struct {
+    First, Second T
+}
+
+func main() {
+    p := Pair[int]{First: 10, Second: 20}
+    fmt.Println(p.First + p.Second)
+
+    q := Pair[string]{First: "Hello", Second: " World"}
+    fmt.Println(q.First + q.Second)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func Zero[T any]() T {
+    var z T
+    return z
+}
+
+func main() {
+    fmt.Printf("%d\n", Zero[int]())
+    fmt.Printf("%q\n", Zero[string]())
+    fmt.Printf("%v\n", Zero[bool]())
+    fmt.Printf("%v\n", Zero[*int]())
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Stack[T any] struct {
+    items []T
+}
+
+func (s *Stack[T]) Push(v T) { s.items = append(s.items, v) }
+
+func (s *Stack[T]) Pop() T {
+    last := s.items[len(s.items)-1]
+    s.items = s.items[:len(s.items)-1]
+    return last
+}
+
+func main() {
+    s := Stack[int]{}
+    s.Push(1)
+    s.Push(2)
+    s.Push(3)
+    fmt.Println(s.Pop())
+    fmt.Println(s.Pop())
+    fmt.Println(s.items)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func Map[T, U any](s []T, f func(T) U) []U {
+    r := make([]U, len(s))
+    for i, v := range s {
+        r[i] = f(v)
+    }
+    return r
+}
+
+func main() {
+    nums := []int{1, 2, 3}
+    doubled := Map(nums, func(n int) int { return n * 2 })
+    fmt.Println(doubled)
+
+    strs := Map(nums, func(n int) string {
+        return fmt.Sprintf("#%d", n)
+    })
+    fmt.Println(strs)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func Filter[T any](s []T, f func(T) bool) []T {
+    var out []T
+    for _, v := range s {
+        if f(v) {
+            out = append(out, v)
+        }
+    }
+    return out
+}
+
+func main() {
+    words := []string{"Go", "is", "a", "great", "language"}
+    short := Filter(words, func(s string) bool {
+        return len(s) <= 2
+    })
+    fmt.Println(short)
+    fmt.Println(len(Filter([]int{}, func(n int) bool { return true })))
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func Reduce[T, U any](s []T, init U, f func(U, T) U) U {
+    acc := init
+    for _, v := range s {
+        acc = f(acc, v)
+    }
+    return acc
+}
+
+func main() {
+    nums := []int{1, 2, 3, 4}
+    sum := Reduce(nums, 0, func(a, b int) int { return a + b })
+    fmt.Println(sum)
+
+    longest := Reduce(
+        []string{"hi", "hello", "hey"},
+        "",
+        func(acc, s string) string {
+            if len(s) > len(acc) {
+                return s
+            }
+            return acc
+        },
+    )
+    fmt.Println(longest)
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[D] Programming Exercises:</h4>
+    <ol>
+        <li>Write a generic <code>Stack[T]</code> with <code>Push</code>, <code>Pop</code>, <code>Peek</code>, <code>IsEmpty</code>, and <code>Size</code> methods. Test it with <code>int</code>, <code>string</code>, and a custom struct.</li>
+        <li>Write a generic <code>Queue[T]</code> with <code>Enqueue</code>, <code>Dequeue</code>, <code>Front</code>, <code>IsEmpty</code>, and <code>Size</code> methods.</li>
+        <li>Implement a generic <code>BST[T constraints.Ordered]</code> (binary search tree) with <code>Insert</code>, <code>Search</code>, and <code>InOrder</code> traversal.</li>
+        <li>Write generic <code>Filter</code>, <code>Map</code>, and <code>Reduce</code> functions. Use them together to: take a list of integers, filter out odd numbers, double the remaining, and sum them.</li>
+        <li>Implement a generic <code>Cache[K comparable, V any]</code> with a TTL (time-to-live). Items should expire after the TTL duration. Include <code>Set</code>, <code>Get</code>, and <code>Cleanup</code> methods.</li>
+        <li>Write a generic <code>Set[T comparable]</code> that supports <code>Add</code>, <code>Remove</code>, <code>Contains</code>, <code>Union</code>, <code>Intersection</code>, and <code>Difference</code> operations.</li>
+        <li>Create a generic <code>Result[T]</code> type (like Rust's Result) with <code>Ok</code>, <code>Err</code>, <code>Unwrap</code>, <code>UnwrapOr</code>, and a <code>Map</code> method that transforms the value if Ok.</li>
+        <li>Write a generic <code>Zip[T, U any]</code> function that takes two slices and returns a slice of <code>Pair[T, U]</code>. Handle slices of different lengths by stopping at the shorter one.</li>
+        <li>Implement a generic <code>GroupBy[T any, K comparable]</code> function that groups slice elements by a key function: <code>func GroupBy[T any, K comparable](items []T, keyFn func(T) K) map[K][]T</code>.</li>
+        <li>Write a generic <code>Chunk[T any]</code> function that splits a slice into sub-slices of a given size. For example, <code>Chunk([]int{1,2,3,4,5}, 2)</code> returns <code>[[1,2], [3,4], [5]]</code>.</li>
+        <li>Create a generic <code>Pipeline[T any]</code> that chains multiple transformation functions: <code>func Pipeline[T any](input T, fns ...func(T) T) T</code>.</li>
+        <li>Write a generic <code>Flatten[T any]</code> function that converts <code>[][]T</code> into <code>[]T</code>.</li>
+    </ol>
+</div>
+
+<div class="chapter-nav">
+    <a href="chapter20.html">← Chapter 20: Testing in Go</a>
+    <a href="chapter22.html">Chapter 22 →</a>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

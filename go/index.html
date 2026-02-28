@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Go Learning — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="../go/index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="book-header">
+    <h1>no-mind</h1>
+    <p class="subtitle">Go Programming for the Absolute Beginner</p>
+    <p class="author">No prior knowledge needed. No mind required. Just curiosity.</p>
+</div>
+
+<div class="home-intro" style="font-size:0.95rem; padding:20px 0; border-bottom:1px solid #E8E4DF; margin-bottom:30px;">
+    <p class="drop-cap">Welcome. This is <strong>no-mind</strong> — a place built on one simple belief: a person with absolutely zero knowledge of programming can learn Go. Not "some Go." Not "the basics." <em>All of it.</em> From your first "Hello, World!" to goroutines and generics. The name says it all — come with a "no mind," a blank slate, free of jargon and intimidation, and leave as a confident Go programmer.</p>
+
+    <div class="home-philosophy">
+        "Empty your cup so that it may be filled; become devoid to gain totality."<br>
+        — The No Mind philosophy. Forget what you think you know. Start fresh. Build from zero.
+    </div>
+
+    <p>Go was created at Google in 2009 by Robert Griesemer, Rob Pike, and Ken Thompson — people who had grown tired of the unnecessary complexity that modern languages had accumulated. They wanted something simple, fast, and practical. A language where you spend time solving problems, not fighting the language itself.</p>
+
+    <p>This guide follows the same spirit. Every chapter builds on the last, like laying bricks for a house. Each concept is explained with real-life analogies, humor, working code examples, and exercises that test whether you truly understood — or just nodded along. No assumptions about your background. No skipping "the boring parts." Everything is covered, from the ground up.</p>
+
+    <p>Whether you've never written a line of code or you're coming from another language, the path is the same: start at Chapter 1, go in order, type every example, attempt every exercise. By the end, your "no mind" will be a very capable mind indeed.</p>
+
+    <p>Happy coding!</p>
+</div>
+
+<h3>Contents</h3>
+
+<div class="toc">
+    <a href="chapter1.html" class="toc-chapter">
+        <span class="ch-num">1.</span> Getting Started
+        <span class="ch-desc">What is Go &bull; Getting Started with Go &bull; Variables, Constants and Keywords &bull; The First Go Program &bull; Data Types &bull; Operators &bull; Receiving Input</span>
+    </a>
+    
+    <a href="chapter2.html" class="toc-chapter">
+        <span class="ch-num">2.</span> The Decision Control Structure
+        <span class="ch-desc">Decisions! Decisions! &bull; The if Statement &bull; if-else &bull; Nested if-elses &bull; Logical Operators &bull; Short Variable Declaration in if</span>
+    </a>
+    
+    <a href="chapter3.html" class="toc-chapter">
+        <span class="ch-num">3.</span> The Loop Control Structure
+        <span class="ch-desc">Loops &bull; The for Loop &bull; While-style Loop &bull; Infinite Loop &bull; break and continue &bull; Labels &bull; The range Keyword &bull; Nesting of Loops</span>
+    </a>
+    
+    <a href="chapter4.html" class="toc-chapter">
+        <span class="ch-num">4.</span> The Case Control Structure
+        <span class="ch-desc">Decisions Using switch &bull; Expression Switch &bull; Type Switch &bull; Fallthrough &bull; switch vs if-else Ladder</span>
+    </a>
+    
+    <a href="chapter5.html" class="toc-chapter">
+        <span class="ch-num">5.</span> Functions
+        <span class="ch-desc">What is a Function &bull; Multiple Return Values &bull; Named Returns &bull; Variadic Functions &bull; Anonymous Functions &bull; Closures &bull; Defer &bull; Recursion &bull; The init() Function</span>
+    </a>
+    
+    <a href="chapter6.html" class="toc-chapter">
+        <span class="ch-num">6.</span> Pointers
+        <span class="ch-desc">An Introduction to Pointers &bull; Pointer Notation &bull; Pointers and Functions &bull; The new() Function &bull; No Pointer Arithmetic &bull; Pointers to Structs</span>
+    </a>
+    
+    <a href="chapter7.html" class="toc-chapter">
+        <span class="ch-num">7.</span> Data Types Revisited
+        <span class="ch-desc">Integers, Long and Short &bull; Floats and Complex Numbers &bull; Boolean &bull; Byte and Rune &bull; Type Conversions &bull; Constants and iota &bull; Zero Values</span>
+    </a>
+    
+    <a href="chapter8.html" class="toc-chapter">
+        <span class="ch-num">8.</span> Arrays
+        <span class="ch-desc">What are Arrays &bull; Array Initialization &bull; Iterating Arrays &bull; Multidimensional Arrays &bull; Arrays are Values &bull; Passing Arrays to Functions</span>
+    </a>
+    
+    <a href="chapter9.html" class="toc-chapter">
+        <span class="ch-num">9.</span> Slices — The Real Star
+        <span class="ch-desc">What are Slices &bull; Creating Slices &bull; Slice Internals &bull; The make() Function &bull; append() and copy() &bull; Slice of Slices &bull; Slice Tricks</span>
+    </a>
+    
+    <a href="chapter10.html" class="toc-chapter">
+        <span class="ch-num">10.</span> Puppetting On Strings
+        <span class="ch-desc">What are Strings &bull; Strings are Immutable &bull; Runes and UTF-8 &bull; The strings Package &bull; The strconv Package &bull; String Builder</span>
+    </a>
+    
+    <a href="chapter11.html" class="toc-chapter">
+        <span class="ch-num">11.</span> Structs
+        <span class="ch-desc">Why Use Structs &bull; Declaring a Struct &bull; Struct Methods &bull; Pointer Receivers &bull; Embedded Structs &bull; Struct Tags &bull; Anonymous Structs</span>
+    </a>
+    
+    <a href="chapter12.html" class="toc-chapter">
+        <span class="ch-num">12.</span> Maps
+        <span class="ch-desc">What are Maps &bull; Creating Maps &bull; CRUD Operations &bull; Checking Existence &bull; Iterating Maps &bull; Maps of Structs &bull; Sets Using Maps</span>
+    </a>
+    
+    <a href="chapter13.html" class="toc-chapter">
+        <span class="ch-num">13.</span> Interfaces
+        <span class="ch-desc">What are Interfaces &bull; Implicit Implementation &bull; Empty Interface &bull; Type Assertions &bull; Type Switch &bull; Common Interfaces &bull; Interface Composition</span>
+    </a>
+    
+    <a href="chapter14.html" class="toc-chapter">
+        <span class="ch-num">14.</span> Console Input/Output
+        <span class="ch-desc">The fmt Package &bull; Print, Printf, Println &bull; Format Verbs &bull; Scan, Scanf, Scanln &bull; bufio.Scanner &bull; Sprintf and Sscanf</span>
+    </a>
+    
+    <a href="chapter15.html" class="toc-chapter">
+        <span class="ch-num">15.</span> File Input/Output
+        <span class="ch-desc">File Operations &bull; Reading a File &bull; Writing to a File &bull; Appending to a File &bull; Working with Directories &bull; The bufio Package &bull; JSON File Handling</span>
+    </a>
+    
+    <a href="chapter16.html" class="toc-chapter">
+        <span class="ch-num">16.</span> Error Handling
+        <span class="ch-desc">Errors in Go &bull; The error Interface &bull; Creating Custom Errors &bull; Wrapping Errors &bull; errors.Is and errors.As &bull; Panic and Recover &bull; When to Use What</span>
+    </a>
+    
+    <a href="chapter17.html" class="toc-chapter">
+        <span class="ch-num">17.</span> Goroutines and Channels
+        <span class="ch-desc">What are Goroutines &bull; Creating Goroutines &bull; WaitGroups &bull; Channels &bull; Buffered Channels &bull; Channel Direction &bull; The select Statement</span>
+    </a>
+    
+    <a href="chapter18.html" class="toc-chapter">
+        <span class="ch-num">18.</span> Concurrency Patterns
+        <span class="ch-desc">Mutex &bull; RWMutex &bull; sync.Once &bull; Atomic Operations &bull; Worker Pools &bull; Pipeline Pattern &bull; Fan-out Fan-in &bull; The context Package</span>
+    </a>
+    
+    <a href="chapter19.html" class="toc-chapter">
+        <span class="ch-num">19.</span> Packages and Modules
+        <span class="ch-desc">What is a Package &bull; Creating Packages &bull; Exported vs Unexported &bull; Go Modules &bull; go.mod and go.sum &bull; Dependency Management</span>
+    </a>
+    
+    <a href="chapter20.html" class="toc-chapter">
+        <span class="ch-num">20.</span> Testing in Go
+        <span class="ch-desc">The testing Package &bull; Writing Tests &bull; Table-Driven Tests &bull; Subtests &bull; Benchmarks &bull; Test Coverage &bull; Testable Examples</span>
+    </a>
+    
+    <a href="chapter21.html" class="toc-chapter">
+        <span class="ch-num">21.</span> Generics
+        <span class="ch-desc">Why Generics &bull; Type Parameters &bull; Type Constraints &bull; Generic Functions &bull; Generic Types &bull; The comparable and any Constraints</span>
+    </a>
+    
+    <a href="chapter22.html" class="toc-chapter">
+        <span class="ch-num">22.</span> The Go Standard Library
+        <span class="ch-desc">net/http &bull; encoding/json &bull; time &bull; sort &bull; regexp &bull; log &bull; os/exec &bull; sync &bull; math &bull; strings &bull; io</span>
+    </a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong></p>
+    <p>Go programming for the absolute beginner — from zero to mastery.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

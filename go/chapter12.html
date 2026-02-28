@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 12: Maps — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 12</span>
+    <h2>Maps</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What are Maps</li>
+        <li>Creating Maps</li>
+        <li>CRUD Operations</li>
+        <li>Checking if a Key Exists</li>
+        <li>Iterating Over Maps</li>
+        <li>Map of Structs</li>
+        <li>Maps as Function Parameters</li>
+        <li>Maps of Slices and Vice Versa</li>
+        <li>Sets Using Maps</li>
+        <li>Map Internals</li>
+        <li>Common Patterns</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHAT ARE MAPS                  -->
+<!-- ============================== -->
+
+<h3>What are Maps</h3>
+
+<p><span class="drop-cap">E</span>very human being, at some point in life, has used a dictionary. You flip to the letter 'P', slide your finger down the page, find "Procrastination," and read its meaning: <em>"the art of doing everything else except the one thing you should be doing."</em> You looked something up using a <strong>word</strong> and got back a <strong>meaning</strong>. That, my friend, is the soul of a map.</p>
+
+<p>Or think of your phone's contact list. You type in a <strong>name</strong> — say, "Mom" — and the phone gives you back a <strong>number</strong>. You don't scroll through every contact one by one like some caveman scrolling through a stone tablet. You look it up by name. Instantly. Magically. That's a map at work.</p>
+
+<p>In programming terms, a <strong>map</strong> is a collection of <strong>key-value pairs</strong>. Each key is unique, and it maps to exactly one value. You give the map a key, and it hands you back the associated value — like a very efficient, very obedient librarian who never takes a lunch break.</p>
+
+<p>Under the hood, Go implements maps as <strong>hash tables</strong>. A hash function takes your key, runs it through some mathematical wizardry, and produces an index into an internal array where the value is stored. This means lookups, insertions, and deletions all happen in roughly <strong>O(1)</strong> time — constant time, regardless of how many items are in the map. Whether your map has 10 entries or 10 million, finding a value takes about the same effort. It's like having a librarian who can find any book in a library of any size in exactly the same amount of time. Suspiciously efficient, if you ask me.</p>
+
+<p>If arrays are like numbered lockers and slices are like expandable shelves, then maps are like a personal assistant — you tell them what you want by name, and they fetch it for you. No numbers, no indices, no fuss.</p>
+
+<div class="note">
+    Maps in Go are sometimes called "dictionaries" in other languages (Python calls them <code>dict</code>, C# calls them <code>Dictionary</code>, Java calls them <code>HashMap</code>). Same concept, different name tags. Go, being Go, just calls them <code>map</code>. Short, honest, no pretense.
+</div>
+
+<!-- ============================== -->
+<!-- CREATING MAPS                  -->
+<!-- ============================== -->
+
+<h3>Creating Maps</h3>
+
+<p>There are several ways to bring a map into existence in Go, each with its own personality. Let's meet them all.</p>
+
+<h4>Using make()</h4>
+
+<p>The most common way to create a map is with the <code>make</code> function. It allocates and initializes the internal hash table, and returns a map that's ready for action:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Create a map: string keys, int values
+    ages := make(map[string]int)
+
+    ages["Alice"] = 30
+    ages["Bob"] = 25
+    ages["Charlie"] = 35
+
+    fmt.Println(ages)
+}
+</pre>
+
+<div class="output">
+map[Alice:30 Bob:25 Charlie:35]
+</div>
+
+<p>The syntax <code>map[KeyType]ValueType</code> reads almost like English: "a map from KeyType to ValueType." In our case, <code>map[string]int</code> means "a map from strings to integers." Alice is 30, Bob is 25, and Charlie is 35 — or at least that's what they claim on their dating profiles.</p>
+
+<h4>Using a Map Literal</h4>
+
+<p>If you already know the contents at the time of creation, a map literal is cleaner and more expressive:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ages := map[string]int{
+        "Alice":   30,
+        "Bob":     25,
+        "Charlie": 35,
+    }
+
+    fmt.Println(ages)
+    fmt.Println("Bob's age:", ages["Bob"])
+}
+</pre>
+
+<div class="output">
+map[Alice:30 Bob:25 Charlie:35]
+Bob's age: 25
+</div>
+
+<p>Notice the trailing comma after the last entry (<code>"Charlie": 35,</code>). Go <em>requires</em> this if the closing brace is on a new line. It's not optional — it's the law. Go's formatter, <code>gofmt</code>, will glare at you if you forget it. Think of it as Go's way of saying, "I like consistency, and I'm not apologizing for it."</p>
+
+<h4>Nil Maps vs Empty Maps</h4>
+
+<p>Here's where things get a bit philosophical. Consider these two declarations:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var m1 map[string]int          // nil map
+    m2 := make(map[string]int)     // empty map
+    m3 := map[string]int{}         // also empty map
+
+    fmt.Println(m1 == nil)  // true
+    fmt.Println(m2 == nil)  // false
+    fmt.Println(m3 == nil)  // false
+
+    fmt.Println(len(m1))    // 0
+    fmt.Println(len(m2))    // 0
+
+    // Reading from a nil map is fine
+    fmt.Println(m1["ghost"])  // 0 (zero value)
+
+    // Writing to a nil map? PANIC!
+    // m1["oops"] = 42  // runtime error: assignment to entry in nil map
+}
+</pre>
+
+<div class="output">
+true
+false
+false
+0
+0
+0
+</div>
+
+<p>A <strong>nil map</strong> is declared but not initialized. It has no underlying hash table. You can <em>read</em> from it (you'll just get zero values), but the moment you try to <em>write</em> to it — BOOM. Panic. Runtime error. It's like trying to put groceries into a shopping cart that doesn't exist. You can look into the void and see nothing, but you can't fill the void.</p>
+
+<div class="trap">
+    <strong>Never write to a nil map!</strong> Always initialize your maps with <code>make()</code> or a map literal before inserting values. A <code>var m map[string]int</code> declaration without initialization is a ticking time bomb.
+</div>
+
+<p>An <strong>empty map</strong> (created with <code>make</code> or <code>{}</code>) has zero entries but is fully initialized and ready for business. It's an empty shopping cart — nothing in it yet, but perfectly functional.</p>
+
+<!-- ============================== -->
+<!-- CRUD OPERATIONS                -->
+<!-- ============================== -->
+
+<h3>CRUD Operations</h3>
+
+<p>Every data structure worth its salt needs four basic operations: <strong>Create</strong>, <strong>Read</strong>, <strong>Update</strong>, and <strong>Delete</strong>. Maps make all four trivially easy — almost suspiciously so.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    inventory := make(map[string]int)
+
+    // CREATE — add new key-value pairs
+    inventory["apples"] = 50
+    inventory["bananas"] = 30
+    inventory["oranges"] = 45
+    fmt.Println("After creation:", inventory)
+
+    // READ — access a value by key
+    fmt.Println("Apples in stock:", inventory["apples"])
+
+    // UPDATE — same syntax as create!
+    inventory["apples"] = 48  // sold 2 apples
+    fmt.Println("After update:", inventory)
+
+    // DELETE — use the built-in delete() function
+    delete(inventory, "bananas")
+    fmt.Println("After deleting bananas:", inventory)
+}
+</pre>
+
+<div class="output">
+After creation: map[apples:50 bananas:30 oranges:45]
+Apples in stock: 50
+After update: map[apples:48 bananas:30 oranges:45]
+After deleting bananas: map[apples:48 oranges:45]
+</div>
+
+<p>A few things worth noting:</p>
+
+<ul>
+    <li><strong>Create and Update use identical syntax.</strong> If the key exists, the value is updated. If it doesn't, it's created. Go doesn't distinguish between the two — it's like a hotel check-in desk that doesn't care if you're a new guest or a returning one. You get a room either way.</li>
+    <li><strong>Reading a missing key doesn't panic.</strong> It simply returns the zero value of the value type. For <code>int</code>, that's <code>0</code>. For <code>string</code>, it's <code>""</code>. This is convenient but also dangerous — more on this shortly.</li>
+    <li><strong>Deleting a missing key is a no-op.</strong> Calling <code>delete(m, "nonexistent")</code> does nothing. No panic, no error. Go just shrugs and moves on. Very Zen.</li>
+</ul>
+
+<div class="tip">
+    The <code>delete()</code> function is one of Go's built-in functions (alongside <code>make</code>, <code>len</code>, <code>cap</code>, <code>append</code>, etc.). It takes a map and a key, and removes the entry. It has no return value — it just silently does its job, like a good janitor.
+</div>
+
+<!-- ============================== -->
+<!-- CHECKING IF KEY EXISTS         -->
+<!-- ============================== -->
+
+<h3>Checking if a Key Exists</h3>
+
+<p><span class="drop-cap">H</span>ere's a question that will keep you up at night if you're not careful: if reading a missing key returns the zero value, how do you tell the difference between "this key doesn't exist" and "this key exists but its value happens to be zero"?</p>
+
+<pre>
+scores := map[string]int{
+    "Alice": 95,
+    "Bob":   0,   // Bob actually scored 0, poor Bob
+}
+
+fmt.Println(scores["Bob"])     // 0
+fmt.Println(scores["Charlie"]) // 0 — but Charlie isn't even in the map!
+</pre>
+
+<p>Both print <code>0</code>. But Bob exists (he just had a bad day), while Charlie doesn't exist at all. This is the <strong>zero value problem</strong>, and it has caused more bugs than improperly indented Python code.</p>
+
+<p>Go solves this with the beautiful <strong>comma-ok idiom</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    scores := map[string]int{
+        "Alice": 95,
+        "Bob":   0,
+    }
+
+    // The comma-ok idiom
+    val, ok := scores["Bob"]
+    fmt.Printf("Bob: value=%d, exists=%t\n", val, ok)
+
+    val, ok = scores["Charlie"]
+    fmt.Printf("Charlie: value=%d, exists=%t\n", val, ok)
+
+    // Common pattern: check and act
+    if score, ok := scores["Alice"]; ok {
+        fmt.Println("Alice scored:", score)
+    } else {
+        fmt.Println("Alice not found")
+    }
+
+    if score, ok := scores["Dave"]; ok {
+        fmt.Println("Dave scored:", score)
+    } else {
+        fmt.Println("Dave not found — probably skipped the exam")
+    }
+}
+</pre>
+
+<div class="output">
+Bob: value=0, exists=true
+Charlie: value=0, exists=false
+Alice scored: 95
+Dave not found — probably skipped the exam
+</div>
+
+<p>The second return value, conventionally called <code>ok</code>, is a boolean. If it's <code>true</code>, the key exists. If it's <code>false</code>, it doesn't — and the value is just the zero value, not an actual stored value. This pattern is so common in Go that it should probably have its own emoji: 🗺️✅</p>
+
+<div class="trap">
+    <strong>Always use the comma-ok idiom</strong> when the absence of a key matters to your logic. Never assume that a zero value means "not found." In a map of bank balances, a balance of 0 might mean "this person is broke" — which is very different from "this person doesn't have an account."
+</div>
+
+<!-- ============================== -->
+<!-- ITERATING MAPS                 -->
+<!-- ============================== -->
+
+<h3>Iterating Over Maps</h3>
+
+<p>To loop over all key-value pairs in a map, use the trusty <code>for...range</code> loop:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    capitals := map[string]string{
+        "India":  "New Delhi",
+        "Japan":  "Tokyo",
+        "France": "Paris",
+        "Brazil": "Brasília",
+        "Kenya":  "Nairobi",
+    }
+
+    for country, capital := range capitals {
+        fmt.Printf("The capital of %s is %s\n", country, capital)
+    }
+}
+</pre>
+
+<div class="output">
+The capital of Kenya is Nairobi
+The capital of India is New Delhi
+The capital of Japan is Tokyo
+The capital of France is Paris
+The capital of Brazil is Brasília
+</div>
+
+<p>Wait a second — did the output come out in a different order than we declared them? <strong>Yes!</strong> And that's by design. Go intentionally randomizes the iteration order of maps. Every time you run the program, you might get a different order. This isn't a bug; it's a feature. Go does this to prevent you from accidentally depending on map ordering — because hash tables fundamentally don't guarantee order.</p>
+
+<div class="note">
+    <strong>Map iteration order is NOT guaranteed.</strong> If you need sorted output, you must extract the keys into a slice, sort the slice, and then iterate over it. Maps are like a bag of marbles — you can reach in and grab one, but you can't predict which one you'll get first.
+</div>
+
+<h4>Iterating in Sorted Order</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sort"
+)
+
+func main() {
+    population := map[string]int{
+        "Tokyo":     37400000,
+        "Delhi":     30290000,
+        "Shanghai":  27058000,
+        "São Paulo": 22043000,
+        "Mumbai":    20411000,
+    }
+
+    // Extract keys
+    keys := make([]string, 0, len(population))
+    for k := range population {
+        keys = append(keys, k)
+    }
+
+    // Sort keys
+    sort.Strings(keys)
+
+    // Iterate in sorted order
+    for _, city := range keys {
+        fmt.Printf("%-12s %d\n", city, population[city])
+    }
+}
+</pre>
+
+<div class="output">
+Delhi        30290000
+Mumbai       20411000
+Shanghai     27058000
+São Paulo    22043000
+Tokyo        37400000
+</div>
+
+<p>A bit more work, but now you have deterministic, alphabetical output. Think of it as tidying up the bag of marbles into a neat row.</p>
+
+<p>If you only need the keys (and not the values), you can use the blank identifier:</p>
+
+<pre>
+for key := range capitals {
+    fmt.Println(key)
+}
+</pre>
+
+<!-- ============================== -->
+<!-- MAP OF STRUCTS                 -->
+<!-- ============================== -->
+
+<h3>Map of Structs</h3>
+
+<p>Maps become truly powerful when the values aren't just primitive types but <strong>structs</strong> — allowing you to build real-world data models:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Employee struct {
+    Name       string
+    Department string
+    Salary     float64
+}
+
+func main() {
+    employees := map[int]Employee{
+        101: {Name: "Alice", Department: "Engineering", Salary: 95000},
+        102: {Name: "Bob", Department: "Marketing", Salary: 72000},
+        103: {Name: "Charlie", Department: "Engineering", Salary: 88000},
+    }
+
+    // Access a specific employee
+    emp := employees[101]
+    fmt.Printf("%s works in %s\n", emp.Name, emp.Department)
+
+    // List all employees
+    for id, emp := range employees {
+        fmt.Printf("ID: %d, Name: %s, Salary: $%.0f\n", id, emp.Name, emp.Salary)
+    }
+}
+</pre>
+
+<div class="output">
+Alice works in Engineering
+ID: 103, Name: Charlie, Salary: $88000
+ID: 101, Name: Alice, Salary: $95000
+ID: 102, Name: Bob, Salary: $72000
+</div>
+
+<h4>The "Can't Modify In-Place" Gotcha</h4>
+
+<p>Here's something that trips up nearly every Go programmer at least once. You <strong>cannot</strong> directly modify a field of a struct stored in a map:</p>
+
+<pre>
+// This WON'T compile!
+// employees[101].Salary = 100000
+// Error: cannot assign to struct field employees[101].Salary in map
+</pre>
+
+<p>Why? Because when you access <code>employees[101]</code>, Go gives you a <em>copy</em> of the struct, not a reference to it. Modifying the copy would be pointless, so Go doesn't even let you try. It's like getting a photocopy of someone's resume and crossing out their salary — it changes nothing about the original.</p>
+
+<p>There are two workarounds:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Employee struct {
+    Name   string
+    Salary float64
+}
+
+func main() {
+    // Workaround 1: Read, modify, write back
+    employees := map[int]Employee{
+        101: {Name: "Alice", Salary: 95000},
+    }
+
+    emp := employees[101]     // copy out
+    emp.Salary = 100000       // modify the copy
+    employees[101] = emp      // write back
+    fmt.Println(employees[101])
+
+    // Workaround 2: Use a map of pointers
+    empPtrs := map[int]*Employee{
+        201: {Name: "Bob", Salary: 72000},
+    }
+
+    empPtrs[201].Salary = 80000  // this works!
+    fmt.Println(empPtrs[201])
+}
+</pre>
+
+<div class="output">
+{Alice 100000}
+&amp;{Bob 80000}
+</div>
+
+<div class="tip">
+    If you frequently need to modify struct values in a map, consider using <code>map[KeyType]*StructType</code> (a map of pointers). It lets you modify fields directly and avoids the copy-modify-write dance. The trade-off is a bit more memory for pointers and slightly more complex nil-checking.
+</div>
+
+<!-- ============================== -->
+<!-- MAPS AS FUNCTION PARAMETERS    -->
+<!-- ============================== -->
+
+<h3>Maps as Function Parameters</h3>
+
+<p><span class="drop-cap">R</span>emember how arrays in Go are value types — passing an array to a function copies the entire thing? And how slices are reference types, so changes inside a function are visible outside? Well, maps are like slices in this regard: they are <strong>reference types</strong>.</p>
+
+<p>When you pass a map to a function, you're passing a reference to the same underlying data structure. Any changes the function makes will be visible to the caller. No pointers needed.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func addDiscount(prices map[string]float64, discount float64) {
+    for item := range prices {
+        prices[item] *= (1 - discount)
+    }
+}
+
+func main() {
+    prices := map[string]float64{
+        "laptop": 1000.0,
+        "phone":  800.0,
+        "tablet": 500.0,
+    }
+
+    fmt.Println("Before discount:", prices)
+    addDiscount(prices, 0.10) // 10% off
+    fmt.Println("After discount:", prices)
+}
+</pre>
+
+<div class="output">
+Before discount: map[laptop:1000 phone:800 tablet:500]
+After discount: map[laptop:900 phone:720 tablet:450]
+</div>
+
+<p>Notice we didn't pass a pointer to the map — we just passed the map itself, and the function's changes persisted. This is because a map variable is essentially already a pointer to the underlying hash table. Passing a pointer to a map (<code>*map[...]</code>) is almost never necessary and is considered a code smell.</p>
+
+<div class="note">
+    Technically, a map value in Go is a pointer to a <code>runtime.hmap</code> structure. When you pass it to a function, the pointer is copied, but both the original and the copy point to the same hash table. Hence, modifications are shared. Think of it like giving someone a copy of your house key — they can still rearrange your furniture.
+</div>
+
+<pre>
+package main
+
+import "fmt"
+
+func populateDefaults(config map[string]string) {
+    if _, ok := config["timeout"]; !ok {
+        config["timeout"] = "30s"
+    }
+    if _, ok := config["retries"]; !ok {
+        config["retries"] = "3"
+    }
+}
+
+func main() {
+    config := map[string]string{
+        "host": "localhost",
+        "port": "8080",
+    }
+
+    populateDefaults(config)
+    fmt.Println(config)
+}
+</pre>
+
+<div class="output">
+map[host:localhost port:8080 retries:3 timeout:30s]
+</div>
+
+<p>The function added <code>timeout</code> and <code>retries</code> to the caller's map. Handy for setting default configuration values — and proof that maps are generous with their changes.</p>
+
+<!-- ============================== -->
+<!-- MAPS OF SLICES AND VICE VERSA  -->
+<!-- ============================== -->
+
+<h3>Maps of Slices and Vice Versa</h3>
+
+<p>Things get really interesting when you start combining maps and slices. A <code>map[string][]int</code> is a map where each key is a string and each value is a slice of integers. Sounds intimidating, but it's incredibly useful.</p>
+
+<h4>Grouping: The groupBy Pattern</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Group students by their grade
+    studentGrades := map[string][]string{
+        "A": {"Alice", "Anya"},
+        "B": {"Bob", "Bella"},
+        "C": {"Charlie"},
+    }
+
+    // Add a new student to grade B
+    studentGrades["B"] = append(studentGrades["B"], "Blake")
+
+    // Add a new grade entirely
+    studentGrades["D"] = append(studentGrades["D"], "Dave")
+
+    for grade, students := range studentGrades {
+        fmt.Printf("Grade %s: %v\n", grade, students)
+    }
+}
+</pre>
+
+<div class="output">
+Grade A: [Alice Anya]
+Grade B: [Bob Bella Blake]
+Grade C: [Charlie]
+Grade D: [Dave]
+</div>
+
+<p>Notice that <code>append</code> works even when the key doesn't exist yet! When you access a missing key, you get a nil slice, and <code>append</code> happily creates a new slice from nil. It's like asking Go to add a book to a shelf that doesn't exist yet — Go just builds the shelf and puts the book on it. Very accommodating.</p>
+
+<h4>Building a groupBy from Data</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+type Student struct {
+    Name string
+    City string
+}
+
+func main() {
+    students := []Student{
+        {"Alice", "Mumbai"},
+        {"Bob", "Delhi"},
+        {"Charlie", "Mumbai"},
+        {"Dave", "Delhi"},
+        {"Eve", "Bangalore"},
+        {"Frank", "Mumbai"},
+    }
+
+    // Group students by city
+    byCity := make(map[string][]string)
+    for _, s := range students {
+        byCity[s.City] = append(byCity[s.City], s.Name)
+    }
+
+    for city, names := range byCity {
+        fmt.Printf("%s: %v\n", city, names)
+    }
+}
+</pre>
+
+<div class="output">
+Mumbai: [Alice Charlie Frank]
+Delhi: [Bob Dave]
+Bangalore: [Eve]
+</div>
+
+<h4>Adjacency List: Graphs with Maps</h4>
+
+<p>One of the most elegant uses of maps of slices is representing a graph:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Adjacency list representation of a graph
+    graph := map[string][]string{
+        "Mumbai":    {"Delhi", "Bangalore", "Pune"},
+        "Delhi":     {"Mumbai", "Kolkata"},
+        "Bangalore": {"Mumbai", "Chennai"},
+        "Chennai":   {"Bangalore"},
+        "Kolkata":   {"Delhi"},
+        "Pune":      {"Mumbai"},
+    }
+
+    // Print all connections
+    for city, neighbors := range graph {
+        fmt.Printf("%s → %v\n", city, neighbors)
+    }
+
+    // Check if a route exists (direct connection)
+    from, to := "Mumbai", "Delhi"
+    for _, neighbor := range graph[from] {
+        if neighbor == to {
+            fmt.Printf("\nDirect flight available: %s → %s\n", from, to)
+            break
+        }
+    }
+}
+</pre>
+
+<div class="output">
+Mumbai → [Delhi Bangalore Pune]
+Delhi → [Mumbai Kolkata]
+Bangalore → [Mumbai Chennai]
+Chennai → [Bangalore]
+Kolkata → [Delhi]
+Pune → [Mumbai]
+
+Direct flight available: Mumbai → Delhi
+</div>
+
+<div class="tip">
+    The pattern <code>map[T][]T</code> (a map of slices) is one of the most versatile data structures in Go. It can represent graphs, group-bys, multi-value dictionaries, and more. Master this pattern and you'll be able to solve a huge class of problems elegantly.
+</div>
+
+<!-- ============================== -->
+<!-- SETS USING MAPS                -->
+<!-- ============================== -->
+
+<h3>Sets Using Maps</h3>
+
+<p><span class="drop-cap">G</span>o doesn't have a built-in set type. If you come from Python with its lovely <code>set()</code>, or Java with its <code>HashSet</code>, this might feel like showing up to a party and finding out there's no dessert. But don't despair — you can build a perfectly good set using a map.</p>
+
+<h4>Using map[string]bool</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // A set of unique fruits
+    fruits := map[string]bool{
+        "apple":  true,
+        "banana": true,
+        "cherry": true,
+    }
+
+    // Add to set
+    fruits["mango"] = true
+
+    // Check membership
+    if fruits["apple"] {
+        fmt.Println("apple is in the set")
+    }
+    if !fruits["grape"] {
+        fmt.Println("grape is NOT in the set")
+    }
+
+    // Remove from set
+    delete(fruits, "banana")
+
+    // List all members
+    fmt.Print("Set: ")
+    for fruit := range fruits {
+        fmt.Print(fruit, " ")
+    }
+    fmt.Println()
+}
+</pre>
+
+<div class="output">
+apple is in the set
+grape is NOT in the set
+Set: apple cherry mango
+</div>
+
+<p>The <code>map[string]bool</code> approach is simple and readable. Checking membership is just <code>if set[key]</code> — no need for the comma-ok idiom, because a missing key returns <code>false</code>, which is exactly what we want.</p>
+
+<h4>Using map[string]struct{} — The Zero-Memory Trick</h4>
+
+<p>If you're feeling fancy (or memory-conscious), you can use <code>struct{}</code> as the value type:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // A set using struct{} — zero memory per value!
+    visited := make(map[string]struct{})
+
+    visited["page1"] = struct{}{}
+    visited["page2"] = struct{}{}
+    visited["page3"] = struct{}{}
+
+    // Check membership (must use comma-ok)
+    if _, ok := visited["page2"]; ok {
+        fmt.Println("page2 has been visited")
+    }
+
+    if _, ok := visited["page99"]; !ok {
+        fmt.Println("page99 has NOT been visited")
+    }
+
+    fmt.Println("Pages visited:", len(visited))
+}
+</pre>
+
+<div class="output">
+page2 has been visited
+page99 has NOT been visited
+Pages visited: 3
+</div>
+
+<p>The empty struct <code>struct{}</code> takes <strong>zero bytes</strong> of memory. So a <code>map[string]struct{}</code> uses memory only for the keys, not for the values. For large sets, this can add up to meaningful savings. The downside? The syntax <code>struct{}{}</code> looks like a confused owl, and you need the comma-ok idiom to check membership.</p>
+
+<div class="note">
+    Use <code>map[T]bool</code> when readability matters more than memory. Use <code>map[T]struct{}</code> when you're building a set with millions of entries and every byte counts. For most everyday code, <code>bool</code> is perfectly fine — premature optimization is the root of all evil, and confused-owl syntax is the root of all confusion.
+</div>
+
+<!-- ============================== -->
+<!-- MAP INTERNALS                  -->
+<!-- ============================== -->
+
+<h3>Map Internals</h3>
+
+<p>You don't need to understand the inner workings of a car engine to drive, but a little knowledge about what's under the hood can prevent you from doing something silly — like putting diesel in a petrol car. Similarly, knowing a bit about map internals helps you avoid common pitfalls.</p>
+
+<h4>How Hash Maps Work (Briefly)</h4>
+
+<p>When you insert a key-value pair into a map, Go:</p>
+
+<ol>
+    <li>Runs the key through a <strong>hash function</strong> to produce a number.</li>
+    <li>Uses that number to find a <strong>bucket</strong> — a slot in an internal array.</li>
+    <li>Stores the key-value pair in that bucket (handling collisions if two keys hash to the same bucket).</li>
+</ol>
+
+<p>When you look up a key, Go repeats the hash, jumps to the right bucket, and finds your value. This is why lookups are O(1) — the hash function tells Go exactly where to look, like a postal code tells a delivery person exactly where to go.</p>
+
+<h4>Why You Can't Take the Address of a Map Element</h4>
+
+<p>This won't compile:</p>
+
+<pre>
+m := map[string]int{"a": 1}
+// p := &amp;m["a"]  // ERROR: cannot take address of m["a"]
+</pre>
+
+<p>Why? Because the Go runtime may <strong>relocate</strong> map elements internally. As the map grows, it may restructure its buckets (a process called "rehashing" or "growing"), and elements can move to entirely different memory locations. If you held a pointer to an element, that pointer could become dangling — pointing to stale or invalid memory. Go protects you from this by simply disallowing it.</p>
+
+<h4>Maps Are NOT Concurrent-Safe</h4>
+
+<p>If two goroutines read and write to the same map simultaneously without synchronization, you get a <strong>runtime panic</strong>. Not a subtle bug. Not silent corruption. A full-blown, program-crashing panic. Go detects concurrent map access at runtime and refuses to tolerate it.</p>
+
+<pre>
+// DON'T DO THIS — concurrent map writes will panic!
+// m := make(map[string]int)
+// go func() { m["a"] = 1 }()
+// go func() { m["b"] = 2 }()
+</pre>
+
+<div class="trap">
+    <strong>Maps are not safe for concurrent use.</strong> If you need concurrent access, you have several options:
+    <ul>
+        <li>Use a <code>sync.Mutex</code> or <code>sync.RWMutex</code> to guard map access.</li>
+        <li>Use <code>sync.Map</code>, a special concurrent-safe map provided by Go's standard library.</li>
+        <li>Redesign your code so only one goroutine owns the map (channel-based approach).</li>
+    </ul>
+    We'll cover concurrency in a later chapter, but remember this rule: <strong>one goroutine, one map</strong> — unless you add explicit synchronization.
+</div>
+
+<h4>Valid Key Types</h4>
+
+<p>Not every type can be a map key. The key type must be <strong>comparable</strong> — meaning it must support the <code>==</code> and <code>!=</code> operators. This includes:</p>
+
+<ul>
+    <li>All numeric types (<code>int</code>, <code>float64</code>, etc.)</li>
+    <li><code>string</code></li>
+    <li><code>bool</code></li>
+    <li>Pointers</li>
+    <li>Arrays (if the element type is comparable)</li>
+    <li>Structs (if all fields are comparable)</li>
+</ul>
+
+<p>What <strong>cannot</strong> be a key? <strong>Slices</strong>, <strong>maps</strong>, and <strong>functions</strong>. These types don't support <code>==</code>, so Go won't let you use them as keys. Trying to use a slice as a map key is like trying to use a cloud as a shelf — it looks solid from a distance, but there's nothing to hold things up.</p>
+
+<!-- ============================== -->
+<!-- COMMON PATTERNS                -->
+<!-- ============================== -->
+
+<h3>Common Patterns</h3>
+
+<p>Maps appear in almost every non-trivial Go program. Here are some patterns you'll see (and use) over and over.</p>
+
+<h4>Word Frequency Counter</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    text := "to be or not to be that is the question to be is to exist"
+    words := strings.Fields(text)
+
+    freq := make(map[string]int)
+    for _, word := range words {
+        freq[word]++
+    }
+
+    for word, count := range freq {
+        fmt.Printf("%-10s %d\n", word, count)
+    }
+}
+</pre>
+
+<div class="output">
+to         4
+be         3
+or         1
+not        1
+that       1
+is         2
+the        1
+question   1
+exist      1
+</div>
+
+<p>The line <code>freq[word]++</code> is beautiful in its simplicity. If the word doesn't exist in the map, <code>freq[word]</code> returns <code>0</code> (zero value for int), and then <code>++</code> increments it to <code>1</code>. If it already exists, it increments the existing count. No special cases, no if-else — just pure elegance.</p>
+
+<h4>Deduplication</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func unique(items []string) []string {
+    seen := make(map[string]bool)
+    result := []string{}
+
+    for _, item := range items {
+        if !seen[item] {
+            seen[item] = true
+            result = append(result, item)
+        }
+    }
+    return result
+}
+
+func main() {
+    fruits := []string{"apple", "banana", "apple", "cherry", "banana", "apple"}
+    fmt.Println("Original:", fruits)
+    fmt.Println("Unique:  ", unique(fruits))
+}
+</pre>
+
+<div class="output">
+Original: [apple banana apple cherry banana apple]
+Unique:   [apple banana cherry]
+</div>
+
+<h4>Caching / Memoization</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+var cache = make(map[int]int)
+
+func fibonacci(n int) int {
+    if n <= 1 {
+        return n
+    }
+
+    // Check cache first
+    if val, ok := cache[n]; ok {
+        return val
+    }
+
+    // Calculate and cache
+    result := fibonacci(n-1) + fibonacci(n-2)
+    cache[n] = result
+    return result
+}
+
+func main() {
+    for i := 0; i <= 15; i++ {
+        fmt.Printf("fib(%d) = %d\n", i, fibonacci(i))
+    }
+}
+</pre>
+
+<div class="output">
+fib(0) = 0
+fib(1) = 1
+fib(2) = 1
+fib(3) = 2
+fib(4) = 3
+fib(5) = 5
+fib(6) = 8
+fib(7) = 13
+fib(8) = 21
+fib(9) = 34
+fib(10) = 55
+fib(11) = 89
+fib(12) = 144
+fib(13) = 233
+fib(14) = 377
+fib(15) = 610
+</div>
+
+<p>Without memoization, computing <code>fibonacci(40)</code> would take billions of recursive calls. With a map as cache, it takes about 40. That's the difference between waiting a few seconds and waiting until the heat death of the universe. Maps: saving programmer time (and CPU time) since forever.</p>
+
+<h4>Grouping with Counting</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    type Order struct {
+        Product  string
+        Quantity int
+    }
+
+    orders := []Order{
+        {"laptop", 2}, {"phone", 5}, {"laptop", 1},
+        {"tablet", 3}, {"phone", 2}, {"laptop", 4},
+    }
+
+    // Total quantity per product
+    totals := make(map[string]int)
+    for _, o := range orders {
+        totals[o.Product] += o.Quantity
+    }
+
+    for product, qty := range totals {
+        fmt.Printf("%-10s: %d units\n", product, qty)
+    }
+}
+</pre>
+
+<div class="output">
+laptop    : 7 units
+phone     : 7 units
+tablet    : 3 units
+</div>
+
+<div class="tip">
+    The <code>+=</code> and <code>++</code> operators work beautifully with maps because missing keys default to the zero value. This makes maps natural accumulators — no need to check if a key exists before adding to it. It's one of those small design decisions that makes Go feel wonderfully pragmatic.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<h3>Summary</h3>
+
+<div class="summary">
+    <ul>
+        <li>A <strong>map</strong> is a collection of key-value pairs, implemented as a hash table, providing O(1) lookups.</li>
+        <li>Create maps with <code>make(map[K]V)</code> or map literals <code>map[K]V{...}</code>. Never write to a <strong>nil map</strong>.</li>
+        <li>CRUD operations: <code>m[key] = val</code> (create/update), <code>m[key]</code> (read), <code>delete(m, key)</code> (delete).</li>
+        <li>Use the <strong>comma-ok idiom</strong> (<code>val, ok := m[key]</code>) to distinguish between "not found" and "zero value."</li>
+        <li>Map iteration order is <strong>not guaranteed</strong>. Sort keys into a slice if you need deterministic order.</li>
+        <li>You <strong>cannot modify struct fields in-place</strong> in a map. Use copy-modify-write or a map of pointers.</li>
+        <li>Maps are <strong>reference types</strong> — changes inside functions are visible to callers. No need for pointers.</li>
+        <li><code>map[K][]V</code> (map of slices) is a powerful pattern for grouping, adjacency lists, and multi-value lookups.</li>
+        <li>Simulate <strong>sets</strong> with <code>map[K]bool</code> (readable) or <code>map[K]struct{}</code> (memory-efficient).</li>
+        <li>Map keys must be <strong>comparable</strong>. Slices, maps, and functions cannot be keys.</li>
+        <li>You <strong>cannot take the address</strong> of a map element (elements may be relocated during growth).</li>
+        <li>Maps are <strong>not concurrent-safe</strong>. Use <code>sync.Mutex</code> or <code>sync.Map</code> for concurrent access.</li>
+        <li>Common patterns: word frequency, deduplication, caching/memoization, grouping, and adjacency lists.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISE                       -->
+<!-- ============================== -->
+
+<h3>Exercise</h3>
+
+<div class="exercise">
+
+    <p><strong>[A] Theory Questions</strong></p>
+    <ol>
+        <li>What is a map in Go? How does it differ from an array or a slice?</li>
+        <li>Explain the difference between a nil map and an empty map. What happens when you try to write to a nil map?</li>
+        <li>What is the comma-ok idiom? Why is it necessary when reading from a map?</li>
+        <li>Why is the iteration order of a map not guaranteed in Go? Is this a bug or a deliberate design choice?</li>
+        <li>Explain why you cannot take the address of a map element (e.g., <code>&amp;m["key"]</code>).</li>
+        <li>Why are maps considered reference types in Go? What are the implications when passing a map to a function?</li>
+        <li>What types can be used as map keys in Go? What types <em>cannot</em>, and why?</li>
+        <li>Compare <code>map[string]bool</code> and <code>map[string]struct{}</code> for implementing sets. What are the trade-offs?</li>
+        <li>Why are maps not safe for concurrent access? What solutions does Go provide for this problem?</li>
+        <li>Explain why you cannot directly modify a struct field within a map value (e.g., <code>m[key].field = val</code>). What are the workarounds?</li>
+    </ol>
+
+    <p><strong>[B] Find the Error in the Following Programs</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var m map[string]int
+    m["hello"] = 1
+    fmt.Println(m)
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := make(map[string]int)
+    m["a"] = 1
+    m["b"] = 2
+    p := &amp;m["a"]
+    fmt.Println(*p)
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := map[string]int{
+        "x": 10,
+        "y": 20
+    }
+    fmt.Println(m)
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import "fmt"
+
+type Point struct {
+    X, Y int
+}
+
+func main() {
+    m := map[string]Point{
+        "origin": {0, 0},
+    }
+    m["origin"].X = 5
+    fmt.Println(m)
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := make(map[[]int]string)
+    m[[]int{1, 2}] = "hello"
+    fmt.Println(m)
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := map[string]int{
+        "a": 1,
+        "b": 2,
+        "c": 3,
+    }
+    for k, v := range m {
+        if v == 2 {
+            delete(m, k)
+        }
+    }
+    fmt.Println(m)
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var m map[string]int
+    fmt.Println(len(m))
+    fmt.Println(m["missing"])
+    delete(m, "key")
+    fmt.Println("survived!")
+}
+</pre>
+
+    <p><strong>[C] Predict the Output</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := map[string]int{"a": 1, "b": 2, "c": 3}
+    delete(m, "b")
+    delete(m, "d")
+    fmt.Println(len(m))
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := make(map[string]int)
+    m["x"]++
+    m["x"]++
+    m["y"]++
+    fmt.Println(m["x"], m["y"], m["z"])
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import "fmt"
+
+func modify(m map[string]int) {
+    m["new"] = 99
+    delete(m, "old")
+}
+
+func main() {
+    m := map[string]int{"old": 1, "existing": 2}
+    modify(m)
+    fmt.Println(m)
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := map[string]int{"a": 1, "b": 2}
+    val1, ok1 := m["a"]
+    val2, ok2 := m["c"]
+    fmt.Println(val1, ok1)
+    fmt.Println(val2, ok2)
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := map[string][]int{
+        "odds":  {1, 3, 5},
+        "evens": {2, 4, 6},
+    }
+    m["odds"] = append(m["odds"], 7, 9)
+    m["primes"] = append(m["primes"], 2, 3, 5)
+    fmt.Println(len(m["odds"]), len(m["evens"]), len(m["primes"]))
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := map[string]int{"x": 1}
+    b := a
+    b["x"] = 100
+    b["y"] = 200
+    fmt.Println(a["x"], a["y"])
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var m1 map[string]int
+    m2 := map[string]int{}
+    fmt.Println(m1 == nil, m2 == nil)
+    fmt.Println(len(m1), len(m2))
+}
+</pre>
+
+    <p>(8)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    m := map[int]string{1: "one", 2: "two", 3: "three"}
+    count := 0
+    for range m {
+        count++
+    }
+    fmt.Println(count)
+}
+</pre>
+
+    <p><strong>[D] Programming Exercises</strong></p>
+    <ol>
+        <li><strong>Word Counter:</strong> Write a program that reads a string of text and prints the frequency of each word, sorted alphabetically.</li>
+        <li><strong>Phone Book:</strong> Build a simple phone book using a map. Support operations: add a contact, look up a number by name, delete a contact, and list all contacts in sorted order.</li>
+        <li><strong>Student Grades:</strong> Given a map of student names to their list of scores (<code>map[string][]int</code>), compute and print each student's average, highest score, and lowest score.</li>
+        <li><strong>Inventory System:</strong> Create a product inventory using a map of structs. Each product has a name, price, and quantity. Implement functions to: add a product, update stock, apply a discount to all products, and find the most expensive product.</li>
+        <li><strong>Anagram Checker:</strong> Write a function that takes two strings and determines if they are anagrams of each other by comparing character frequency maps.</li>
+        <li><strong>Graph Adjacency List:</strong> Represent a social network as a <code>map[string][]string</code> (person → list of friends). Write functions to: add a friendship (bidirectional), check if two people are friends, find all friends-of-friends, and count the person with the most friends.</li>
+        <li><strong>Two Sum:</strong> Given a slice of integers and a target sum, find two numbers that add up to the target. Use a map to solve it in O(n) time. Return the indices of the two numbers.</li>
+        <li><strong>Character Counter:</strong> Write a program that counts the frequency of each character (including spaces and punctuation) in a given string. Print the results sorted by frequency in descending order.</li>
+        <li><strong>Config Parser:</strong> Write a function that parses a slice of strings in the format <code>"key=value"</code> into a <code>map[string]string</code>. Handle edge cases like missing <code>=</code>, empty values, and duplicate keys (last one wins).</li>
+        <li><strong>Set Operations:</strong> Implement a set type using <code>map[int]struct{}</code> with functions for: Union, Intersection, Difference, and IsSubset. Test with two sample sets.</li>
+        <li><strong>Caching Fibonacci:</strong> Implement a memoized Fibonacci function that uses a map as a cache. Compare its performance with a non-memoized version by computing <code>fib(40)</code>.</li>
+        <li><strong>Election Counter:</strong> Given a list of votes (each vote is a candidate name as a string), count votes, determine the winner, and print results in descending order of votes received. Handle ties.</li>
+        <li><strong>Multi-Map Merge:</strong> Write a function that takes two <code>map[string]int</code> values and returns a merged map. If a key exists in both, sum the values. Test with sales data from two regions.</li>
+        <li><strong>Matrix Sparse Representation:</strong> Use a <code>map[[2]int]float64</code> (where the key is <code>[row, col]</code>) to represent a sparse matrix. Implement functions to set a value, get a value, and print all non-zero elements.</li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter11.html">← Chapter 11</a>
+    <a href="chapter13.html">Chapter 13 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 12: Maps</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

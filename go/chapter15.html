@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 15: File Input/Output — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 15</span>
+    <h2>File Input/Output</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Data Organization</li>
+        <li>File Operations in Go</li>
+        <li>Opening a File</li>
+        <li>Reading from a File</li>
+        <li>Writing to a File</li>
+        <li>Closing the File</li>
+        <li>Error Handling with Files</li>
+        <li>Appending to a File</li>
+        <li>Working with Directories</li>
+        <li>File Information</li>
+        <li>Temporary Files</li>
+        <li>JSON File Handling</li>
+        <li>CSV Files</li>
+        <li>A File-Copy Program</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- DATA ORGANIZATION              -->
+<!-- ============================== -->
+
+<h3>Data Organization</h3>
+
+<p><span class="drop-cap">I</span>magine you're running a small business. Every day, customers walk in, place orders, and leave. You frantically scribble everything on sticky notes. By 5 PM, you have a desk that looks like a confetti factory exploded. Then — tragedy strikes — a gust of wind from the open window, and <em>whoosh</em>, three days of order data flutter out into the parking lot. Gone. Forever.</p>
+
+<p>Now imagine instead you had a filing cabinet. Neatly labeled folders. Alphabetized. Every order carefully filed away. The wind blows? You smile smugly and sip your coffee. <em>That</em> is what files are to a computer program.</p>
+
+<p>Everything we've done so far in this book — variables, slices, maps, structs — all of it lives in <strong>memory</strong>. And memory, dear reader, is the sticky note of computing. The moment your program ends, poof — all that data vanishes into the digital void. It's like writing your masterpiece novel in sand at the beach. Beautiful, but temporary.</p>
+
+<p>Files, on the other hand, are <strong>permanent storage</strong>. They survive program crashes, reboots, power outages (mostly), and even your cat walking across the keyboard. When your program writes data to a file, that data stays on disk until someone explicitly deletes it — or until the hard drive dies, but let's not think about that right now.</p>
+
+<p>In the world of computing, we generally deal with two types of files:</p>
+
+<ul>
+    <li><strong>Text files</strong> — Human-readable files containing characters. Think <code>.txt</code>, <code>.csv</code>, <code>.json</code>, <code>.go</code>, <code>.html</code>. You can open them in any text editor and understand (most of) what's inside.</li>
+    <li><strong>Binary files</strong> — Files that store data in raw binary format. Think images (<code>.png</code>, <code>.jpg</code>), executables, databases. Open one in a text editor and you'll see what looks like an ancient alien language. Or a cat walked across the keyboard. Hard to tell.</li>
+</ul>
+
+<p>Go makes working with both types of files remarkably straightforward. The standard library gives you everything you need — no third-party libraries, no complicated setup. Just import the right package, and you're off to the races.</p>
+
+<div class="note">
+    In Go, file I/O revolves around a few key packages: <code>os</code> for basic file operations, <code>bufio</code> for buffered I/O, <code>io</code> for general I/O interfaces, and specialized packages like <code>encoding/json</code> and <code>encoding/csv</code> for structured data. By the end of this chapter, you'll be friends with all of them.
+</div>
+
+<!-- ============================== -->
+<!-- FILE OPERATIONS IN GO          -->
+<!-- ============================== -->
+
+<h3>File Operations in Go</h3>
+
+<p>The heart and soul of file operations in Go lives in the <code>os</code> package. This package gives you the <code>os.File</code> type — the universal handle for interacting with files on disk. Think of <code>os.File</code> as a remote control for your filing cabinet. It lets you open drawers, read documents, write new ones, and (responsibly) close everything when you're done.</p>
+
+<p>Here's a bird's-eye view of the typical file lifecycle in Go:</p>
+
+<ol>
+    <li><strong>Open</strong> (or Create) the file — get a file handle</li>
+    <li><strong>Read</strong> from it, or <strong>Write</strong> to it (or both!)</li>
+    <li><strong>Close</strong> the file — always, always, always</li>
+</ol>
+
+<p>That's it. Three steps. Open, do stuff, close. Like entering a room: open the door, do what you came to do, close the door behind you. Except in programming, forgetting to close the door (file) can cause resource leaks, data corruption, and very angry system administrators.</p>
+
+<p>The <code>os.File</code> type implements several important interfaces:</p>
+
+<ul>
+    <li><code>io.Reader</code> — so you can read from it</li>
+    <li><code>io.Writer</code> — so you can write to it</li>
+    <li><code>io.Closer</code> — so you can close it</li>
+    <li><code>io.Seeker</code> — so you can jump to a specific position</li>
+</ul>
+
+<p>Because <code>os.File</code> implements these standard interfaces, it plays nicely with the entire Go I/O ecosystem. Any function that accepts an <code>io.Reader</code> can read from a file. Any function that accepts an <code>io.Writer</code> can write to one. This is the beauty of Go's interface-based design — everything just fits together like LEGO blocks.</p>
+
+<div class="tip">
+    The <code>os.File</code> type is a <strong>pointer type</strong> — functions like <code>os.Open</code> return <code>*os.File</code>. This means you're always working with a reference to the file, not a copy. Which makes sense — you wouldn't want two different "copies" of a file handle accidentally writing to the same file. That's a recipe for data spaghetti.
+</div>
+
+<!-- ============================== -->
+<!-- OPENING A FILE                 -->
+<!-- ============================== -->
+
+<h3>Opening a File</h3>
+
+<p>Go gives you three main ways to open a file, each suited for different situations. Think of them as three different keys to the same filing cabinet:</p>
+
+<h4>os.Open — Read Only</h4>
+
+<p>The simplest option. <code>os.Open</code> opens a file for <strong>reading only</strong>. You can't write to it, you can't modify it — you can only look. Like visiting a museum. "Look, don't touch."</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("hello.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    fmt.Println("File opened successfully!")
+    fmt.Printf("File name: %s\n", file.Name())
+}
+</pre>
+
+<p>If the file doesn't exist, <code>os.Open</code> returns an error. It won't create it for you — it's not that kind of function. It respects boundaries.</p>
+
+<h4>os.Create — Create or Truncate</h4>
+
+<p><code>os.Create</code> is the bold one. It creates a new file for <strong>writing</strong>. If the file already exists? It <em>truncates</em> it — meaning it erases all existing content and starts fresh. It's the "burn it down and start over" approach. Use with caution.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Create("output.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    file.WriteString("Hello, File World!\n")
+    file.WriteString("This is line two.\n")
+    fmt.Println("File created and written successfully!")
+}
+</pre>
+
+<div class="trap">
+    <strong>Danger!</strong> If <code>output.txt</code> already has important data in it and you call <code>os.Create("output.txt")</code>, that data is <em>gone</em>. Poof. No warnings, no "are you sure?" dialog. Gone. Always double-check before using <code>os.Create</code> on existing files.
+</div>
+
+<h4>os.OpenFile — Full Control</h4>
+
+<p><code>os.OpenFile</code> is the Swiss Army knife. It gives you complete control over how the file is opened — read, write, create, append, truncate — you name it. It takes three arguments: the file name, flags (which control behavior), and permissions (for new files).</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    // Open for appending, create if not exists
+    file, err := os.OpenFile("log.txt",
+        os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    file.WriteString("New log entry added!\n")
+    fmt.Println("Appended to file successfully!")
+}
+</pre>
+
+<p>Here are the file flags you'll use most often:</p>
+
+<table>
+    <tr><th>Flag</th><th>Meaning</th></tr>
+    <tr><td><code>os.O_RDONLY</code></td><td>Open for reading only (this is the default for <code>os.Open</code>)</td></tr>
+    <tr><td><code>os.O_WRONLY</code></td><td>Open for writing only</td></tr>
+    <tr><td><code>os.O_RDWR</code></td><td>Open for reading <em>and</em> writing</td></tr>
+    <tr><td><code>os.O_CREATE</code></td><td>Create the file if it doesn't exist</td></tr>
+    <tr><td><code>os.O_APPEND</code></td><td>Append to the file instead of overwriting</td></tr>
+    <tr><td><code>os.O_TRUNC</code></td><td>Truncate (empty) the file when opening</td></tr>
+</table>
+
+<p>You combine flags using the bitwise OR operator (<code>|</code>). For example, <code>os.O_CREATE|os.O_WRONLY|os.O_APPEND</code> means "create if needed, open for writing, and append to the end." It's like ordering a pizza with toppings — just stack on what you want.</p>
+
+<p>The permission argument (like <code>0644</code>) is a Unix file permission in octal notation. <code>0644</code> means the owner can read and write, and everyone else can only read. If you're on Windows, Go mostly ignores this, but it's good practice to include it anyway.</p>
+
+<div class="note">
+    <code>os.Open(name)</code> is shorthand for <code>os.OpenFile(name, os.O_RDONLY, 0)</code>. And <code>os.Create(name)</code> is shorthand for <code>os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)</code>. Under the hood, they all use <code>os.OpenFile</code>.
+</div>
+
+<!-- ============================== -->
+<!-- READING FROM A FILE            -->
+<!-- ============================== -->
+
+<h3>Reading from a File</h3>
+
+<p>Go offers several ways to read from a file, each suited for different situations. Let's walk through them from simplest to most powerful.</p>
+
+<h4>os.ReadFile — The One-Liner</h4>
+
+<p>Need to read an entire file into memory? <code>os.ReadFile</code> is your best friend. One function call, entire file in a byte slice, done. No opening, no closing, no ceremony.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    data, err := os.ReadFile("hello.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+
+    fmt.Println("File contents:")
+    fmt.Println(string(data))
+}
+</pre>
+
+<div class="output">
+File contents:
+Hello, File World!
+This is line two.
+</div>
+
+<p><code>os.ReadFile</code> reads the <em>entire</em> file into memory. For small to medium files (a few megabytes), this is perfectly fine. For a 10 GB log file? Your program will need a lot of RAM and a lot of patience. And possibly a new computer.</p>
+
+<h4>os.Open + Read — Byte-Level Control</h4>
+
+<p>When you need more control, you can open the file and read it in chunks using a byte buffer:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("hello.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    buf := make([]byte, 1024)
+    for {
+        n, err := file.Read(buf)
+        if n > 0 {
+            fmt.Print(string(buf[:n]))
+        }
+        if err != nil {
+            break
+        }
+    }
+}
+</pre>
+
+<p>The <code>Read</code> method fills the buffer with up to <code>len(buf)</code> bytes and returns the number of bytes actually read. When it hits the end of the file, it returns <code>io.EOF</code>. Always check <code>n > 0</code> before processing — even on the last read, there might be data in the buffer alongside the <code>io.EOF</code> error.</p>
+
+<h4>bufio.Scanner — Line by Line</h4>
+
+<p>This is probably the most common way to read text files in Go. <code>bufio.Scanner</code> reads a file line by line, which is perfect for log files, configuration files, or any text where each line is a distinct record.</p>
+
+<pre>
+package main
+
+import (
+    "bufio"
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("hello.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    scanner := bufio.NewScanner(file)
+    lineNum := 1
+    for scanner.Scan() {
+        fmt.Printf("%d: %s\n", lineNum, scanner.Text())
+        lineNum++
+    }
+
+    if err := scanner.Err(); err != nil {
+        fmt.Println("Error reading file:", err)
+    }
+}
+</pre>
+
+<div class="output">
+1: Hello, File World!
+2: This is line two.
+</div>
+
+<p><code>scanner.Scan()</code> returns <code>true</code> as long as there's another line to read, and <code>scanner.Text()</code> returns the current line as a string (without the newline character). It's clean, it's simple, it's the Go way.</p>
+
+<h4>bufio.Reader — Flexible Buffered Reading</h4>
+
+<p><code>bufio.Reader</code> wraps any <code>io.Reader</code> with a buffer, giving you methods like <code>ReadString</code>, <code>ReadBytes</code>, <code>ReadLine</code>, and even <code>Peek</code>:</p>
+
+<pre>
+package main
+
+import (
+    "bufio"
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("hello.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    reader := bufio.NewReader(file)
+    for {
+        line, err := reader.ReadString('\n')
+        if len(line) > 0 {
+            fmt.Print(line)
+        }
+        if err != nil {
+            break
+        }
+    }
+}
+</pre>
+
+<p>Note that <code>ReadString('\n')</code> <em>includes</em> the delimiter in the returned string, unlike <code>Scanner</code> which strips it. Little details like this are what keep programming fun. And by "fun," I mean "a source of two-hour debugging sessions."</p>
+
+<h4>io.ReadAll — Read Everything from a Reader</h4>
+
+<p>If you already have an open file (or any <code>io.Reader</code>), <code>io.ReadAll</code> slurps up everything into a byte slice:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("hello.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    data, err := io.ReadAll(file)
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+
+    fmt.Println(string(data))
+}
+</pre>
+
+<div class="tip">
+    <strong>Which method should I use?</strong> Quick rule of thumb: <code>os.ReadFile</code> for small files you need all at once, <code>bufio.Scanner</code> for line-by-line text processing, <code>bufio.Reader</code> when you need finer control, and manual <code>Read</code> with a buffer for large binary files or when memory is tight.
+</div>
+
+<!-- ============================== -->
+<!-- WRITING TO A FILE              -->
+<!-- ============================== -->
+
+<h3>Writing to a File</h3>
+
+<p>Reading is only half the story. Let's talk about writing — the part where your program actually <em>creates</em> something that outlasts its own execution. It's like planting a tree. Except the tree is a text file. And it grows on a hard drive. Okay, the analogy falls apart, but you get the idea.</p>
+
+<h4>os.WriteFile — The One-Liner</h4>
+
+<p>Just as <code>os.ReadFile</code> reads an entire file in one call, <code>os.WriteFile</code> writes an entire file in one call:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    content := []byte("Hello, Go files!\nLine two here.\nAnd line three.\n")
+    err := os.WriteFile("simple.txt", content, 0644)
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    fmt.Println("File written successfully!")
+}
+</pre>
+
+<p>Simple, effective, and it handles opening, writing, and closing for you. The third argument is the file permission. If the file already exists, it gets truncated (overwritten). If it doesn't exist, it gets created. One function, zero fuss.</p>
+
+<h4>os.Create + Write/WriteString</h4>
+
+<p>For more control, create the file explicitly and write to it:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Create("poem.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    // Write raw bytes
+    file.Write([]byte("Roses are red,\n"))
+
+    // Write a string directly
+    file.WriteString("Violets are blue,\n")
+    file.WriteString("Go handles files well,\n")
+    file.WriteString("And so will you.\n")
+
+    fmt.Println("Poem written to file!")
+}
+</pre>
+
+<p><code>Write</code> takes a <code>[]byte</code>, while <code>WriteString</code> takes a <code>string</code>. Both return the number of bytes written and an error. Use whichever matches the type of data you have.</p>
+
+<h4>fmt.Fprintf — Formatted Writing</h4>
+
+<p>Remember <code>fmt.Printf</code>? Its cousin <code>fmt.Fprintf</code> does the same thing, but writes to any <code>io.Writer</code> — including files:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+type Student struct {
+    Name  string
+    Grade int
+    GPA   float64
+}
+
+func main() {
+    file, err := os.Create("students.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    students := []Student{
+        {"Alice", 10, 3.8},
+        {"Bob", 11, 3.5},
+        {"Charlie", 10, 3.9},
+    }
+
+    fmt.Fprintf(file, "%-12s %-8s %s\n", "Name", "Grade", "GPA")
+    fmt.Fprintf(file, "%-12s %-8s %s\n", "----", "-----", "---")
+    for _, s := range students {
+        fmt.Fprintf(file, "%-12s %-8d %.1f\n", s.Name, s.Grade, s.GPA)
+    }
+
+    fmt.Println("Student report written to file!")
+}
+</pre>
+
+<p>This is perfect when you need formatted output — tables, reports, structured text. It's like having a tiny printer inside your program.</p>
+
+<h4>bufio.Writer — Buffered Writing</h4>
+
+<p>For high-performance writing (like writing thousands of lines), <code>bufio.Writer</code> buffers your writes and flushes them to disk in larger chunks. This is much faster than writing one tiny string at a time:</p>
+
+<pre>
+package main
+
+import (
+    "bufio"
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Create("numbers.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    writer := bufio.NewWriter(file)
+    for i := 1; i <= 100; i++ {
+        fmt.Fprintf(writer, "Number %d: %d squared is %d\n", i, i, i*i)
+    }
+    writer.Flush() // Don't forget this!
+
+    fmt.Println("100 lines written with buffered writer!")
+}
+</pre>
+
+<div class="trap">
+    <strong>Never forget <code>writer.Flush()</code>!</strong> A <code>bufio.Writer</code> accumulates data in memory and only writes to the file when the buffer is full (or when you call <code>Flush</code>). If you forget to flush, the last batch of data stays in the buffer and never makes it to disk. Your file will be missing its ending. It's like a movie that cuts to black right before the plot twist.
+</div>
+
+<!-- ============================== -->
+<!-- CLOSING THE FILE               -->
+<!-- ============================== -->
+
+<h3>Closing the File</h3>
+
+<p>If I could tattoo one rule onto every Go programmer's brain, it would be this: <strong>always close your files</strong>. Every. Single. Time. No exceptions. No "I'll do it later." No "the program is about to end anyway." Close. Your. Files.</p>
+
+<p>When you open a file, the operating system allocates resources — a file descriptor, internal buffers, maybe a lock. If you don't close the file, those resources leak. Open enough files without closing them, and eventually the OS says "no more" and refuses to open any new files. Your program crashes, your server goes down, and your boss gives you <em>that</em> look.</p>
+
+<p>This is where Go's <code>defer</code> statement shines like a diamond in a coal mine:</p>
+
+<pre>
+file, err := os.Open("data.txt")
+if err != nil {
+    log.Fatal(err)
+}
+defer file.Close() // This runs when the function returns
+
+// ... do all your reading/writing here ...
+// file.Close() is called automatically!
+</pre>
+
+<p>The pattern is simple and beautiful:</p>
+<ol>
+    <li>Open the file</li>
+    <li>Check for errors</li>
+    <li>Immediately <code>defer file.Close()</code></li>
+    <li>Do your work</li>
+</ol>
+
+<p>The <code>defer</code> ensures that <code>Close()</code> is called no matter what — whether your function returns normally, returns early due to an error, or even panics. It's like a responsible friend who always turns off the lights when leaving a room, even if you left in a hurry because you smelled something burning in the kitchen.</p>
+
+<div class="note">
+    Why is <code>defer</code> perfect here? Because you place the <code>Close</code> right next to the <code>Open</code> — they're visually paired. You can see at a glance that every opened file has a corresponding close. Without <code>defer</code>, you'd have to remember to call <code>Close()</code> at every possible exit point in the function. With <code>defer</code>, you write it once and forget about it. It's the "set it and forget it" of resource management.
+</div>
+
+<div class="tip">
+    In critical applications, you might want to check the error returned by <code>Close()</code>. Writes can fail during close if data is still being flushed to disk:
+    <pre>
+defer func() {
+    if err := file.Close(); err != nil {
+        log.Println("Error closing file:", err)
+    }
+}()</pre>
+    For most programs, a simple <code>defer file.Close()</code> is perfectly adequate.
+</div>
+
+<!-- ============================== -->
+<!-- ERROR HANDLING WITH FILES      -->
+<!-- ============================== -->
+
+<h3>Error Handling with Files</h3>
+
+<p>File operations are one of the most error-prone areas in programming. The file might not exist. You might not have permission to read it. The disk might be full. The path might be invalid. A squirrel might have chewed through the network cable to your file server. (It happens more often than you'd think.)</p>
+
+<p>Go's explicit error handling is actually a blessing here. Every file operation returns an error, and you should <em>always</em> check it:</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+    "os"
+)
+
+func main() {
+    // Try to open a file that doesn't exist
+    file, err := os.Open("nonexistent.txt")
+    if err != nil {
+        if errors.Is(err, os.ErrNotExist) {
+            fmt.Println("File does not exist!")
+        } else if errors.Is(err, os.ErrPermission) {
+            fmt.Println("Permission denied!")
+        } else {
+            fmt.Println("Unknown error:", err)
+        }
+        return
+    }
+    defer file.Close()
+
+    fmt.Println("File opened:", file.Name())
+}
+</pre>
+
+<div class="output">
+File does not exist!
+</div>
+
+<p>Go provides helpful sentinel errors and helper functions for common file problems:</p>
+
+<ul>
+    <li><code>os.ErrNotExist</code> — the file or directory doesn't exist</li>
+    <li><code>os.ErrExist</code> — the file or directory already exists (when you expected it not to)</li>
+    <li><code>os.ErrPermission</code> — you don't have the right permissions</li>
+    <li><code>os.IsNotExist(err)</code> — older-style check (still works, but <code>errors.Is</code> is preferred)</li>
+    <li><code>os.IsPermission(err)</code> — older-style permission check</li>
+</ul>
+
+<p>Here's a more robust file-reading function that handles errors properly:</p>
+
+<pre>
+package main
+
+import (
+    "bufio"
+    "errors"
+    "fmt"
+    "os"
+)
+
+func readLines(filename string) ([]string, error) {
+    file, err := os.Open(filename)
+    if err != nil {
+        return nil, fmt.Errorf("opening %s: %w", filename, err)
+    }
+    defer file.Close()
+
+    var lines []string
+    scanner := bufio.NewScanner(file)
+    for scanner.Scan() {
+        lines = append(lines, scanner.Text())
+    }
+    if err := scanner.Err(); err != nil {
+        return nil, fmt.Errorf("reading %s: %w", filename, err)
+    }
+    return lines, nil
+}
+
+func main() {
+    lines, err := readLines("data.txt")
+    if err != nil {
+        if errors.Is(err, os.ErrNotExist) {
+            fmt.Println("File not found! Please create data.txt first.")
+        } else {
+            fmt.Println("Error:", err)
+        }
+        return
+    }
+
+    for i, line := range lines {
+        fmt.Printf("%d: %s\n", i+1, line)
+    }
+}
+</pre>
+
+<div class="tip">
+    Always wrap file errors with context using <code>fmt.Errorf("doing something: %w", err)</code>. When an error bubbles up through multiple function calls, the context tells you exactly <em>where</em> things went wrong. Without context, you get "file not found." With context, you get "loading config: opening config.json: file not found." Much more helpful at 2 AM when something breaks in production.
+</div>
+
+<!-- ============================== -->
+<!-- APPENDING TO A FILE            -->
+<!-- ============================== -->
+
+<h3>Appending to a File</h3>
+
+<p>Sometimes you don't want to start fresh — you want to <em>add</em> to what's already there. Log files, journals, chat histories, your list of regrettable late-night Amazon purchases — all of these grow over time. You append to them.</p>
+
+<p>The key is <code>os.O_APPEND</code>. Combine it with <code>os.O_CREATE</code> (in case the file doesn't exist yet) and <code>os.O_WRONLY</code> (we're only writing):</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+    "time"
+)
+
+func logMessage(filename, message string) error {
+    file, err := os.OpenFile(filename,
+        os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+    if err != nil {
+        return err
+    }
+    defer file.Close()
+
+    timestamp := time.Now().Format("2006-01-02 15:04:05")
+    _, err = fmt.Fprintf(file, "[%s] %s\n", timestamp, message)
+    return err
+}
+
+func main() {
+    logMessage("app.log", "Application started")
+    logMessage("app.log", "Processing user request")
+    logMessage("app.log", "Request completed successfully")
+
+    // Read and display the log
+    data, _ := os.ReadFile("app.log")
+    fmt.Println(string(data))
+}
+</pre>
+
+<div class="output">
+[2024-03-15 10:30:01] Application started
+[2024-03-15 10:30:01] Processing user request
+[2024-03-15 10:30:01] Request completed successfully
+</div>
+
+<p>Each call to <code>logMessage</code> opens the file, appends a line, and closes it. The <code>os.O_APPEND</code> flag ensures that new data is always written at the end of the file, even if multiple processes are writing to it simultaneously. It's like a polite queue — everyone waits their turn and adds their message at the back.</p>
+
+<div class="trap">
+    If you accidentally use <code>os.O_TRUNC</code> instead of <code>os.O_APPEND</code>, your file will be emptied every time you open it. That's the opposite of appending — it's more like erasing the whiteboard before writing a single word. Double-check your flags!
+</div>
+
+<!-- ============================== -->
+<!-- WORKING WITH DIRECTORIES       -->
+<!-- ============================== -->
+
+<h3>Working with Directories</h3>
+
+<p>Files don't exist in a vacuum — they live in directories (or "folders," if you prefer the friendlier term). Go's <code>os</code> and <code>filepath</code> packages give you everything you need to create, read, and traverse directories.</p>
+
+<h4>Creating Directories</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    // Create a single directory
+    err := os.Mkdir("mydir", 0755)
+    if err != nil {
+        fmt.Println("Mkdir error:", err)
+    }
+
+    // Create nested directories (like mkdir -p)
+    err = os.MkdirAll("path/to/nested/dir", 0755)
+    if err != nil {
+        fmt.Println("MkdirAll error:", err)
+    }
+
+    fmt.Println("Directories created!")
+}
+</pre>
+
+<p><code>os.Mkdir</code> creates a single directory — the parent must already exist. <code>os.MkdirAll</code> creates the entire path, including any missing parent directories. It's like the difference between building one floor of a building (the foundation better be there!) versus building the entire building from the ground up.</p>
+
+<h4>Reading Directory Contents</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    entries, err := os.ReadDir(".")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+
+    for _, entry := range entries {
+        if entry.IsDir() {
+            fmt.Printf("[DIR]  %s\n", entry.Name())
+        } else {
+            fmt.Printf("[FILE] %s\n", entry.Name())
+        }
+    }
+}
+</pre>
+
+<div class="output">
+[DIR]  mydir
+[DIR]  path
+[FILE] app.log
+[FILE] hello.txt
+[FILE] main.go
+[FILE] output.txt
+</div>
+
+<h4>Walking a Directory Tree</h4>
+
+<p>When you need to traverse an entire directory tree — recursively visiting every file and subdirectory — use <code>filepath.WalkDir</code>:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io/fs"
+    "path/filepath"
+)
+
+func main() {
+    root := "."
+    err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+        if err != nil {
+            return err
+        }
+        indent := ""
+        depth := len(filepath.SplitList(path))
+        for i := 0; i < depth; i++ {
+            indent += "  "
+        }
+        if d.IsDir() {
+            fmt.Printf("%s📁 %s/\n", indent, d.Name())
+        } else {
+            fmt.Printf("%s📄 %s\n", indent, d.Name())
+        }
+        return nil
+    })
+    if err != nil {
+        fmt.Println("Error:", err)
+    }
+}
+</pre>
+
+<p><code>filepath.WalkDir</code> is the newer, more efficient version of <code>filepath.Walk</code>. It uses <code>fs.DirEntry</code> instead of <code>os.FileInfo</code>, which avoids an extra system call for each file — a noticeable speed improvement in large directory trees.</p>
+
+<div class="note">
+    <code>filepath.Walk</code> still works and you'll see it in older code, but <code>filepath.WalkDir</code> (added in Go 1.16) is preferred for new code. Same concept, better performance. Think of it as <code>Walk</code> v2.0 — same great taste, fewer system calls.
+</div>
+
+<!-- ============================== -->
+<!-- FILE INFORMATION               -->
+<!-- ============================== -->
+
+<h3>File Information</h3>
+
+<p>Sometimes you need to know things <em>about</em> a file without actually reading it. How big is it? When was it last modified? Is it a file or a directory? Is it read-only? These are all questions that <code>os.Stat</code> can answer.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    info, err := os.Stat("hello.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+
+    fmt.Println("Name:       ", info.Name())
+    fmt.Println("Size:       ", info.Size(), "bytes")
+    fmt.Println("Permissions:", info.Mode())
+    fmt.Println("Modified:   ", info.ModTime())
+    fmt.Println("Is Dir:     ", info.IsDir())
+}
+</pre>
+
+<div class="output">
+Name:        hello.txt
+Size:        38 bytes
+Permissions: -rw-r--r--
+Modified:    2024-03-15 10:30:01 +0530 IST
+Is Dir:      false
+</div>
+
+<p>The <code>os.Stat</code> function returns a value implementing the <code>os.FileInfo</code> interface, which provides:</p>
+
+<table>
+    <tr><th>Method</th><th>Returns</th><th>Description</th></tr>
+    <tr><td><code>Name()</code></td><td><code>string</code></td><td>Base name of the file</td></tr>
+    <tr><td><code>Size()</code></td><td><code>int64</code></td><td>Size in bytes</td></tr>
+    <tr><td><code>Mode()</code></td><td><code>os.FileMode</code></td><td>File permissions and mode bits</td></tr>
+    <tr><td><code>ModTime()</code></td><td><code>time.Time</code></td><td>Last modification time</td></tr>
+    <tr><td><code>IsDir()</code></td><td><code>bool</code></td><td>Whether it's a directory</td></tr>
+    <tr><td><code>Sys()</code></td><td><code>interface{}</code></td><td>Underlying OS-specific data</td></tr>
+</table>
+
+<p>A handy pattern is checking if a file exists before doing something:</p>
+
+<pre>
+func fileExists(filename string) bool {
+    _, err := os.Stat(filename)
+    return !os.IsNotExist(err)
+}
+</pre>
+
+<div class="tip">
+    <code>os.Stat</code> follows symbolic links. If you want information about the symlink itself (not the file it points to), use <code>os.Lstat</code> instead. It's the difference between asking "who is this person?" and "who is this person's look-alike cardboard cutout?"
+</div>
+
+<!-- ============================== -->
+<!-- TEMPORARY FILES                -->
+<!-- ============================== -->
+
+<h3>Temporary Files</h3>
+
+<p>Sometimes you need a file that exists only for the duration of a task — a scratch pad, a staging area, a place to dump intermediate results. Go makes creating temporary files and directories easy:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    // Create a temp file in the default temp directory
+    // The "*" in the pattern is replaced with a random string
+    tmpFile, err := os.CreateTemp("", "myapp-*.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer os.Remove(tmpFile.Name()) // Clean up when done
+    defer tmpFile.Close()
+
+    fmt.Println("Temp file:", tmpFile.Name())
+
+    tmpFile.WriteString("This data is temporary!\n")
+
+    // Create a temp directory
+    tmpDir, err := os.MkdirTemp("", "myapp-*")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer os.RemoveAll(tmpDir) // Clean up dir and contents
+
+    fmt.Println("Temp dir:", tmpDir)
+}
+</pre>
+
+<div class="output">
+Temp file: /tmp/myapp-3928471052.txt
+Temp dir: /tmp/myapp-8172635940
+</div>
+
+<p>The first argument is the directory where the temp file should be created. An empty string means "use the system's default temp directory" (usually <code>/tmp</code> on Unix, <code>%TEMP%</code> on Windows). The second argument is a pattern — the <code>*</code> gets replaced with a random string to ensure uniqueness.</p>
+
+<div class="trap">
+    Temporary files are not automatically deleted! Go creates them, but <em>you</em> are responsible for cleaning up. Always use <code>defer os.Remove(tmpFile.Name())</code> or <code>defer os.RemoveAll(tmpDir)</code> to avoid leaving orphaned temp files scattered across the filesystem like digital litter.
+</div>
+
+<!-- ============================== -->
+<!-- JSON FILE HANDLING             -->
+<!-- ============================== -->
+
+<h3>JSON File Handling</h3>
+
+<p>JSON (JavaScript Object Notation) is the lingua franca of modern data exchange. APIs speak it, configuration files use it, and your frontend developer will riot if you don't support it. Go's <code>encoding/json</code> package makes working with JSON files a breeze.</p>
+
+<h4>Writing JSON to a File</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "os"
+)
+
+type Config struct {
+    AppName    string   `json:"app_name"`
+    Version    string   `json:"version"`
+    Debug      bool     `json:"debug"`
+    MaxRetries int      `json:"max_retries"`
+    AllowedIPs []string `json:"allowed_ips"`
+}
+
+func main() {
+    config := Config{
+        AppName:    "MyGoApp",
+        Version:    "1.0.0",
+        Debug:      true,
+        MaxRetries: 3,
+        AllowedIPs: []string{"127.0.0.1", "192.168.1.100"},
+    }
+
+    file, err := os.Create("config.json")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    encoder := json.NewEncoder(file)
+    encoder.SetIndent("", "    ")
+    err = encoder.Encode(config)
+    if err != nil {
+        fmt.Println("Error encoding:", err)
+        return
+    }
+
+    fmt.Println("Config written to config.json!")
+}
+</pre>
+
+<p><code>json.NewEncoder(file)</code> creates a JSON encoder that writes directly to the file. <code>SetIndent</code> makes the output pretty-printed (human-readable). Without it, you get a single line of compressed JSON that only machines enjoy reading.</p>
+
+<h4>Reading JSON from a File</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "os"
+)
+
+type Config struct {
+    AppName    string   `json:"app_name"`
+    Version    string   `json:"version"`
+    Debug      bool     `json:"debug"`
+    MaxRetries int      `json:"max_retries"`
+    AllowedIPs []string `json:"allowed_ips"`
+}
+
+func main() {
+    file, err := os.Open("config.json")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    var config Config
+    decoder := json.NewDecoder(file)
+    err = decoder.Decode(&amp;config)
+    if err != nil {
+        fmt.Println("Error decoding:", err)
+        return
+    }
+
+    fmt.Printf("App: %s v%s\n", config.AppName, config.Version)
+    fmt.Printf("Debug: %v\n", config.Debug)
+    fmt.Printf("Max Retries: %d\n", config.MaxRetries)
+    fmt.Printf("Allowed IPs: %v\n", config.AllowedIPs)
+}
+</pre>
+
+<div class="output">
+App: MyGoApp v1.0.0
+Debug: true
+Max Retries: 3
+Allowed IPs: [127.0.0.1 192.168.1.100]
+</div>
+
+<p><code>json.NewDecoder</code> is the counterpart to <code>json.NewEncoder</code>. It reads JSON from any <code>io.Reader</code> and decodes it into a Go value. The beauty of the encoder/decoder pair is that they <strong>stream</strong> data — they don't need to load the entire file into memory first. For large JSON files, this is a significant advantage.</p>
+
+<div class="note">
+    You <em>could</em> also use <code>os.ReadFile</code> + <code>json.Unmarshal</code> to read a JSON file, or <code>json.Marshal</code> + <code>os.WriteFile</code> to write one. The encoder/decoder approach is preferred for files because it streams directly without creating intermediate byte slices. Use Marshal/Unmarshal when you already have the data in memory.
+</div>
+
+<!-- ============================== -->
+<!-- CSV FILES                      -->
+<!-- ============================== -->
+
+<h3>CSV Files</h3>
+
+<p>CSV (Comma-Separated Values) files are the cockroaches of the data world — they've been around forever, they're everywhere, and they refuse to die. Spreadsheets export them, databases import them, and data analysts live and breathe them. Go handles CSV with the <code>encoding/csv</code> package.</p>
+
+<h4>Writing CSV Files</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/csv"
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Create("students.csv")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    writer := csv.NewWriter(file)
+    defer writer.Flush()
+
+    // Write header
+    writer.Write([]string{"Name", "Age", "Grade", "GPA"})
+
+    // Write data rows
+    records := [][]string{
+        {"Alice", "16", "10", "3.8"},
+        {"Bob", "17", "11", "3.5"},
+        {"Charlie", "16", "10", "3.9"},
+        {"Diana", "17", "11", "3.7"},
+    }
+
+    for _, record := range records {
+        err := writer.Write(record)
+        if err != nil {
+            fmt.Println("Error writing record:", err)
+            return
+        }
+    }
+
+    fmt.Println("CSV file written!")
+}
+</pre>
+
+<p>You can also use <code>writer.WriteAll(records)</code> to write all records at once — it calls <code>Flush</code> internally.</p>
+
+<h4>Reading CSV Files</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/csv"
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("students.csv")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    reader := csv.NewReader(file)
+
+    // Read all records at once
+    records, err := reader.ReadAll()
+    if err != nil {
+        fmt.Println("Error reading CSV:", err)
+        return
+    }
+
+    // First row is the header
+    header := records[0]
+    fmt.Printf("%-12s %-6s %-8s %s\n", header[0], header[1], header[2], header[3])
+    fmt.Println("-------------------------------------")
+
+    for _, row := range records[1:] {
+        fmt.Printf("%-12s %-6s %-8s %s\n", row[0], row[1], row[2], row[3])
+    }
+}
+</pre>
+
+<div class="output">
+Name         Age    Grade    GPA
+-------------------------------------
+Alice        16     10       3.8
+Bob          17     11       3.5
+Charlie      16     10       3.9
+Diana        17     11       3.7
+</div>
+
+<p>For large CSV files, read row by row instead of loading everything into memory:</p>
+
+<pre>
+reader := csv.NewReader(file)
+for {
+    record, err := reader.Read()
+    if err != nil {
+        break // io.EOF or other error
+    }
+    fmt.Println(record)
+}
+</pre>
+
+<div class="tip">
+    The CSV reader handles quoted fields, embedded commas, and newlines within fields automatically. You can also change the delimiter: <code>reader.Comma = ';'</code> for semicolon-separated files, or <code>reader.Comma = '\t'</code> for tab-separated files. Because apparently the world couldn't agree on a single separator.
+</div>
+
+<!-- ============================== -->
+<!-- A FILE-COPY PROGRAM            -->
+<!-- ============================== -->
+
+<h3>A File-Copy Program</h3>
+
+<p>Let's put everything together with a practical program that copies one file to another. This is a rite of passage for file I/O — the "Hello, World!" of the filesystem.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io"
+    "os"
+)
+
+func copyFile(src, dst string) (int64, error) {
+    // Open source file
+    sourceFile, err := os.Open(src)
+    if err != nil {
+        return 0, fmt.Errorf("opening source: %w", err)
+    }
+    defer sourceFile.Close()
+
+    // Create destination file
+    destFile, err := os.Create(dst)
+    if err != nil {
+        return 0, fmt.Errorf("creating destination: %w", err)
+    }
+    defer destFile.Close()
+
+    // Copy the contents
+    bytesWritten, err := io.Copy(destFile, sourceFile)
+    if err != nil {
+        return 0, fmt.Errorf("copying data: %w", err)
+    }
+
+    // Flush to disk
+    err = destFile.Sync()
+    if err != nil {
+        return 0, fmt.Errorf("syncing to disk: %w", err)
+    }
+
+    return bytesWritten, nil
+}
+
+func main() {
+    if len(os.Args) != 3 {
+        fmt.Println("Usage: filecopy &lt;source&gt; &lt;destination&gt;")
+        os.Exit(1)
+    }
+
+    src := os.Args[1]
+    dst := os.Args[2]
+
+    bytes, err := copyFile(src, dst)
+    if err != nil {
+        fmt.Println("Error:", err)
+        os.Exit(1)
+    }
+
+    fmt.Printf("Copied %d bytes from %s to %s\n", bytes, src, dst)
+}
+</pre>
+
+<p>The hero here is <code>io.Copy</code>. It reads from the source and writes to the destination in efficient chunks — you don't have to manage buffers yourself. It's the conveyor belt that moves data from one file to the other.</p>
+
+<p>Notice the <code>destFile.Sync()</code> call. This forces the operating system to flush its internal buffers and write everything to the physical disk. Without it, the OS might delay the write for performance reasons, and if the system crashes before the write completes, your copy could be incomplete. <code>Sync</code> is like saying "I don't care about speed — make sure this data is on disk <em>right now</em>."</p>
+
+<div class="note">
+    <code>io.Copy</code> uses an internal buffer of 32 KB by default. For very large files, you can use <code>io.CopyBuffer</code> with a larger buffer for better performance. But for most use cases, <code>io.Copy</code> is fast enough and perfectly reliable.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<h3>Summary</h3>
+
+<div class="summary">
+    <ul>
+        <li>Files provide <strong>permanent storage</strong> that survives program termination. Text files store human-readable characters; binary files store raw bytes.</li>
+        <li>The <code>os.File</code> type is the central handle for file operations. It implements <code>io.Reader</code>, <code>io.Writer</code>, <code>io.Closer</code>, and <code>io.Seeker</code>.</li>
+        <li><code>os.Open</code> opens for reading, <code>os.Create</code> creates/truncates for writing, and <code>os.OpenFile</code> gives full control via flags (<code>O_RDONLY</code>, <code>O_WRONLY</code>, <code>O_RDWR</code>, <code>O_CREATE</code>, <code>O_APPEND</code>, <code>O_TRUNC</code>).</li>
+        <li>Reading options: <code>os.ReadFile</code> (whole file), <code>bufio.Scanner</code> (line by line), <code>bufio.Reader</code> (flexible buffered), <code>Read</code> with buffer (byte-level), <code>io.ReadAll</code> (from reader).</li>
+        <li>Writing options: <code>os.WriteFile</code> (whole file), <code>Write</code>/<code>WriteString</code> (direct), <code>fmt.Fprintf</code> (formatted), <code>bufio.Writer</code> (buffered, remember to <code>Flush</code>!).</li>
+        <li><strong>Always close files!</strong> Use <code>defer file.Close()</code> immediately after opening. This prevents resource leaks and ensures data is flushed.</li>
+        <li>Check errors on every file operation. Use <code>errors.Is(err, os.ErrNotExist)</code> and <code>errors.Is(err, os.ErrPermission)</code> for specific error handling. Wrap errors with context.</li>
+        <li>Append with <code>os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)</code>.</li>
+        <li>Directories: <code>os.Mkdir</code> / <code>os.MkdirAll</code> to create, <code>os.ReadDir</code> to list, <code>filepath.WalkDir</code> to traverse recursively.</li>
+        <li><code>os.Stat</code> returns <code>FileInfo</code> with <code>Name()</code>, <code>Size()</code>, <code>Mode()</code>, <code>ModTime()</code>, and <code>IsDir()</code>.</li>
+        <li><code>os.CreateTemp</code> and <code>os.MkdirTemp</code> create temporary files and directories. <strong>You</strong> are responsible for cleaning them up.</li>
+        <li>Use <code>json.NewEncoder</code>/<code>json.NewDecoder</code> for streaming JSON to/from files. Use <code>csv.NewReader</code>/<code>csv.NewWriter</code> for CSV.</li>
+        <li><code>io.Copy</code> efficiently copies data between any reader and writer — perfect for file copying.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISE                       -->
+<!-- ============================== -->
+
+<h3>Exercise</h3>
+
+<div class="exercise">
+
+    <p><strong>[A] Theory Questions</strong></p>
+    <ol>
+        <li>What is the difference between text files and binary files? Give two examples of each.</li>
+        <li>Explain the difference between <code>os.Open</code>, <code>os.Create</code>, and <code>os.OpenFile</code>. When would you use each one?</li>
+        <li>What does the <code>defer file.Close()</code> pattern accomplish? Why is it considered best practice?</li>
+        <li>Explain the file flags <code>os.O_RDONLY</code>, <code>os.O_WRONLY</code>, <code>os.O_RDWR</code>, <code>os.O_CREATE</code>, <code>os.O_APPEND</code>, and <code>os.O_TRUNC</code>. How are they combined?</li>
+        <li>What is the difference between <code>os.ReadFile</code> and reading with <code>bufio.Scanner</code>? When would you prefer one over the other?</li>
+        <li>Why is it important to call <code>Flush()</code> on a <code>bufio.Writer</code>? What happens if you forget?</li>
+        <li>Explain what <code>os.Stat</code> returns and what the <code>FileInfo</code> interface provides. How do you check if a file exists?</li>
+        <li>What is the difference between <code>json.NewEncoder</code>/<code>json.NewDecoder</code> and <code>json.Marshal</code>/<code>json.Unmarshal</code>? When would you use the encoder/decoder approach?</li>
+        <li>What is the difference between <code>filepath.Walk</code> and <code>filepath.WalkDir</code>? Which one should you prefer in new code and why?</li>
+        <li>Why does <code>io.Copy</code> not require you to manage buffers yourself? What is its default buffer size?</li>
+    </ol>
+
+    <p><strong>[B] Find the Error in the Following Programs</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("data.txt")
+    fmt.Println("File opened!")
+    if err != nil {
+        fmt.Println("Error:", err)
+    }
+    defer file.Close()
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import (
+    "bufio"
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Create("output.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    writer := bufio.NewWriter(file)
+    writer.WriteString("Hello, World!\n")
+    writer.WriteString("This is important data.\n")
+    // File is closed, data is written... right?
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("output.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    file.WriteString("Writing some data!\n")
+    fmt.Println("Done writing!")
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "os"
+)
+
+type User struct {
+    name  string
+    email string
+    age   int
+}
+
+func main() {
+    user := User{"Alice", "alice@example.com", 30}
+    file, err := os.Create("user.json")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    json.NewEncoder(file).Encode(user)
+    fmt.Println("User written to JSON!")
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    data, err := os.ReadFile("bigfile.txt")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+
+    os.WriteFile("copy.txt", data)
+    fmt.Println("File copied!")
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.OpenFile("log.txt",
+        os.O_TRUNC|os.O_CREATE|os.O_WRONLY, 0644)
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    file.WriteString("Log entry 1\n")
+    file.WriteString("Log entry 2\n")
+    fmt.Println("Log entries appended!")
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import (
+    "encoding/csv"
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.Open("data.csv")
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    defer file.Close()
+
+    reader := csv.NewReader(file)
+    records := reader.ReadAll()
+    for _, row := range records {
+        fmt.Println(row)
+    }
+}
+</pre>
+
+    <p><strong>[C] Predict the Output</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    os.WriteFile("test.txt", []byte("Hello"), 0644)
+    os.WriteFile("test.txt", []byte("World"), 0644)
+    data, _ := os.ReadFile("test.txt")
+    fmt.Println(string(data))
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    info, err := os.Stat("nonexistent.txt")
+    fmt.Println(info, err != nil)
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    f, _ := os.Create("count.txt")
+    for i := 1; i &lt;= 5; i++ {
+        fmt.Fprintf(f, "%d ", i)
+    }
+    f.Close()
+
+    data, _ := os.ReadFile("count.txt")
+    fmt.Println(string(data))
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "os"
+)
+
+func main() {
+    type Item struct {
+        Name  string `json:"name"`
+        Count int    `json:"count"`
+    }
+
+    os.WriteFile("item.json", []byte(`{"name":"pen","count":5}`), 0644)
+
+    file, _ := os.Open("item.json")
+    defer file.Close()
+
+    var item Item
+    json.NewDecoder(file).Decode(&amp;item)
+    fmt.Printf("%s: %d\n", item.Name, item.Count)
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    os.WriteFile("abc.txt", []byte("ABCDE"), 0644)
+    f, _ := os.Open("abc.txt")
+    defer f.Close()
+
+    buf := make([]byte, 3)
+    n, _ := f.Read(buf)
+    fmt.Printf("Read %d bytes: %s\n", n, string(buf[:n]))
+
+    n, _ = f.Read(buf)
+    fmt.Printf("Read %d bytes: %s\n", n, string(buf[:n]))
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    os.Mkdir("testdir", 0755)
+    info, _ := os.Stat("testdir")
+    fmt.Println(info.IsDir())
+    fmt.Println(info.Name())
+    os.Remove("testdir")
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import (
+    "encoding/csv"
+    "fmt"
+    "strings"
+)
+
+func main() {
+    data := "a,b,c\n1,2,3\n4,5,6"
+    reader := csv.NewReader(strings.NewReader(data))
+    records, _ := reader.ReadAll()
+    fmt.Println(len(records))
+    fmt.Println(records[1][2])
+}
+</pre>
+
+    <p>(8)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    os.WriteFile("append.txt", []byte("Start\n"), 0644)
+
+    f, _ := os.OpenFile("append.txt",
+        os.O_APPEND|os.O_WRONLY, 0644)
+    f.WriteString("Middle\n")
+    f.WriteString("End\n")
+    f.Close()
+
+    data, _ := os.ReadFile("append.txt")
+    fmt.Print(string(data))
+}
+</pre>
+
+    <p><strong>[D] Programming Exercises</strong></p>
+    <ol>
+        <li><strong>Word Counter:</strong> Write a program that reads a text file and prints the frequency of each word, sorted alphabetically. Ignore case (treat "The" and "the" as the same word).</li>
+        <li><strong>File Copy Utility:</strong> Write a program that takes a source and destination filename as command-line arguments and copies the file. Print the number of bytes copied. Handle all errors gracefully.</li>
+        <li><strong>Log File Analyzer:</strong> Write a program that reads a log file where each line has the format <code>[TIMESTAMP] LEVEL: message</code>. Count the number of INFO, WARNING, and ERROR entries. Print the summary and list all ERROR lines.</li>
+        <li><strong>CSV Processor:</strong> Write a program that reads a CSV file of student records (Name, Math, Science, English), computes each student's average, and writes a new CSV file with an added "Average" column.</li>
+        <li><strong>Config File Reader:</strong> Write a program that reads a configuration file in <code>key=value</code> format (one per line, ignoring blank lines and lines starting with <code>#</code>). Store values in a map and print them.</li>
+        <li><strong>Directory Size Calculator:</strong> Write a program that takes a directory path as input and recursively calculates the total size of all files in it. Print the result in human-readable format (bytes, KB, MB, GB).</li>
+        <li><strong>File Merger:</strong> Write a program that takes multiple text file names as command-line arguments and merges their contents into a single output file, with a header line before each file's content.</li>
+        <li><strong>JSON Address Book:</strong> Build a simple address book that stores contacts (name, phone, email) in a JSON file. Support operations: add a contact, search by name, delete a contact, and list all contacts.</li>
+        <li><strong>Line Numberer:</strong> Write a program that reads a source file and creates a new file with line numbers prefixed to each line (e.g., <code>   1: package main</code>).</li>
+        <li><strong>Duplicate File Finder:</strong> Write a program that scans a directory and finds files with identical content (not just name). Use file size as a first filter, then compare contents. Print groups of duplicates.</li>
+        <li><strong>File Encryptor/Decryptor:</strong> Write a program that reads a file, applies a simple XOR cipher with a user-provided key, and writes the result to a new file. The same program should work for both encryption and decryption.</li>
+        <li><strong>Tail Command:</strong> Write a program that mimics the Unix <code>tail</code> command — display the last N lines of a file (default N=10). Accept the filename and optional <code>-n</code> flag as command-line arguments.</li>
+        <li><strong>CSV to JSON Converter:</strong> Write a program that reads a CSV file (with headers in the first row) and converts it to a JSON file where each row becomes a JSON object with the column headers as keys.</li>
+        <li><strong>File Watcher:</strong> Write a program that monitors a file for changes by periodically checking its modification time (using <code>os.Stat</code>). When the file changes, print a message with the new modification time and file size.</li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter14.html">← Chapter 14</a>
+    <a href="chapter16.html">Chapter 16 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 15: File Input/Output</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

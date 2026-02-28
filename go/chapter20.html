@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 20: Testing in Go — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 20</span>
+    <h2>Testing in Go</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Why Test</li>
+        <li>The testing Package</li>
+        <li>Writing Your First Test</li>
+        <li>Running Tests</li>
+        <li>Table-Driven Tests</li>
+        <li>Subtests</li>
+        <li>Test Helpers</li>
+        <li>Benchmarks</li>
+        <li>Test Coverage</li>
+        <li>Testable Examples</li>
+        <li>Test Fixtures and TestMain</li>
+        <li>Fuzzing</li>
+        <li>Mocking and Interfaces</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHY TEST                       -->
+<!-- ============================== -->
+
+<h3>Why Test?</h3>
+
+<p class="drop-cap">You wouldn't buy a car without test-driving it. You wouldn't eat a suspicious-looking mushroom without checking if it's edible. You wouldn't board an airplane held together with duct tape and a prayer. And yet — <em>so many</em> programmers happily ship code they've never tested. They write a function, squint at it for three seconds, mutter "looks correct," and deploy it straight to production. Then at 3 AM their phone rings, their manager is screaming, and the entire database has been replaced with the lyrics to "Bohemian Rhapsody." Testing, my friends, is the seatbelt of programming. It doesn't prevent crashes, but it dramatically increases your chances of surviving them.</p>
+
+<p>Now here's the beautiful part: <strong>Go has testing built right into the language.</strong> No third-party frameworks. No <code>npm install jest mocha chai sinon karma jasmine supertest expect --save-dev</code> nonsense. No XML configuration files longer than the actual code. Go gives you the <code>testing</code> package, the <code>go test</code> command, and says, "Here you go. No excuses now."</p>
+
+<p>This is very much in Go's philosophy — batteries included, opinions strong, ceremony minimal. The Go team believes that if testing requires installing a framework, configuring it, and reading a 200-page manual, developers simply won't test. So they made it as easy as breathing. Well, almost. You still have to <em>write</em> the tests.</p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> In Go, testing isn't an afterthought — it's a first-class citizen. The language was designed from day one with testing support. Even the standard library has thousands of tests. If Rob Pike tests his code, so should you.
+</div>
+
+<!-- ============================== -->
+<!-- THE TESTING PACKAGE            -->
+<!-- ============================== -->
+
+<h3>The testing Package</h3>
+
+<p>Go's testing infrastructure revolves around three things:</p>
+
+<ol>
+    <li><strong>The <code>testing</code> package:</strong> <code>import "testing"</code></li>
+    <li><strong>File naming convention:</strong> Test files must end with <code>_test.go</code></li>
+    <li><strong>Function naming convention:</strong> Test functions must start with <code>Test</code> and accept <code>*testing.T</code></li>
+</ol>
+
+<p>Let's say you have a file called <code>math.go</code>. Your tests go in <code>math_test.go</code>. That's it. No special directories, no configuration files, no sacrificial offerings to the CI/CD gods. Go's compiler is smart enough to <strong>exclude</strong> <code>_test.go</code> files from your final binary — they only compile and run when you say <code>go test</code>.</p>
+
+<pre>
+// math.go
+package mathutil
+
+func Add(a, b int) int {
+    return a + b
+}
+</pre>
+
+<pre>
+// math_test.go
+package mathutil
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+    result := Add(2, 3)
+    if result != 5 {
+        t.Errorf("Add(2, 3) = %d; want 5", result)
+    }
+}
+</pre>
+
+<p>Notice three things:</p>
+<ul>
+    <li>The test file is in the <strong>same package</strong> (<code>mathutil</code>) — so it can access unexported functions too.</li>
+    <li>The function name starts with <code>Test</code>, followed by a capital letter (<code>TestAdd</code>, not <code>Testadd</code>).</li>
+    <li>The function takes exactly one parameter: <code>t *testing.T</code>.</li>
+</ul>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> If your test function is named <code>Testadd</code> (lowercase 'a' after Test), Go will silently ignore it. The character after "Test" <em>must</em> be uppercase or the function won't be recognized as a test. This has caused more head-scratching than a lice outbreak.
+</div>
+
+<p>You can also write tests in an <strong>external test package</strong> by using <code>package mathutil_test</code>. This tests only the exported API, which is great for testing from the user's perspective:</p>
+
+<pre>
+// math_external_test.go
+package mathutil_test
+
+import (
+    "testing"
+    "myproject/mathutil"
+)
+
+func TestAddExternal(t *testing.T) {
+    result := mathutil.Add(2, 3)
+    if result != 5 {
+        t.Errorf("Add(2, 3) = %d; want 5", result)
+    }
+}
+</pre>
+
+<!-- ============================== -->
+<!-- WRITING YOUR FIRST TEST        -->
+<!-- ============================== -->
+
+<h3>Writing Your First Test</h3>
+
+<p class="drop-cap">Let's write a proper test and explore all the tools the <code>*testing.T</code> type gives us. Think of <code>t</code> as your test's personal assistant — it can log messages, report errors, skip tests, and even panic when things go truly sideways.</p>
+
+<p>First, let's create a small <code>calc</code> package:</p>
+
+<pre>
+// calc.go
+package calc
+
+import "errors"
+
+func Add(a, b int) int {
+    return a + b
+}
+
+func Subtract(a, b int) int {
+    return a - b
+}
+
+func Divide(a, b float64) (float64, error) {
+    if b == 0 {
+        return 0, errors.New("division by zero")
+    }
+    return a / b, nil
+}
+</pre>
+
+<p>Now the tests:</p>
+
+<pre>
+// calc_test.go
+package calc
+
+import (
+    "testing"
+)
+
+func TestAdd(t *testing.T) {
+    got := Add(10, 20)
+    want := 30
+    if got != want {
+        t.Errorf("Add(10, 20) = %d; want %d", got, want)
+    }
+}
+
+func TestSubtract(t *testing.T) {
+    got := Subtract(20, 5)
+    want := 15
+    if got != want {
+        t.Errorf("Subtract(20, 5) = %d; want %d", got, want)
+    }
+}
+
+func TestDivide(t *testing.T) {
+    got, err := Divide(10, 2)
+    if err != nil {
+        t.Fatalf("Divide(10, 2) unexpected error: %v", err)
+    }
+    want := 5.0
+    if got != want {
+        t.Errorf("Divide(10, 2) = %f; want %f", got, want)
+    }
+}
+
+func TestDivideByZero(t *testing.T) {
+    _, err := Divide(10, 0)
+    if err == nil {
+        t.Error("Divide(10, 0) expected error, got nil")
+    }
+}
+</pre>
+
+<p>Here's the <code>*testing.T</code> method cheat sheet:</p>
+
+<table style="width:100%; border-collapse: collapse; margin: 1em 0;">
+    <tr style="background: #f0f0f0;">
+        <th style="padding: 8px; border: 1px solid #ddd; text-align:left;">Method</th>
+        <th style="padding: 8px; border: 1px solid #ddd; text-align:left;">What It Does</th>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Error(args...)</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Logs an error, but the test <strong>continues</strong> running</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Errorf(format, args...)</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Like Error, but with Printf-style formatting</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Fatal(args...)</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Logs an error and <strong>stops the test immediately</strong></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Fatalf(format, args...)</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Like Fatal, but with Printf-style formatting</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Log(args...)</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Logs a message (visible only with <code>-v</code> flag)</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Logf(format, args...)</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Like Log, but with Printf-style formatting</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Skip(args...)</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Skips the test with a message</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.SkipNow()</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Skips the test immediately, no message</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.Fail()</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Marks the test as failed but continues</td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>t.FailNow()</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Marks the test as failed and stops immediately</td>
+    </tr>
+</table>
+
+<div class="note">
+    <strong>📝 Note:</strong> When should you use <code>t.Error</code> vs <code>t.Fatal</code>? Use <code>t.Fatal</code> when continuing the test would be pointless — like if a required setup step fails. Use <code>t.Error</code> when you want to collect <em>all</em> failures in one run. Think of <code>t.Fatal</code> as pulling the emergency brake and <code>t.Error</code> as making a note on a clipboard while the car keeps driving.
+</div>
+
+<p>Here's an example using <code>t.Skip</code> — useful when a test depends on an external resource:</p>
+
+<pre>
+func TestDatabaseQuery(t *testing.T) {
+    db, err := connectToTestDB()
+    if err != nil {
+        t.Skip("Skipping: test database not available")
+    }
+    // ... rest of the test
+    _ = db
+}
+</pre>
+
+<!-- ============================== -->
+<!-- RUNNING TESTS                  -->
+<!-- ============================== -->
+
+<h3>Running Tests</h3>
+
+<p class="drop-cap">You've written your tests. Now let's run them! Go gives you several flavors of the <code>go test</code> command, like an ice cream shop for quality assurance enthusiasts.</p>
+
+<pre>
+# Run all tests in the current package
+go test
+
+# Run with verbose output (see individual test names and logs)
+go test -v
+
+# Run a specific test by name
+go test -run TestAdd
+
+# Run tests matching a regex
+go test -run "TestDivide"
+
+# Run ALL tests in ALL packages (recursive)
+go test ./...
+
+# Run tests without using cached results
+go test -count=1
+
+# Run tests with a timeout
+go test -timeout 30s
+
+# Run tests with short mode (skip long-running tests)
+go test -short
+</pre>
+
+<p>When you run <code>go test</code> without <code>-v</code>, you get terse output:</p>
+
+<div class="output">
+<pre>
+PASS
+ok      myproject/calc    0.003s
+</pre>
+</div>
+
+<p>With <code>-v</code> (verbose), you see every test:</p>
+
+<div class="output">
+<pre>
+=== RUN   TestAdd
+--- PASS: TestAdd (0.00s)
+=== RUN   TestSubtract
+--- PASS: TestSubtract (0.00s)
+=== RUN   TestDivide
+--- PASS: TestDivide (0.00s)
+=== RUN   TestDivideByZero
+--- PASS: TestDivideByZero (0.00s)
+PASS
+ok      myproject/calc    0.004s
+</pre>
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Go caches test results! If nothing has changed, <code>go test</code> may say <code>(cached)</code> instead of actually running tests. Use <code>go test -count=1</code> to force fresh execution. This is especially important when your tests depend on external files or environment variables.
+</div>
+
+<p>You can also use <code>-short</code> mode to skip time-consuming tests:</p>
+
+<pre>
+func TestHeavyComputation(t *testing.T) {
+    if testing.Short() {
+        t.Skip("Skipping heavy computation in short mode")
+    }
+    // ... expensive test logic
+}
+</pre>
+
+<!-- ============================== -->
+<!-- TABLE-DRIVEN TESTS             -->
+<!-- ============================== -->
+
+<h3>Table-Driven Tests</h3>
+
+<p class="drop-cap">If Go testing had a signature move — like a wrestler's finishing move or a chef's specialty dish — it would be <strong>table-driven tests</strong>. This pattern is so beloved in the Go community that it's practically a cultural institution. The Go standard library itself uses it <em>everywhere</em>.</p>
+
+<p>The idea is simple: instead of writing a separate test function for every input combination, you define a <strong>table</strong> of test cases (a slice of structs) and loop through them. It's like batch-testing at a factory — same process, different inputs, check each output.</p>
+
+<pre>
+// calc_test.go
+package calc
+
+import "testing"
+
+func TestAddTableDriven(t *testing.T) {
+    tests := []struct {
+        name string
+        a, b int
+        want int
+    }{
+        {"positive numbers", 2, 3, 5},
+        {"negative numbers", -1, -1, -2},
+        {"zero and positive", 0, 5, 5},
+        {"positive and negative", 10, -3, 7},
+        {"both zero", 0, 0, 0},
+        {"large numbers", 1000000, 2000000, 3000000},
+    }
+
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            got := Add(tt.a, tt.b)
+            if got != tt.want {
+                t.Errorf("Add(%d, %d) = %d; want %d",
+                    tt.a, tt.b, got, tt.want)
+            }
+        })
+    }
+}
+</pre>
+
+<div class="output">
+<pre>
+=== RUN   TestAddTableDriven
+=== RUN   TestAddTableDriven/positive_numbers
+=== RUN   TestAddTableDriven/negative_numbers
+=== RUN   TestAddTableDriven/zero_and_positive
+=== RUN   TestAddTableDriven/positive_and_negative
+=== RUN   TestAddTableDriven/both_zero
+=== RUN   TestAddTableDriven/large_numbers
+--- PASS: TestAddTableDriven (0.00s)
+    --- PASS: TestAddTableDriven/positive_numbers (0.00s)
+    --- PASS: TestAddTableDriven/negative_numbers (0.00s)
+    --- PASS: TestAddTableDriven/zero_and_positive (0.00s)
+    --- PASS: TestAddTableDriven/positive_and_negative (0.00s)
+    --- PASS: TestAddTableDriven/both_zero (0.00s)
+    --- PASS: TestAddTableDriven/large_numbers (0.00s)
+PASS
+</pre>
+</div>
+
+<p>Why is this pattern so superior? Let me count the ways:</p>
+
+<ul>
+    <li><strong>Easy to add new cases:</strong> Just add another struct to the slice. No new functions needed.</li>
+    <li><strong>DRY (Don't Repeat Yourself):</strong> The test logic is written once.</li>
+    <li><strong>Clear error messages:</strong> Each case has a name, so failures are easy to find.</li>
+    <li><strong>Runnable individually:</strong> Use <code>go test -run TestAddTableDriven/negative_numbers</code>.</li>
+    <li><strong>Self-documenting:</strong> The table serves as documentation of expected behavior.</li>
+</ul>
+
+<p>Here's a more complex example — testing the <code>Divide</code> function that returns errors:</p>
+
+<pre>
+func TestDivideTableDriven(t *testing.T) {
+    tests := []struct {
+        name      string
+        a, b      float64
+        want      float64
+        wantErr   bool
+    }{
+        {"simple division", 10, 2, 5.0, false},
+        {"division with remainder", 7, 2, 3.5, false},
+        {"divide by zero", 10, 0, 0, true},
+        {"zero numerator", 0, 5, 0, false},
+        {"negative numbers", -10, 2, -5.0, false},
+        {"both negative", -10, -2, 5.0, false},
+    }
+
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            got, err := Divide(tt.a, tt.b)
+            if (err != nil) != tt.wantErr {
+                t.Fatalf("Divide(%v, %v) error = %v, wantErr %v",
+                    tt.a, tt.b, err, tt.wantErr)
+            }
+            if !tt.wantErr && got != tt.want {
+                t.Errorf("Divide(%v, %v) = %v; want %v",
+                    tt.a, tt.b, got, tt.want)
+            }
+        })
+    }
+}
+</pre>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> In older versions of Go (before 1.22), if you used <code>tt</code> inside a closure without passing it explicitly, all goroutines would share the same <code>tt</code> variable and you'd get flaky tests. Since Go 1.22, loop variables are scoped per iteration, so this is no longer a trap. But if you're on an older version, remember to add <code>tt := tt</code> inside the loop!
+</div>
+
+<!-- ============================== -->
+<!-- SUBTESTS                       -->
+<!-- ============================== -->
+
+<h3>Subtests</h3>
+
+<p>We already used subtests in our table-driven tests above — that's the <code>t.Run("name", func(t *testing.T) {...})</code> call. But subtests deserve their own section because they're incredibly powerful.</p>
+
+<p>Subtests let you:</p>
+<ul>
+    <li>Group related tests under a parent test</li>
+    <li>Run specific subtests from the command line</li>
+    <li>Share setup/teardown within a parent test</li>
+    <li>Run subtests <strong>in parallel</strong></li>
+</ul>
+
+<pre>
+func TestStringOperations(t *testing.T) {
+    // Shared setup
+    s := "Hello, World!"
+
+    t.Run("length", func(t *testing.T) {
+        if len(s) != 13 {
+            t.Errorf("len(%q) = %d; want 13", s, len(s))
+        }
+    })
+
+    t.Run("contains", func(t *testing.T) {
+        if !strings.Contains(s, "World") {
+            t.Errorf("%q should contain 'World'", s)
+        }
+    })
+
+    t.Run("uppercase", func(t *testing.T) {
+        upper := strings.ToUpper(s)
+        want := "HELLO, WORLD!"
+        if upper != want {
+            t.Errorf("ToUpper(%q) = %q; want %q", s, upper, want)
+        }
+    })
+}
+</pre>
+
+<p>Run a specific subtest:</p>
+<pre>
+go test -run TestStringOperations/uppercase
+</pre>
+
+<h4>Parallel Subtests</h4>
+
+<p>Need your subtests to run concurrently? Call <code>t.Parallel()</code>:</p>
+
+<pre>
+func TestParallel(t *testing.T) {
+    tests := []struct {
+        name  string
+        input string
+        want  int
+    }{
+        {"empty", "", 0},
+        {"hello", "hello", 5},
+        {"unicode", "こんにちは", 5},
+    }
+
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            t.Parallel() // This subtest runs in parallel!
+            got := len([]rune(tt.input))
+            if got != tt.want {
+                t.Errorf("runeLen(%q) = %d; want %d",
+                    tt.input, got, tt.want)
+            }
+        })
+    }
+}
+</pre>
+
+<div class="note">
+    <strong>📝 Note:</strong> When you call <code>t.Parallel()</code>, the subtest pauses until its parent test function returns, then all parallel subtests run concurrently. The parent test won't be marked complete until all parallel subtests finish. It's like a synchronized swimming team — they all dive in together, and the event isn't over until everyone surfaces.
+</div>
+
+<!-- ============================== -->
+<!-- TEST HELPERS                   -->
+<!-- ============================== -->
+
+<h3>Test Helpers</h3>
+
+<p class="drop-cap">As your test suite grows, you'll notice yourself writing the same checks over and over. Time for helper functions! But there's a gotcha: when a helper function calls <code>t.Error</code>, the error message shows the <em>helper's</em> line number, not the line in your test that called the helper. That's about as useful as a GPS that tells you "you are somewhere on Earth."</p>
+
+<p>Enter <code>t.Helper()</code>:</p>
+
+<pre>
+// assertEqual is a test helper that compares two integers
+func assertEqual(t *testing.T, got, want int) {
+    t.Helper() // Marks this function as a helper
+    if got != want {
+        t.Errorf("got %d; want %d", got, want)
+    }
+}
+
+func TestWithHelper(t *testing.T) {
+    assertEqual(t, Add(2, 3), 5)   // Error points HERE, not inside assertEqual
+    assertEqual(t, Add(-1, 1), 0)
+    assertEqual(t, Add(0, 0), 0)
+}
+</pre>
+
+<p>Without <code>t.Helper()</code>, a failure would report the line inside <code>assertEqual</code>. With it, Go reports the line in <code>TestWithHelper</code> that called the helper. Much more useful for debugging!</p>
+
+<p>Here's a more practical helper pattern — for checking errors:</p>
+
+<pre>
+func assertNoError(t *testing.T, err error) {
+    t.Helper()
+    if err != nil {
+        t.Fatalf("unexpected error: %v", err)
+    }
+}
+
+func assertError(t *testing.T, err error) {
+    t.Helper()
+    if err == nil {
+        t.Fatal("expected an error, got nil")
+    }
+}
+
+func TestDivideWithHelpers(t *testing.T) {
+    result, err := Divide(10, 2)
+    assertNoError(t, err)
+    assertEqual(t, int(result), 5)
+
+    _, err = Divide(10, 0)
+    assertError(t, err)
+}
+</pre>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Some teams create a <code>testutil</code> package with common helpers. That's fine! Just remember: don't go overboard. Go's philosophy prefers explicit, straightforward code over clever abstractions. If your test helpers need their own test helpers, you've gone too far.
+</div>
+
+<!-- ============================== -->
+<!-- BENCHMARKS                     -->
+<!-- ============================== -->
+
+<h3>Benchmarks</h3>
+
+<p class="drop-cap">Tests tell you <em>if</em> your code is correct. Benchmarks tell you <em>how fast</em> it is. Go has benchmarking built right in, because the Go team knows that performance isn't a feature — it's a responsibility. And like all responsibilities, it's easy to ignore until everything catches fire.</p>
+
+<p>Benchmark functions follow the same convention as tests, but with <code>Benchmark</code> prefix and a <code>*testing.B</code> parameter:</p>
+
+<pre>
+func BenchmarkAdd(b *testing.B) {
+    for i := 0; i < b.N; i++ {
+        Add(10, 20)
+    }
+}
+</pre>
+
+<p>The magic is <code>b.N</code> — Go's test runner automatically adjusts this number, running the function enough times to get a statistically meaningful result. It might be 1,000 iterations, it might be 1,000,000,000. Go figures it out. You just write the loop.</p>
+
+<p>Run benchmarks with:</p>
+
+<pre>
+# Run all benchmarks
+go test -bench=.
+
+# Run specific benchmark
+go test -bench=BenchmarkAdd
+
+# Run benchmarks with memory allocation stats
+go test -bench=. -benchmem
+
+# Run benchmarks N times for better accuracy
+go test -bench=. -count=5
+
+# Set benchmark time
+go test -bench=. -benchtime=5s
+</pre>
+
+<div class="output">
+<pre>
+goos: darwin
+goarch: arm64
+pkg: myproject/calc
+BenchmarkAdd-8    1000000000    0.2920 ns/op    0 B/op    0 allocs/op
+PASS
+ok      myproject/calc    0.529s
+</pre>
+</div>
+
+<p>Reading this output:</p>
+<ul>
+    <li><code>BenchmarkAdd-8</code> — benchmark name, <code>-8</code> means 8 CPU cores used</li>
+    <li><code>1000000000</code> — the loop ran 1 billion times (that's <code>b.N</code>)</li>
+    <li><code>0.2920 ns/op</code> — each operation took ~0.29 nanoseconds</li>
+    <li><code>0 B/op</code> — zero bytes allocated per operation</li>
+    <li><code>0 allocs/op</code> — zero heap allocations per operation</li>
+</ul>
+
+<h4>Comparison Benchmarks</h4>
+
+<p>Benchmarks are most useful when comparing approaches. Let's say we want to compare string concatenation methods:</p>
+
+<pre>
+package concat
+
+import (
+    "strings"
+    "testing"
+)
+
+func ConcatPlus(strs []string) string {
+    result := ""
+    for _, s := range strs {
+        result += s
+    }
+    return result
+}
+
+func ConcatBuilder(strs []string) string {
+    var builder strings.Builder
+    for _, s := range strs {
+        builder.WriteString(s)
+    }
+    return builder.String()
+}
+
+func ConcatJoin(strs []string) string {
+    return strings.Join(strs, "")
+}
+
+func BenchmarkConcatPlus(b *testing.B) {
+    strs := []string{"hello", " ", "world", " ", "from", " ", "go"}
+    for i := 0; i < b.N; i++ {
+        ConcatPlus(strs)
+    }
+}
+
+func BenchmarkConcatBuilder(b *testing.B) {
+    strs := []string{"hello", " ", "world", " ", "from", " ", "go"}
+    for i := 0; i < b.N; i++ {
+        ConcatBuilder(strs)
+    }
+}
+
+func BenchmarkConcatJoin(b *testing.B) {
+    strs := []string{"hello", " ", "world", " ", "from", " ", "go"}
+    for i := 0; i < b.N; i++ {
+        ConcatJoin(strs)
+    }
+}
+</pre>
+
+<div class="output">
+<pre>
+BenchmarkConcatPlus-8       5765498    207.3 ns/op    56 B/op    6 allocs/op
+BenchmarkConcatBuilder-8   12487568     96.1 ns/op    64 B/op    2 allocs/op
+BenchmarkConcatJoin-8      18973452     63.2 ns/op    32 B/op    1 allocs/op
+</pre>
+</div>
+
+<p>Look at that! <code>strings.Join</code> is over 3x faster than <code>+=</code> concatenation, and uses far fewer allocations. This is why benchmarks matter — your gut feeling about performance is often wrong. Data doesn't lie.</p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> If your benchmark needs expensive setup, use <code>b.ResetTimer()</code> after the setup code to exclude setup time from measurements. Use <code>b.StopTimer()</code> and <code>b.StartTimer()</code> if you need to pause timing mid-benchmark.
+</div>
+
+<pre>
+func BenchmarkWithSetup(b *testing.B) {
+    // Expensive setup
+    data := generateLargeDataset()
+    b.ResetTimer() // Don't count setup time
+
+    for i := 0; i < b.N; i++ {
+        processData(data)
+    }
+}
+</pre>
+
+<!-- ============================== -->
+<!-- TEST COVERAGE                  -->
+<!-- ============================== -->
+
+<h3>Test Coverage</h3>
+
+<p>Test coverage tells you what percentage of your code is executed by your tests. It's like knowing what percentage of your house has smoke detectors — 100% is ideal, but even 80% is better than 0%.</p>
+
+<pre>
+# Basic coverage percentage
+go test -cover
+
+# Generate a coverage profile
+go test -coverprofile=coverage.out
+
+# View coverage in the browser (gorgeous HTML report!)
+go tool cover -html=coverage.out
+
+# View coverage by function
+go tool cover -func=coverage.out
+</pre>
+
+<div class="output">
+<pre>
+go test -cover
+PASS
+coverage: 85.7% of statements
+ok      myproject/calc    0.003s
+</pre>
+</div>
+
+<div class="output">
+<pre>
+go tool cover -func=coverage.out
+myproject/calc/calc.go:5:     Add           100.0%
+myproject/calc/calc.go:9:     Subtract      100.0%
+myproject/calc/calc.go:13:    Divide         80.0%
+total:                        (statements)   85.7%
+</pre>
+</div>
+
+<p>The HTML report is magical — it highlights covered lines in <span style="color: green; font-weight: bold;">green</span> and uncovered lines in <span style="color: red; font-weight: bold;">red</span>, making it immediately obvious where you need more tests.</p>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> High coverage doesn't mean good tests! You can have 100% coverage with tests that never actually check results. Coverage tells you what code <em>ran</em>, not what code was <em>verified</em>. A test that calls every function but never uses <code>t.Error</code> has great coverage and zero value. It's like visiting every room in a house but never checking if the lights work.
+</div>
+
+<div class="note">
+    <strong>📝 Note:</strong> Don't chase 100% coverage like it's a high score. Some code — error handling for impossible conditions, platform-specific branches, main() functions — is hard to test and not worth the effort. Aim for thorough testing of your <em>logic</em>, not an arbitrary number.
+</div>
+
+<!-- ============================== -->
+<!-- TESTABLE EXAMPLES              -->
+<!-- ============================== -->
+
+<h3>Testable Examples</h3>
+
+<p class="drop-cap">Here's a delightful Go feature: examples that are <em>also</em> tests. You write a function that starts with <code>Example</code>, add an <code>// Output:</code> comment, and Go will (a) run it as a test to verify the output, and (b) display it in the <code>godoc</code> documentation. One function, two purposes — like a sofa bed, but actually useful.</p>
+
+<pre>
+func ExampleAdd() {
+    fmt.Println(Add(2, 3))
+    fmt.Println(Add(-1, 1))
+    fmt.Println(Add(0, 0))
+    // Output:
+    // 5
+    // 0
+    // 0
+}
+</pre>
+
+<p>When you run <code>go test</code>, this example is executed and the actual output is compared to the <code>// Output:</code> comment. If they don't match, the test fails.</p>
+
+<p>You can write examples for specific methods too:</p>
+
+<pre>
+func ExampleDivide() {
+    result, err := Divide(10, 3)
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+    fmt.Printf("%.2f\n", result)
+    // Output:
+    // 3.33
+}
+
+func ExampleDivide_byZero() {
+    _, err := Divide(10, 0)
+    fmt.Println(err)
+    // Output:
+    // division by zero
+}
+</pre>
+
+<p>Naming conventions for examples:</p>
+<ul>
+    <li><code>ExampleAdd()</code> — example for the <code>Add</code> function</li>
+    <li><code>ExampleAdd_negative()</code> — second example with a suffix</li>
+    <li><code>ExampleMyType_Method()</code> — example for a type's method</li>
+    <li><code>Example()</code> — whole-package example</li>
+</ul>
+
+<p>For unordered output, use <code>// Unordered output:</code>:</p>
+
+<pre>
+func ExampleMapIteration() {
+    m := map[string]int{"a": 1, "b": 2, "c": 3}
+    for k, v := range m {
+        fmt.Printf("%s: %d\n", k, v)
+    }
+    // Unordered output:
+    // a: 1
+    // b: 2
+    // c: 3
+}
+</pre>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Testable examples are arguably the best form of documentation. They show <em>exactly</em> how to use a function, and since they're verified by <code>go test</code>, they can never go stale. Unlike comments, which rot faster than forgotten leftovers in the office fridge.
+</div>
+
+<!-- ============================== -->
+<!-- TEST FIXTURES AND TESTMAIN     -->
+<!-- ============================== -->
+
+<h3>Test Fixtures and TestMain</h3>
+
+<p>Sometimes your tests need external data — JSON files, SQL scripts, configuration templates. Go has a convention for this: the <code>testdata/</code> directory.</p>
+
+<pre>
+mypackage/
+├── parser.go
+├── parser_test.go
+└── testdata/
+    ├── valid_input.json
+    ├── invalid_input.json
+    └── expected_output.txt
+</pre>
+
+<p>The <code>testdata/</code> directory is special — Go's build system ignores it when building your package, but your tests can access it normally:</p>
+
+<pre>
+func TestParseJSON(t *testing.T) {
+    data, err := os.ReadFile("testdata/valid_input.json")
+    if err != nil {
+        t.Fatalf("failed to read test fixture: %v", err)
+    }
+
+    result, err := ParseJSON(data)
+    if err != nil {
+        t.Fatalf("ParseJSON() error: %v", err)
+    }
+
+    if result.Name != "Gopher" {
+        t.Errorf("Name = %q; want 'Gopher'", result.Name)
+    }
+}
+</pre>
+
+<h4>TestMain: Setup and Teardown</h4>
+
+<p>If you need setup <em>before any tests run</em> and teardown <em>after all tests finish</em> (like starting a test database or creating temp directories), use <code>TestMain</code>:</p>
+
+<pre>
+func TestMain(m *testing.M) {
+    // Setup: runs before any tests
+    fmt.Println("Setting up test environment...")
+    db := setupTestDatabase()
+
+    // Run all tests
+    exitCode := m.Run()
+
+    // Teardown: runs after all tests
+    fmt.Println("Tearing down test environment...")
+    db.Close()
+    cleanupTempFiles()
+
+    os.Exit(exitCode)
+}
+</pre>
+
+<div class="note">
+    <strong>📝 Note:</strong> There can be only one <code>TestMain</code> per package. It receives <code>*testing.M</code> (not <code>*testing.T</code>), and you <em>must</em> call <code>m.Run()</code> to actually execute the tests. Don't forget <code>os.Exit(exitCode)</code> — without it, a test failure won't propagate to the exit code and your CI pipeline will think everything's fine. Which it isn't.
+</div>
+
+<h4>t.Cleanup: Per-Test Teardown</h4>
+
+<p>For cleanup that's specific to a single test, use <code>t.Cleanup</code>:</p>
+
+<pre>
+func TestWithTempFile(t *testing.T) {
+    // Create a temp file
+    f, err := os.CreateTemp("", "test-*.txt")
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    // Register cleanup — runs when this test finishes
+    t.Cleanup(func() {
+        os.Remove(f.Name())
+    })
+
+    // Write test data
+    f.WriteString("hello, testing!")
+    f.Close()
+
+    // ... test logic using the temp file
+    data, _ := os.ReadFile(f.Name())
+    if string(data) != "hello, testing!" {
+        t.Error("file content mismatch")
+    }
+}
+</pre>
+
+<p><code>t.Cleanup</code> is wonderful because:</p>
+<ul>
+    <li>It runs even if the test panics</li>
+    <li>Multiple cleanup functions are called in <strong>LIFO</strong> (last registered, first called) order</li>
+    <li>It makes tests self-contained — no forgotten temp files littering your disk</li>
+</ul>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> In Go 1.15+, <code>t.TempDir()</code> creates a temporary directory that is automatically cleaned up when the test finishes. No <code>t.Cleanup</code> needed!
+</div>
+
+<pre>
+func TestWithTempDir(t *testing.T) {
+    dir := t.TempDir() // Automatically removed after test!
+
+    path := filepath.Join(dir, "config.json")
+    os.WriteFile(path, []byte(`{"key": "value"}`), 0644)
+
+    // ... test logic
+}
+</pre>
+
+<!-- ============================== -->
+<!-- FUZZING                        -->
+<!-- ============================== -->
+
+<h3>Fuzzing</h3>
+
+<p class="drop-cap">Regular tests check specific inputs you <em>thought of</em>. Fuzzing checks inputs you <em>never imagined</em>. Introduced in Go 1.18, fuzzing is like hiring a mischievous gremlin to throw random garbage at your functions and see what breaks. It's automated chaos testing, and it's magnificent.</p>
+
+<p>Consider this innocent-looking function:</p>
+
+<pre>
+// reverse.go
+package strutil
+
+func Reverse(s string) string {
+    runes := []rune(s)
+    for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
+        runes[i], runes[j] = runes[j], runes[i]
+    }
+    return string(runes)
+}
+</pre>
+
+<p>Looks correct, right? Let's fuzz it:</p>
+
+<pre>
+// reverse_test.go
+package strutil
+
+import (
+    "testing"
+    "unicode/utf8"
+)
+
+func FuzzReverse(f *testing.F) {
+    // Seed corpus: initial inputs for the fuzzer to start from
+    f.Add("hello")
+    f.Add("world")
+    f.Add("")
+    f.Add("a")
+    f.Add("こんにちは")
+
+    f.Fuzz(func(t *testing.T, orig string) {
+        rev := Reverse(orig)
+        doubleRev := Reverse(rev)
+
+        // Property 1: Reversing twice should give the original
+        if orig != doubleRev {
+            t.Errorf("Reverse(Reverse(%q)) = %q; want %q",
+                orig, doubleRev, orig)
+        }
+
+        // Property 2: Length should be preserved
+        if utf8.RuneCountInString(orig) != utf8.RuneCountInString(rev) {
+            t.Errorf("Reverse(%q) changed rune count: %d vs %d",
+                orig,
+                utf8.RuneCountInString(orig),
+                utf8.RuneCountInString(rev))
+        }
+    })
+}
+</pre>
+
+<p>Run the fuzzer:</p>
+
+<pre>
+# Run the fuzz test (runs until you press Ctrl+C or it finds a bug)
+go test -fuzz=FuzzReverse
+
+# Run for a specific duration
+go test -fuzz=FuzzReverse -fuzztime=30s
+
+# Run the seed corpus only (like a normal test)
+go test -run=FuzzReverse
+</pre>
+
+<div class="output">
+<pre>
+fuzz: elapsed: 0s, gathering baseline coverage: 0/5 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 5/5 completed, now fuzzing
+fuzz: elapsed: 3s, execs: 325017 (108336/sec), new interesting: 2 (total: 7)
+fuzz: elapsed: 6s, execs: 680124 (118374/sec), new interesting: 2 (total: 7)
+^C
+PASS
+</pre>
+</div>
+
+<p>The fuzzer generates random inputs, mutating the seed corpus. If it finds a failing input, it saves it in <code>testdata/fuzz/FuzzReverse/</code> so the regression test is preserved forever.</p>
+
+<div class="note">
+    <strong>📝 Note:</strong> Fuzz functions use <code>*testing.F</code> (not <code>*testing.T</code>). The <code>f.Add()</code> calls define the seed corpus — starting points for mutation. The fuzz function inside <code>f.Fuzz()</code> receives <code>*testing.T</code> because each fuzz iteration is essentially a subtest. Supported seed types include <code>string</code>, <code>[]byte</code>, <code>int</code>, <code>float64</code>, <code>bool</code>, and more.
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Fuzzing is most effective for functions that process external input — parsers, validators, decoders, and serializers. These are exactly the functions where unexpected input causes the most spectacular failures. The fuzzer is your first line of defense against the creative chaos of real-world data.
+</div>
+
+<!-- ============================== -->
+<!-- MOCKING AND INTERFACES         -->
+<!-- ============================== -->
+
+<h3>Mocking and Interfaces</h3>
+
+<p class="drop-cap">In languages like Java, mocking requires heavyweight libraries like Mockito. In Go? You just use <strong>interfaces</strong>. That's it. Go's implicit interface satisfaction makes mocking so natural that you barely even notice you're doing it. It's like mocking was a first-class citizen all along — because, well, interfaces are.</p>
+
+<p>The key insight: <strong>depend on interfaces, not concrete types</strong>. This makes your code testable <em>and</em> flexible.</p>
+
+<p>Let's say you have a service that sends emails:</p>
+
+<pre>
+// notifier.go
+package notifier
+
+// EmailSender defines the behavior we need
+type EmailSender interface {
+    SendEmail(to, subject, body string) error
+}
+
+// NotificationService depends on the interface, not a concrete type
+type NotificationService struct {
+    sender EmailSender
+}
+
+func NewNotificationService(s EmailSender) *NotificationService {
+    return &NotificationService{sender: s}
+}
+
+func (ns *NotificationService) NotifyUser(email, msg string) error {
+    return ns.sender.SendEmail(email, "Notification", msg)
+}
+</pre>
+
+<p>In production, you'd use a real email sender. In tests, you create a <strong>mock</strong>:</p>
+
+<pre>
+// notifier_test.go
+package notifier
+
+import "testing"
+
+// MockEmailSender records calls instead of sending real emails
+type MockEmailSender struct {
+    Calls []struct {
+        To, Subject, Body string
+    }
+    ErrToReturn error
+}
+
+func (m *MockEmailSender) SendEmail(to, subject, body string) error {
+    m.Calls = append(m.Calls, struct {
+        To, Subject, Body string
+    }{to, subject, body})
+    return m.ErrToReturn
+}
+
+func TestNotifyUser(t *testing.T) {
+    mock := &MockEmailSender{}
+    service := NewNotificationService(mock)
+
+    err := service.NotifyUser("gopher@golang.org", "Hello!")
+    if err != nil {
+        t.Fatalf("unexpected error: %v", err)
+    }
+
+    // Verify the mock was called correctly
+    if len(mock.Calls) != 1 {
+        t.Fatalf("expected 1 call, got %d", len(mock.Calls))
+    }
+
+    call := mock.Calls[0]
+    if call.To != "gopher@golang.org" {
+        t.Errorf("To = %q; want 'gopher@golang.org'", call.To)
+    }
+    if call.Subject != "Notification" {
+        t.Errorf("Subject = %q; want 'Notification'", call.Subject)
+    }
+    if call.Body != "Hello!" {
+        t.Errorf("Body = %q; want 'Hello!'", call.Body)
+    }
+}
+
+func TestNotifyUserError(t *testing.T) {
+    mock := &MockEmailSender{
+        ErrToReturn: fmt.Errorf("SMTP server on fire"),
+    }
+    service := NewNotificationService(mock)
+
+    err := service.NotifyUser("gopher@golang.org", "Hello!")
+    if err == nil {
+        t.Fatal("expected error, got nil")
+    }
+}
+</pre>
+
+<p>Here's another common pattern — mocking a data store:</p>
+
+<pre>
+// UserStore defines the data access interface
+type UserStore interface {
+    GetUser(id int) (*User, error)
+    SaveUser(u *User) error
+}
+
+// MockUserStore for testing
+type MockUserStore struct {
+    Users     map[int]*User
+    SavedUser *User
+    GetErr    error
+    SaveErr   error
+}
+
+func (m *MockUserStore) GetUser(id int) (*User, error) {
+    if m.GetErr != nil {
+        return nil, m.GetErr
+    }
+    u, ok := m.Users[id]
+    if !ok {
+        return nil, fmt.Errorf("user %d not found", id)
+    }
+    return u, nil
+}
+
+func (m *MockUserStore) SaveUser(u *User) error {
+    if m.SaveErr != nil {
+        return m.SaveErr
+    }
+    m.SavedUser = u
+    return nil
+}
+</pre>
+
+<div class="note">
+    <strong>📝 Note:</strong> Go's interfaces are satisfied <em>implicitly</em>. Your mock doesn't need to declare "I implement EmailSender" — it just needs to have the right methods. This is one of Go's most powerful features, and it makes mocking almost effortless compared to languages that require explicit interface declarations.
+</div>
+
+<p>The golden rules of testable Go code:</p>
+<ol>
+    <li><strong>Accept interfaces, return structs.</strong> Functions should depend on behavior (interfaces), not specific implementations.</li>
+    <li><strong>Keep interfaces small.</strong> An interface with one or two methods is easy to mock. An interface with twenty methods is a nightmare.</li>
+    <li><strong>Define interfaces where they're used</strong>, not where they're implemented. The consumer defines what it needs.</li>
+    <li><strong>No mocking library needed.</strong> Go's type system handles it all.</li>
+</ol>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> Don't create interfaces "just in case." Only create an interface when you have (or foresee) more than one implementation — and testing absolutely counts as a second implementation. Interface pollution is a real problem in Go codebases written by recovering Java developers.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>Go has <strong>testing built in</strong> — no external frameworks required. Use the <code>testing</code> package and <code>go test</code> command.</li>
+        <li>Test files end in <code>_test.go</code>. Test functions start with <code>Test</code> and accept <code>*testing.T</code>.</li>
+        <li>Use <code>t.Error</code>/<code>t.Errorf</code> for non-fatal failures and <code>t.Fatal</code>/<code>t.Fatalf</code> when continuing is pointless.</li>
+        <li><code>go test -v</code> for verbose output, <code>go test -run Name</code> to run specific tests, <code>go test ./...</code> for all packages.</li>
+        <li><strong>Table-driven tests</strong> are Go's signature pattern: define test cases as a slice of structs, loop and run. Clean, extensible, and self-documenting.</li>
+        <li><strong>Subtests</strong> (<code>t.Run</code>) enable grouping, selective execution, and parallel testing.</li>
+        <li><code>t.Helper()</code> makes helper functions report errors at the caller's line, not the helper's.</li>
+        <li><strong>Benchmarks</strong> use <code>func BenchmarkXxx(b *testing.B)</code> with a <code>b.N</code> loop. Run with <code>go test -bench=.</code> and <code>-benchmem</code>.</li>
+        <li><strong>Test coverage:</strong> <code>go test -cover</code> for percentage, <code>-coverprofile</code> + <code>go tool cover -html</code> for visual reports.</li>
+        <li><strong>Testable examples</strong> start with <code>Example</code> and use <code>// Output:</code> comments. They serve as tests <em>and</em> documentation.</li>
+        <li>The <code>testdata/</code> directory holds test fixtures. <code>TestMain</code> handles package-level setup/teardown. <code>t.Cleanup</code> handles per-test cleanup.</li>
+        <li><strong>Fuzzing</strong> (Go 1.18+) uses <code>func FuzzXxx(f *testing.F)</code> to test with random, mutated inputs and find edge cases.</li>
+        <li><strong>Mocking in Go</strong> uses interfaces — define an interface, create a mock struct that implements it, inject it in tests. No mocking library needed!</li>
+        <li><strong>Accept interfaces, return structs</strong> — the golden rule for testable Go code.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                      -->
+<!-- ============================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What suffix must Go test files have? Why does Go use this convention instead of a separate test directory?</li>
+        <li>Explain the difference between <code>t.Error</code> and <code>t.Fatal</code>. When would you prefer one over the other?</li>
+        <li>What is the purpose of <code>t.Helper()</code>? What happens if you forget to call it in a helper function?</li>
+        <li>Why does Go cache test results? How do you force tests to run fresh without using cached results?</li>
+        <li>Explain what <code>b.N</code> is in a benchmark function. Why shouldn't you hardcode a loop count instead of using <code>b.N</code>?</li>
+        <li>What does 100% test coverage <em>actually</em> mean? Does it guarantee your code is bug-free? Explain with an example.</li>
+        <li>How do testable examples (<code>ExampleXxx</code>) serve a dual purpose? What makes them different from regular tests?</li>
+        <li>What is the difference between <code>TestMain</code> and <code>t.Cleanup</code>? When would you use each?</li>
+        <li>In fuzzing, what is a "seed corpus" and why is it important? What types can be used as seed inputs?</li>
+        <li>Why does Go not need a dedicated mocking library like Mockito or unittest.mock? What language feature makes mocking natural?</li>
+    </ol>
+
+    <h4>[B] Fix the Failing Tests</h4>
+    <p>Each of the following test snippets has a bug. Identify the problem and fix it.</p>
+    <ol>
+        <li>
+            <p>This test is never recognized by <code>go test</code>:</p>
+<pre>
+func Testadd(t *testing.T) {
+    if Add(1, 2) != 3 {
+        t.Error("Add(1, 2) should be 3")
+    }
+}
+</pre>
+        </li>
+        <li>
+            <p>This test compiles but never reports a failure even when the function returns a wrong result:</p>
+<pre>
+func TestMultiply(t *testing.T) {
+    result := Multiply(3, 4)
+    if result != 12 {
+        fmt.Println("expected 12, got", result)
+    }
+}
+</pre>
+        </li>
+        <li>
+            <p>This benchmark always shows 0 ns/op regardless of the function's actual speed:</p>
+<pre>
+func BenchmarkSort(b *testing.B) {
+    data := generateData(10000)
+    sort.Ints(data)
+}
+</pre>
+        </li>
+        <li>
+            <p>This testable example always fails:</p>
+<pre>
+func ExampleGreet() {
+    fmt.Println(Greet("Alice"))
+    // Output: Hello, Alice!
+}
+</pre>
+            <p><em>(Assume <code>Greet("Alice")</code> returns <code>"Hello, Alice!"</code>)</em></p>
+        </li>
+        <li>
+            <p>This table-driven test always passes, even with a deliberately wrong expected value:</p>
+<pre>
+func TestSubtract(t *testing.T) {
+    tests := []struct {
+        a, b, want int
+    }{
+        {10, 3, 7},
+        {5, 5, 0},
+        {100, 1, 999}, // deliberately wrong!
+    }
+    for _, tt := range tests {
+        got := Subtract(tt.a, tt.b)
+        if got != tt.want {
+            t.Errorf("Subtract(%d, %d) = %d; want %d",
+                tt.a, tt.b, tt.want, got)
+        }
+    }
+}
+</pre>
+        </li>
+        <li>
+            <p>This <code>TestMain</code> runs but tests always show as passing even when they should fail:</p>
+<pre>
+func TestMain(m *testing.M) {
+    setup()
+    m.Run()
+    teardown()
+}
+</pre>
+        </li>
+        <li>
+            <p>This parallel table-driven test has a race condition on Go versions before 1.22:</p>
+<pre>
+func TestLengths(t *testing.T) {
+    tests := []struct {
+        input string
+        want  int
+    }{
+        {"hello", 5},
+        {"", 0},
+        {"go", 2},
+    }
+    for _, tt := range tests {
+        t.Run(tt.input, func(t *testing.T) {
+            t.Parallel()
+            if len(tt.input) != tt.want {
+                t.Errorf("len(%q) = %d; want %d",
+                    tt.input, len(tt.input), tt.want)
+            }
+        })
+    }
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[C] Write Tests for Given Functions</h4>
+    <ol>
+        <li>
+            <p>Write table-driven tests for this function:</p>
+<pre>
+func Max(a, b int) int {
+    if a > b {
+        return a
+    }
+    return b
+}
+</pre>
+            <p>Include at least 5 test cases covering: both positive, both negative, equal values, one zero, and large numbers.</p>
+        </li>
+        <li>
+            <p>Write tests for this function, including both success and error cases:</p>
+<pre>
+func ParseAge(s string) (int, error) {
+    age, err := strconv.Atoi(s)
+    if err != nil {
+        return 0, fmt.Errorf("invalid age: %s", s)
+    }
+    if age < 0 || age > 150 {
+        return 0, fmt.Errorf("age out of range: %d", age)
+    }
+    return age, nil
+}
+</pre>
+        </li>
+        <li>
+            <p>Write a testable example (<code>ExampleXxx</code>) for this function:</p>
+<pre>
+func Greet(name string) string {
+    return fmt.Sprintf("Hello, %s! Welcome to Go.", name)
+}
+</pre>
+        </li>
+        <li>
+            <p>Write a test helper function <code>assertStringEqual(t *testing.T, got, want string)</code> and use it to test:</p>
+<pre>
+func ToTitle(s string) string {
+    if len(s) == 0 {
+        return s
+    }
+    return strings.ToUpper(s[:1]) + s[1:]
+}
+</pre>
+        </li>
+        <li>
+            <p>Write a fuzz test for this function that checks the property "IsPalindrome(Reverse(s) + s) should always be true":</p>
+<pre>
+func IsPalindrome(s string) bool {
+    runes := []rune(s)
+    for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
+        if runes[i] != runes[j] {
+            return false
+        }
+    }
+    return true
+}
+</pre>
+        </li>
+        <li>
+            <p>Write tests for this function using an interface-based mock for the <code>io.Reader</code>:</p>
+<pre>
+func CountLines(r io.Reader) (int, error) {
+    scanner := bufio.NewScanner(r)
+    count := 0
+    for scanner.Scan() {
+        count++
+    }
+    return count, scanner.Err()
+}
+</pre>
+        </li>
+        <li>
+            <p>Write a benchmark comparing these two implementations:</p>
+<pre>
+func ContainsLoop(slice []int, target int) bool {
+    for _, v := range slice {
+        if v == target {
+            return true
+        }
+    }
+    return false
+}
+
+func ContainsMap(m map[int]bool, target int) bool {
+    return m[target]
+}
+</pre>
+        </li>
+        <li>
+            <p>Write tests for this function that check coverage of all branches:</p>
+<pre>
+func FizzBuzz(n int) string {
+    switch {
+    case n%15 == 0:
+        return "FizzBuzz"
+    case n%3 == 0:
+        return "Fizz"
+    case n%5 == 0:
+        return "Buzz"
+    default:
+        return strconv.Itoa(n)
+    }
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Write a function <code>Reverse(s string) string</code> that reverses a string (handling Unicode correctly). Write table-driven tests with at least 8 test cases including empty string, single character, ASCII, and multi-byte Unicode characters.</li>
+        <li>Write a function <code>IsPrime(n int) bool</code> and comprehensive table-driven tests covering: negative numbers, 0, 1, 2, small primes, small composites, large primes, and edge cases.</li>
+        <li>Write a <code>Stack</code> type with <code>Push</code>, <code>Pop</code>, <code>Peek</code>, and <code>IsEmpty</code> methods. Write tests for all methods including edge cases (popping from empty stack, etc.).</li>
+        <li>Write a <code>Calculator</code> that uses an interface for a <code>Logger</code>. The calculator should log every operation. Write tests using a mock logger that captures log messages, and verify the correct messages are logged.</li>
+        <li>Write benchmarks comparing three ways to check if a string contains a substring: <code>strings.Contains</code>, <code>strings.Index != -1</code>, and a manual byte-by-byte scan. Which is fastest?</li>
+        <li>Write a <code>Validate</code> function that validates an email address (basic rules: contains @, has text before and after @, domain has a dot). Write a fuzz test that ensures it never panics regardless of input.</li>
+        <li>Write a function <code>WordCount(s string) map[string]int</code> that counts word frequencies. Write table-driven tests and a testable example.</li>
+        <li>Create a package with at least 5 functions. Write tests to achieve &gt;90% coverage. Use <code>go test -coverprofile</code> and <code>go tool cover -func</code> to verify.</li>
+        <li>Write a function <code>SortStrings(s []string) []string</code> that sorts strings. Write a benchmark comparing your implementation with <code>sort.Strings</code> from the standard library. Use <code>-benchmem</code> to compare allocations.</li>
+        <li>Write an <code>HTTPClient</code> interface with a <code>Get(url string) ([]byte, error)</code> method. Write a <code>FetchTitle</code> function that takes this interface, fetches a URL, and extracts the page title. Write tests using a mock HTTP client without making real network calls.</li>
+        <li>Write a <code>Matrix</code> type with <code>Add</code> and <code>Multiply</code> methods. Write table-driven tests including identity matrix multiplication, zero matrix addition, and incompatible dimensions (should return error). Add benchmarks for different matrix sizes.</li>
+        <li>Create a complete <code>TestMain</code> setup that creates a temporary directory with test fixture files before tests run and cleans up afterward. Write at least 3 tests that read from these fixtures.</li>
+    </ol>
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter19.html">← Chapter 19</a>
+    <a href="chapter21.html">Chapter 21 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 20: Testing in Go</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

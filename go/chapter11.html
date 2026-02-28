@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 11: Structs — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 11</span>
+    <h2>Structs</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Why Use Structs</li>
+        <li>Declaring a Struct</li>
+        <li>Creating Struct Instances</li>
+        <li>Accessing Structure Elements</li>
+        <li>Methods on Structs</li>
+        <li>Pointer Receivers</li>
+        <li>Embedded Structs (Composition)</li>
+        <li>Struct Tags</li>
+        <li>Anonymous Structs</li>
+        <li>Comparing Structs</li>
+        <li>Array of Structs</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHY USE STRUCTS                -->
+<!-- ============================== -->
+
+<h3>Why Use Structs</h3>
+
+<p><span class="drop-cap">T</span>hink about a book sitting on your desk. It has a title, an author, a number of pages, and a price. Now imagine trying to represent that book in your program using four separate variables:</p>
+
+<pre>
+var title string
+var author string
+var pages int
+var price float64
+</pre>
+
+<p>That works for one book. But what about ten books? What about a hundred? You'd need <code>title1</code>, <code>title2</code>, <code>title3</code>... and pretty soon your program would look like a phone directory written by a madman. Worse, there's nothing tying <code>title1</code> to <code>author1</code> — they're just strangers sharing the same function, like two people in an elevator who refuse to make eye contact.</p>
+
+<p>The real world doesn't work that way. A book is <em>one thing</em> — a bundle of attributes that belong together. An employee has a name, an ID, and a salary. A car has a make, a model, and a year. A movie has a title, a director, and a rating. These are <strong>entities</strong> — cohesive bundles of related data.</p>
+
+<p>In Go, we model such entities using <strong>structs</strong>. A struct lets you group related data under one roof, giving it a name and a structure. Instead of juggling five loose variables, you get a single, tidy package:</p>
+
+<pre>
+type Book struct {
+    Title  string
+    Author string
+    Pages  int
+    Price  float64
+}
+</pre>
+
+<p>Now <code>Book</code> is a <em>type</em>. You can create variables of this type, pass them to functions, return them from functions, store them in slices — all without losing track of which title belongs to which author. The data stays together, like a family on a road trip (minus the arguing about which radio station to play).</p>
+
+<div class="note">
+    <strong>📘 Note:</strong> If you've used C or C++, Go structs will feel familiar. But Go structs are more than just data containers — you can attach <strong>methods</strong> to them, making them the backbone of Go's approach to object-oriented-<em>ish</em> programming.
+</div>
+
+<!-- ============================== -->
+<!-- DECLARING A STRUCT              -->
+<!-- ============================== -->
+
+<h3>Declaring a Struct</h3>
+
+<p>You declare a struct using the <code>type</code> keyword, followed by a name, the keyword <code>struct</code>, and then a pair of curly braces containing the fields:</p>
+
+<pre>
+type Book struct {
+    Title  string
+    Author string
+    Pages  int
+    Price  float64
+}
+</pre>
+
+<p>Let's break this down:</p>
+
+<ul>
+    <li><code>type</code> — tells Go you're defining a new type.</li>
+    <li><code>Book</code> — the name of the struct type (starts with uppercase, so it's <strong>exported</strong>).</li>
+    <li><code>struct</code> — indicates this type is a structure.</li>
+    <li>Inside the braces, each line declares a <strong>field</strong>: a name and a type.</li>
+</ul>
+
+<p>A struct declaration doesn't allocate any memory. It's just a blueprint — like an architect's plan for a house. The actual house gets built when you create an instance of the struct.</p>
+
+<h4>Naming Conventions: Exported vs Unexported</h4>
+
+<p>In Go, capitalization is destiny. If a struct name or a field name starts with an <strong>uppercase</strong> letter, it's <strong>exported</strong> — visible outside the package. If it starts with a <strong>lowercase</strong> letter, it's <strong>unexported</strong> — private to the package.</p>
+
+<pre>
+type Employee struct {
+    Name   string  // exported — accessible from other packages
+    salary float64 // unexported — only visible within this package
+}
+</pre>
+
+<p>This is Go's version of access control. No <code>public</code>, <code>private</code>, or <code>protected</code> keywords — just the first letter. Elegantly simple, like a bouncer who only checks your height.</p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Always use meaningful, descriptive names for your struct fields. Future you (and your teammates) will thank you. <code>X</code>, <code>Y</code>, and <code>Z</code> are fine for a <code>Point</code> — but not for an <code>Employee</code>.
+</div>
+
+<!-- ============================== -->
+<!-- CREATING STRUCT INSTANCES       -->
+<!-- ============================== -->
+
+<h3>Creating Struct Instances</h3>
+
+<p>Once you have a struct type, you can create variables (instances) of that type in several ways. Let's explore them all.</p>
+
+<h4>Method 1: Using Field Names (Recommended)</h4>
+
+<p>This is the clearest, most maintainable approach:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Book struct {
+    Title  string
+    Author string
+    Pages  int
+    Price  float64
+}
+
+func main() {
+    b := Book{
+        Title:  "The Go Programming Language",
+        Author: "Donovan & Kernighan",
+        Pages:  380,
+        Price:  49.99,
+    }
+    fmt.Println(b)
+}
+</pre>
+
+<div class="output">
+{The Go Programming Language Donovan &amp; Kernighan 380 49.99}
+</div>
+
+<p>Notice the trailing comma after the last field? That's <strong>mandatory</strong> in Go when the closing brace is on a new line. Go's formatter insists on it. Don't argue with <code>gofmt</code> — you won't win.</p>
+
+<p>You don't have to provide all fields. Any field you skip gets its <strong>zero value</strong>:</p>
+
+<pre>
+b := Book{
+    Title:  "Learning Go",
+    Author: "Jon Bodner",
+}
+// b.Pages == 0, b.Price == 0.0
+fmt.Println(b.Pages, b.Price)
+</pre>
+
+<div class="output">
+0 0
+</div>
+
+<h4>Method 2: Positional (Order Matters)</h4>
+
+<p>You can also create a struct by listing values in the same order as the fields are declared:</p>
+
+<pre>
+b := Book{"Go in Action", "William Kennedy", 264, 39.99}
+fmt.Println(b)
+</pre>
+
+<div class="output">
+{Go in Action William Kennedy 264 39.99}
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> With positional initialization, you <strong>must</strong> provide values for <em>all</em> fields, in the exact order they were declared. If someone reorders the struct fields later, your code will silently break (or worse, compile with swapped values). Prefer named fields for anything beyond trivial cases.
+</div>
+
+<h4>Method 3: Using <code>new()</code></h4>
+
+<p>The <code>new()</code> function allocates memory for a struct and returns a <strong>pointer</strong> to it, with all fields set to their zero values:</p>
+
+<pre>
+p := new(Book)
+fmt.Println(p)         // &amp;{  0 0}
+fmt.Println(p.Title)   // "" (empty string)
+fmt.Println(p.Pages)   // 0
+</pre>
+
+<div class="output">
+&amp;{  0 0}
+
+0
+</div>
+
+<p>This is equivalent to <code>p := &amp;Book{}</code>. Both give you a pointer to a zero-valued struct.</p>
+
+<h4>Method 4: The Zero-Value Struct</h4>
+
+<p>If you simply declare a struct variable without initializing it, every field gets its zero value:</p>
+
+<pre>
+var b Book
+fmt.Println(b.Title)  // ""
+fmt.Println(b.Pages)  // 0
+fmt.Println(b.Price)  // 0
+</pre>
+
+<div class="output">
+
+0
+0
+</div>
+
+<p>No <code>nil</code>, no null pointer exceptions, no surprises. Go structs are always usable from the moment they're declared. That's a level of reliability that would make a Swiss watchmaker proud.</p>
+
+<!-- ============================== -->
+<!-- ACCESSING STRUCTURE ELEMENTS    -->
+<!-- ============================== -->
+
+<h3>Accessing Structure Elements</h3>
+
+<p>You access (and modify) struct fields using the <strong>dot operator</strong> (<code>.</code>):</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Book struct {
+    Title  string
+    Author string
+    Pages  int
+    Price  float64
+}
+
+func main() {
+    var b Book
+
+    // Setting values
+    b.Title = "Head First Go"
+    b.Author = "Jay McGavren"
+    b.Pages = 558
+    b.Price = 45.49
+
+    // Getting values
+    fmt.Println("Title:", b.Title)
+    fmt.Println("Author:", b.Author)
+    fmt.Printf("Pages: %d, Price: $%.2f\n", b.Pages, b.Price)
+}
+</pre>
+
+<div class="output">
+Title: Head First Go
+Author: Jay McGavren
+Pages: 558, Price: $45.49
+</div>
+
+<p>The dot operator is your passport to the fields inside a struct. It works the same whether you have a struct value or a <strong>pointer</strong> to a struct:</p>
+
+<pre>
+p := &amp;Book{Title: "Go Web Programming", Author: "Sau Sheong Chang"}
+
+// Go automatically dereferences the pointer for you!
+fmt.Println(p.Title)  // No need to write (*p).Title
+</pre>
+
+<div class="output">
+Go Web Programming
+</div>
+
+<div class="note">
+    <strong>📘 Note:</strong> In C, you'd need the <code>-></code> operator for pointer access. Go simplifies this — the dot operator works for both values and pointers. One less thing to remember! Go is like that friend who always carries a bottle opener — quietly helpful.
+</div>
+
+<!-- ============================== -->
+<!-- METHODS ON STRUCTS              -->
+<!-- ============================== -->
+
+<h3>Methods on Structs</h3>
+
+<p>Here's where structs go from "convenient data container" to "the heart of Go programming." You can define <strong>methods</strong> on a struct type — functions that are associated with that type.</p>
+
+<p>A method is just a function with a special <strong>receiver</strong> argument between the <code>func</code> keyword and the method name:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Rectangle struct {
+    Width  float64
+    Height float64
+}
+
+// Method with a value receiver
+func (r Rectangle) Area() float64 {
+    return r.Width * r.Height
+}
+
+func (r Rectangle) Perimeter() float64 {
+    return 2 * (r.Width + r.Height)
+}
+
+func (r Rectangle) Info() string {
+    return fmt.Sprintf("Rectangle: %.1f x %.1f (Area: %.1f)", 
+        r.Width, r.Height, r.Area())
+}
+
+func main() {
+    rect := Rectangle{Width: 10, Height: 5}
+    fmt.Println("Area:", rect.Area())
+    fmt.Println("Perimeter:", rect.Perimeter())
+    fmt.Println(rect.Info())
+}
+</pre>
+
+<div class="output">
+Area: 50
+Perimeter: 30
+Rectangle: 10.0 x 5.0 (Area: 50.0)
+</div>
+
+<p>The <code>(r Rectangle)</code> before the method name is called the <strong>receiver</strong>. It's what binds this function to the <code>Rectangle</code> type. When you call <code>rect.Area()</code>, Go passes <code>rect</code> as the receiver <code>r</code>.</p>
+
+<h4>Value Receivers vs Pointer Receivers</h4>
+
+<p>The method above uses a <strong>value receiver</strong> — it gets a <em>copy</em> of the struct. Any changes made inside the method won't affect the original. This is fine for read-only operations like calculating area.</p>
+
+<p>But what if you want to <em>modify</em> the struct? That's where <strong>pointer receivers</strong> come in. Let's see them in the next section.</p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Think of value receivers as "look but don't touch" and pointer receivers as "come in and rearrange the furniture."
+</div>
+
+<!-- ============================== -->
+<!-- POINTER RECEIVERS               -->
+<!-- ============================== -->
+
+<h3>Pointer Receivers</h3>
+
+<p>A pointer receiver lets a method modify the struct it's called on. Instead of receiving a copy, it receives a <strong>pointer</strong> to the original struct:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type BankAccount struct {
+    Holder  string
+    Balance float64
+}
+
+// Value receiver — cannot modify the original
+func (a BankAccount) DisplayBalance() {
+    fmt.Printf("%s's balance: $%.2f\n", a.Holder, a.Balance)
+}
+
+// Pointer receiver — CAN modify the original
+func (a *BankAccount) Deposit(amount float64) {
+    a.Balance += amount
+    fmt.Printf("Deposited $%.2f. New balance: $%.2f\n", amount, a.Balance)
+}
+
+func (a *BankAccount) Withdraw(amount float64) bool {
+    if amount > a.Balance {
+        fmt.Println("Insufficient funds!")
+        return false
+    }
+    a.Balance -= amount
+    fmt.Printf("Withdrew $%.2f. New balance: $%.2f\n", amount, a.Balance)
+    return true
+}
+
+func main() {
+    acc := BankAccount{Holder: "Alice", Balance: 1000.00}
+    acc.DisplayBalance()
+    acc.Deposit(500)
+    acc.Withdraw(200)
+    acc.Withdraw(2000)
+    acc.DisplayBalance()
+}
+</pre>
+
+<div class="output">
+Alice's balance: $1000.00
+Deposited $500.00. New balance: $1500.00
+Withdrew $200.00. New balance: $1300.00
+Insufficient funds!
+Alice's balance: $1300.00
+</div>
+
+<p>Notice the asterisk <code>*</code> in <code>(a *BankAccount)</code>? That's what makes it a pointer receiver. Without it, <code>Deposit</code> would cheerfully add money to a copy and throw that copy away — like handing a tip to a mannequin.</p>
+
+<h4>When to Use Which?</h4>
+
+<table>
+    <tr>
+        <th>Use Value Receiver</th>
+        <th>Use Pointer Receiver</th>
+    </tr>
+    <tr>
+        <td>Method doesn't modify the struct</td>
+        <td>Method needs to modify the struct</td>
+    </tr>
+    <tr>
+        <td>Struct is small (a few fields)</td>
+        <td>Struct is large (avoids copying overhead)</td>
+    </tr>
+    <tr>
+        <td>You want immutability guarantees</td>
+        <td>Consistency: if <em>any</em> method uses a pointer receiver, <em>all</em> should</td>
+    </tr>
+</table>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> The consistency rule is important! If some methods on a type use pointer receivers and others use value receivers, it creates confusion about whether the struct is meant to be passed by value or by reference. Pick one style and stick with it. The Go community strongly recommends: <strong>if in doubt, use pointer receivers.</strong>
+</div>
+
+<p>Here's a subtle but important behavior — Go is smart enough to automatically take the address of a value when calling a pointer-receiver method:</p>
+
+<pre>
+acc := BankAccount{Holder: "Bob", Balance: 500}
+acc.Deposit(100) // Go automatically does (&amp;acc).Deposit(100)
+</pre>
+
+<p>And conversely, it dereferences a pointer when calling a value-receiver method:</p>
+
+<pre>
+p := &amp;BankAccount{Holder: "Carol", Balance: 300}
+p.DisplayBalance() // Go automatically does (*p).DisplayBalance()
+</pre>
+
+<p>Go does the right thing so you don't have to think about it. How thoughtful.</p>
+
+<!-- ============================== -->
+<!-- EMBEDDED STRUCTS (COMPOSITION) -->
+<!-- ============================== -->
+
+<h3>Embedded Structs (Composition)</h3>
+
+<p>Go doesn't have inheritance. No <code>extends</code>, no <code>class</code>, no inheritance hierarchies that look like a family tree from a medieval dynasty. Instead, Go uses <strong>composition</strong> — you embed one struct inside another.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Address struct {
+    Street string
+    City   string
+    State  string
+    Zip    string
+}
+
+func (a Address) FullAddress() string {
+    return fmt.Sprintf("%s, %s, %s %s", a.Street, a.City, a.State, a.Zip)
+}
+
+type Person struct {
+    FirstName string
+    LastName  string
+    Age       int
+}
+
+func (p Person) FullName() string {
+    return p.FirstName + " " + p.LastName
+}
+
+type Employee struct {
+    Person            // embedded struct — no field name!
+    Address           // another embedded struct
+    EmployeeID string
+    Salary     float64
+}
+
+func main() {
+    emp := Employee{
+        Person: Person{
+            FirstName: "Ravi",
+            LastName:  "Kumar",
+            Age:       30,
+        },
+        Address: Address{
+            Street: "42 Gopher Lane",
+            City:   "Bangalore",
+            State:  "KA",
+            Zip:    "560001",
+        },
+        EmployeeID: "EMP-1042",
+        Salary:     75000,
+    }
+
+    // Field promotion: access Person fields directly!
+    fmt.Println("Name:", emp.FirstName, emp.LastName)
+    fmt.Println("Age:", emp.Age)
+
+    // Method promotion: call Person's method directly!
+    fmt.Println("Full Name:", emp.FullName())
+    fmt.Println("Address:", emp.FullAddress())
+
+    // You can also access through the embedded struct name
+    fmt.Println("Via Person:", emp.Person.FullName())
+}
+</pre>
+
+<div class="output">
+Name: Ravi Kumar
+Age: 30
+Full Name: Ravi Kumar
+Address: 42 Gopher Lane, Bangalore, KA 560001
+Via Person: Ravi Kumar
+</div>
+
+<h4>Field Promotion</h4>
+
+<p>When you embed a struct, its fields are <strong>promoted</strong> to the outer struct. You can access <code>emp.FirstName</code> directly instead of writing <code>emp.Person.FirstName</code>. Both work, but the short form is more natural.</p>
+
+<h4>Method Promotion</h4>
+
+<p>Methods are promoted too! <code>emp.FullName()</code> calls <code>Person.FullName()</code> automatically. The employee "inherits" the method — except it's not inheritance, it's composition. Go just makes it look effortless.</p>
+
+<h4>Name Conflicts</h4>
+
+<p>What happens if two embedded structs have a field with the same name?</p>
+
+<pre>
+type Camera struct {
+    Brand string
+    Model string
+}
+
+type Phone struct {
+    Brand string
+    Model string
+}
+
+type SmartDevice struct {
+    Camera
+    Phone
+}
+
+func main() {
+    d := SmartDevice{}
+    // d.Brand = "Apple"  // ERROR: ambiguous selector d.Brand
+
+    // You must be explicit:
+    d.Camera.Brand = "Canon"
+    d.Phone.Brand = "Apple"
+    fmt.Println(d.Camera.Brand, d.Phone.Brand)
+}
+</pre>
+
+<div class="output">
+Canon Apple
+</div>
+
+<p>When there's ambiguity, Go refuses to guess. You must qualify the field with the embedded struct name. It's like having two friends named "Raj" — eventually, you start using last names.</p>
+
+<div class="note">
+    <strong>📘 Note:</strong> Composition over inheritance is a core Go philosophy. Instead of asking "what <em>is</em> this?" (inheritance), Go asks "what can this <em>do</em>?" It's a subtle but powerful shift in thinking. You build complex types by combining simple ones, like LEGO bricks.
+</div>
+
+<!-- ============================== -->
+<!-- STRUCT TAGS                     -->
+<!-- ============================== -->
+
+<h3>Struct Tags</h3>
+
+<p>Struct tags are little pieces of <strong>metadata</strong> attached to struct fields. They're string literals that appear after the field type, enclosed in backticks:</p>
+
+<pre>
+type User struct {
+    ID       int    `json:"id" db:"user_id"`
+    Name     string `json:"name" db:"full_name"`
+    Email    string `json:"email,omitempty" db:"email_addr"`
+    Password string `json:"-" db:"password_hash"`
+}
+</pre>
+
+<p>Tags don't affect how the struct works in normal Go code. You can't access them with the dot operator. They're invisible during regular use — like a secret note taped to the back of a painting.</p>
+
+<p>So who reads them? <strong>Packages that use reflection.</strong> The most common use case is JSON serialization:</p>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+)
+
+type User struct {
+    ID    int    `json:"id"`
+    Name  string `json:"name"`
+    Email string `json:"email,omitempty"`
+    Token string `json:"-"`
+}
+
+func main() {
+    u := User{ID: 1, Name: "Priya", Email: "priya@example.com", Token: "secret123"}
+
+    data, _ := json.Marshal(u)
+    fmt.Println(string(data))
+
+    u2 := User{ID: 2, Name: "Amit"}
+    data2, _ := json.Marshal(u2)
+    fmt.Println(string(data2))
+}
+</pre>
+
+<div class="output">
+{"id":1,"name":"Priya","email":"priya@example.com"}
+{"id":2,"name":"Amit"}
+</div>
+
+<p>Notice: <code>Token</code> is excluded (because of <code>json:"-"</code>), and <code>Email</code> is omitted in <code>u2</code> (because of <code>omitempty</code> and the email being empty).</p>
+
+<h4>Common Tag Keys</h4>
+
+<table>
+    <tr>
+        <th>Tag Key</th>
+        <th>Used By</th>
+        <th>Example</th>
+    </tr>
+    <tr>
+        <td><code>json</code></td>
+        <td>encoding/json</td>
+        <td><code>`json:"name,omitempty"`</code></td>
+    </tr>
+    <tr>
+        <td><code>xml</code></td>
+        <td>encoding/xml</td>
+        <td><code>`xml:"name,attr"`</code></td>
+    </tr>
+    <tr>
+        <td><code>db</code></td>
+        <td>sqlx, GORM</td>
+        <td><code>`db:"column_name"`</code></td>
+    </tr>
+    <tr>
+        <td><code>yaml</code></td>
+        <td>gopkg.in/yaml</td>
+        <td><code>`yaml:"name"`</code></td>
+    </tr>
+    <tr>
+        <td><code>validate</code></td>
+        <td>validator package</td>
+        <td><code>`validate:"required,email"`</code></td>
+    </tr>
+</table>
+
+<h4>Reading Tags with Reflection</h4>
+
+<p>Under the hood, packages read tags using Go's <code>reflect</code> package:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "reflect"
+)
+
+type Product struct {
+    Name  string  `json:"name" validate:"required"`
+    Price float64 `json:"price" validate:"gte=0"`
+}
+
+func main() {
+    t := reflect.TypeOf(Product{})
+    for i := 0; i &lt; t.NumField(); i++ {
+        field := t.Field(i)
+        fmt.Printf("Field: %s, JSON tag: %s, Validate tag: %s\n",
+            field.Name,
+            field.Tag.Get("json"),
+            field.Tag.Get("validate"))
+    }
+}
+</pre>
+
+<div class="output">
+Field: Name, JSON tag: name, Validate tag: required
+Field: Price, JSON tag: price, Validate tag: gte=0
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Struct tags must be syntactically correct — <code>key:"value"</code> pairs separated by spaces, all within backticks. A misplaced quote or missing space will silently cause the tag to be ignored. Use <code>go vet</code> to catch malformed tags.
+</div>
+
+<!-- ============================== -->
+<!-- ANONYMOUS STRUCTS               -->
+<!-- ============================== -->
+
+<h3>Anonymous Structs</h3>
+
+<p>Sometimes you need a struct just once — for a quick data grouping, a test case, or parsing a one-off JSON response. Defining a full named type for it feels like renting a warehouse to store a single box. That's where <strong>anonymous structs</strong> come in:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Anonymous struct — no type name needed
+    config := struct {
+        Host string
+        Port int
+        SSL  bool
+    }{
+        Host: "localhost",
+        Port: 8080,
+        SSL:  false,
+    }
+
+    fmt.Printf("Server: %s:%d (SSL: %v)\n", config.Host, config.Port, config.SSL)
+}
+</pre>
+
+<div class="output">
+Server: localhost:8080 (SSL: false)
+</div>
+
+<p>The struct type is defined and instantiated in the same expression. No name, no fuss.</p>
+
+<h4>Common Use Case: Test Tables</h4>
+
+<p>Anonymous structs shine in table-driven tests, a beloved Go testing pattern:</p>
+
+<pre>
+tests := []struct {
+    input    int
+    expected int
+}{
+    {1, 1},
+    {2, 4},
+    {3, 9},
+    {4, 16},
+    {-3, 9},
+}
+
+for _, tt := range tests {
+    result := tt.input * tt.input
+    if result != tt.expected {
+        fmt.Printf("FAIL: square(%d) = %d, want %d\n", 
+            tt.input, result, tt.expected)
+    }
+}
+fmt.Println("All tests passed!")
+</pre>
+
+<div class="output">
+All tests passed!
+</div>
+
+<h4>Common Use Case: Quick JSON Parsing</h4>
+
+<pre>
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+)
+
+func main() {
+    jsonData := `{"name": "Go", "version": "1.22", "compiled": true}`
+
+    var lang struct {
+        Name     string `json:"name"`
+        Version  string `json:"version"`
+        Compiled bool   `json:"compiled"`
+    }
+
+    json.Unmarshal([]byte(jsonData), &amp;lang)
+    fmt.Printf("%s %s (compiled: %v)\n", lang.Name, lang.Version, lang.Compiled)
+}
+</pre>
+
+<div class="output">
+Go 1.22 (compiled: true)
+</div>
+
+<div class="note">
+    <strong>📘 Note:</strong> Anonymous structs are perfect for throwaway types. But if you find yourself using the same anonymous struct in multiple places, that's a sign you should give it a proper name. Don't let convenience become laziness!
+</div>
+
+<!-- ============================== -->
+<!-- COMPARING STRUCTS               -->
+<!-- ============================== -->
+
+<h3>Comparing Structs</h3>
+
+<p>Go lets you compare structs using <code>==</code> and <code>!=</code> — but with an important caveat: <strong>all fields must be comparable types.</strong></p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Point struct {
+    X int
+    Y int
+}
+
+func main() {
+    p1 := Point{3, 4}
+    p2 := Point{3, 4}
+    p3 := Point{5, 6}
+
+    fmt.Println(p1 == p2)  // true — same values
+    fmt.Println(p1 == p3)  // false — different values
+    fmt.Println(p1 != p3)  // true
+}
+</pre>
+
+<div class="output">
+true
+false
+true
+</div>
+
+<p>Two structs are equal if and only if <em>all</em> their corresponding fields are equal. Simple, intuitive, no surprises.</p>
+
+<h4>The Non-Comparable Trap</h4>
+
+<p>Not all types are comparable. <strong>Slices</strong>, <strong>maps</strong>, and <strong>functions</strong> cannot be compared with <code>==</code>. If your struct contains any of these, the entire struct becomes non-comparable:</p>
+
+<pre>
+type Team struct {
+    Name    string
+    Members []string  // slice — NOT comparable!
+}
+
+// t1 := Team{Name: "Alpha", Members: []string{"A", "B"}}
+// t2 := Team{Name: "Alpha", Members: []string{"A", "B"}}
+// fmt.Println(t1 == t2)  // COMPILE ERROR!
+</pre>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> If you try to compare structs containing slices, maps, or functions, the compiler will refuse with an error like <code>invalid operation: t1 == t2 (struct containing []string cannot be compared)</code>. For such structs, use <code>reflect.DeepEqual()</code> — but be aware that it's slower and uses reflection.
+</div>
+
+<pre>
+import "reflect"
+
+t1 := Team{Name: "Alpha", Members: []string{"A", "B"}}
+t2 := Team{Name: "Alpha", Members: []string{"A", "B"}}
+fmt.Println(reflect.DeepEqual(t1, t2))  // true
+</pre>
+
+<!-- ============================== -->
+<!-- ARRAY OF STRUCTS                -->
+<!-- ============================== -->
+
+<h3>Array of Structs</h3>
+
+<p>Things get really useful when you combine structs with arrays (or slices). An array of structs is how you model a collection of entities — a class of students, a fleet of cars, an inventory of products.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Student struct {
+    Name   string
+    RollNo int
+    Grade  string
+    Marks  float64
+}
+
+func main() {
+    students := [5]Student{
+        {Name: "Aarav", RollNo: 1, Grade: "A", Marks: 92.5},
+        {Name: "Diya", RollNo: 2, Grade: "A+", Marks: 97.0},
+        {Name: "Kabir", RollNo: 3, Grade: "B+", Marks: 85.3},
+        {Name: "Meera", RollNo: 4, Grade: "A", Marks: 91.8},
+        {Name: "Rohan", RollNo: 5, Grade: "B", Marks: 78.4},
+    }
+
+    fmt.Println("--- Student Report Card ---")
+    fmt.Printf("%-10s %-8s %-6s %s\n", "Name", "Roll No", "Grade", "Marks")
+    fmt.Println("-----------------------------------")
+
+    var total float64
+    for _, s := range students {
+        fmt.Printf("%-10s %-8d %-6s %.1f\n", s.Name, s.RollNo, s.Grade, s.Marks)
+        total += s.Marks
+    }
+
+    fmt.Println("-----------------------------------")
+    fmt.Printf("Class Average: %.2f\n", total/float64(len(students)))
+}
+</pre>
+
+<div class="output">
+--- Student Report Card ---
+Name       Roll No  Grade  Marks
+-----------------------------------
+Aarav      1        A      92.5
+Diya       2        A+     97.0
+Kabir      3        B+     85.3
+Meera      4        A      91.8
+Rohan      5        B      78.4
+-----------------------------------
+Class Average: 89.00
+</div>
+
+<p>In practice, you'd probably use a <strong>slice</strong> rather than an array (so the size isn't fixed), but the principle is the same. Each element in the collection is a complete entity with all its attributes neatly bundled together.</p>
+
+<p>You can also modify struct elements in a slice directly:</p>
+
+<pre>
+students := []Student{
+    {Name: "Aarav", Marks: 92.5},
+    {Name: "Diya", Marks: 97.0},
+}
+
+// Modify through index
+students[0].Marks = 95.0
+fmt.Println(students[0])
+</pre>
+
+<div class="output">
+{Aarav 0  95}
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> When iterating with <code>range</code>, remember that the loop variable is a <em>copy</em>. To modify elements, use the index: <code>students[i].Marks = 95.0</code>, not <code>s.Marks = 95.0</code>.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                         -->
+<!-- ============================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>A <strong>struct</strong> is a composite type that groups related data fields under a single name.</li>
+        <li>Declare structs with the <code>type</code> keyword: <code>type Name struct { ... }</code>.</li>
+        <li>Fields starting with <strong>uppercase</strong> are exported; <strong>lowercase</strong> fields are unexported (package-private).</li>
+        <li>Create instances using named fields (recommended), positional values, <code>new()</code>, or zero-value declaration.</li>
+        <li>Access fields with the <strong>dot operator</strong> (<code>.</code>) — works for both values and pointers.</li>
+        <li><strong>Methods</strong> are functions with a receiver parameter, binding them to a struct type.</li>
+        <li><strong>Value receivers</strong> get a copy (read-only). <strong>Pointer receivers</strong> get the original (can modify).</li>
+        <li>If any method uses a pointer receiver, <strong>all methods</strong> on that type should use pointer receivers for consistency.</li>
+        <li>Go uses <strong>composition</strong> (embedded structs) instead of inheritance. Fields and methods of embedded structs are <strong>promoted</strong> to the outer struct.</li>
+        <li>Ambiguous promoted fields must be accessed through the embedded struct name.</li>
+        <li><strong>Struct tags</strong> are metadata strings (in backticks) used by packages like <code>encoding/json</code>, <code>encoding/xml</code>, and database drivers.</li>
+        <li><strong>Anonymous structs</strong> are useful for one-off data structures, test tables, and quick JSON parsing.</li>
+        <li>Structs are <strong>comparable</strong> with <code>==</code> only if all their fields are comparable (no slices, maps, or functions).</li>
+        <li>Arrays and slices of structs let you model collections of entities like student records, employee lists, and inventories.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                       -->
+<!-- ============================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <!-- Section A: Theory Questions -->
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is a struct in Go? How is it different from an array?</li>
+        <li>Explain the difference between exported and unexported struct fields. How does Go determine which is which?</li>
+        <li>What is the zero value of a struct? What values do <code>string</code>, <code>int</code>, <code>float64</code>, and <code>bool</code> fields receive?</li>
+        <li>What is the difference between a value receiver and a pointer receiver? When would you use each?</li>
+        <li>Explain the "consistency rule" for receivers. Why is it recommended that all methods on a type use the same kind of receiver?</li>
+        <li>What is struct embedding? How does Go achieve something similar to inheritance without using the <code>extends</code> keyword?</li>
+        <li>What are struct tags? Name three packages that use them and explain how they read the tag information.</li>
+        <li>Why can't you compare two structs that contain slice fields using <code>==</code>? What alternative can you use?</li>
+        <li>What is an anonymous struct? Give two real-world scenarios where anonymous structs are useful.</li>
+        <li>What happens when two embedded structs have a field with the same name? How do you resolve the conflict?</li>
+    </ol>
+
+    <!-- Section B: Find the Errors -->
+    <h4>[B] Find the Errors</h4>
+    <p>Each of the following code snippets contains one or more errors. Identify them.</p>
+
+    <p><strong>B1.</strong></p>
+<pre>
+type car struct {
+    make string
+    model string
+    year int
+}
+
+func main() {
+    c := car("Toyota", "Camry", 2023)
+    fmt.Println(c)
+}
+</pre>
+
+    <p><strong>B2.</strong></p>
+<pre>
+type Point struct {
+    X, Y int
+}
+
+func (p Point) Move(dx, dy int) {
+    p.X += dx
+    p.Y += dy
+}
+
+func main() {
+    pt := Point{1, 2}
+    pt.Move(3, 4)
+    fmt.Println(pt) // expects {4, 6}
+}
+</pre>
+
+    <p><strong>B3.</strong></p>
+<pre>
+type Student struct {
+    Name  string
+    Marks []int
+}
+
+func main() {
+    s1 := Student{"Aarav", []int{90, 85, 88}}
+    s2 := Student{"Aarav", []int{90, 85, 88}}
+    if s1 == s2 {
+        fmt.Println("Equal")
+    }
+}
+</pre>
+
+    <p><strong>B4.</strong></p>
+<pre>
+type Employee struct {
+    Name string `json:name`
+    Age  int    `json:"age"`
+}
+</pre>
+
+    <p><strong>B5.</strong></p>
+<pre>
+type Animal struct {
+    Name string
+    Legs int
+}
+
+func (a *Animal) Speak() string {
+    return a.Name + " says hello"
+}
+
+func main() {
+    animals := []Animal{
+        {"Dog", 4},
+        {"Cat", 4},
+    }
+    for _, a := range animals {
+        fmt.Println(a.Speak())
+    }
+}
+</pre>
+
+    <p><strong>B6.</strong></p>
+<pre>
+type Base struct {
+    ID int
+}
+
+type Derived struct {
+    Base
+    ID string
+}
+
+func main() {
+    d := Derived{}
+    d.ID = 42
+    fmt.Println(d.ID)
+}
+</pre>
+
+    <p><strong>B7.</strong></p>
+<pre>
+type Config struct {
+    Host string
+    Port int
+}
+
+func NewConfig() Config {
+    c := new(Config)
+    c.Host = "localhost"
+    c.Port = 8080
+    return c
+}
+</pre>
+
+    <!-- Section C: What Will Be the Output? -->
+    <h4>[C] What Will Be the Output?</h4>
+
+    <p><strong>C1.</strong></p>
+<pre>
+type Pair struct {
+    A, B int
+}
+
+func main() {
+    p := Pair{10, 20}
+    q := p
+    q.A = 99
+    fmt.Println(p.A, q.A)
+}
+</pre>
+
+    <p><strong>C2.</strong></p>
+<pre>
+type Counter struct {
+    Count int
+}
+
+func (c Counter) Increment() {
+    c.Count++
+}
+
+func main() {
+    c := Counter{Count: 5}
+    c.Increment()
+    c.Increment()
+    c.Increment()
+    fmt.Println(c.Count)
+}
+</pre>
+
+    <p><strong>C3.</strong></p>
+<pre>
+type Inner struct {
+    Val int
+}
+
+type Outer struct {
+    Inner
+    Val int
+}
+
+func main() {
+    o := Outer{Inner: Inner{Val: 10}, Val: 20}
+    fmt.Println(o.Val, o.Inner.Val)
+}
+</pre>
+
+    <p><strong>C4.</strong></p>
+<pre>
+type Dog struct {
+    Name string
+    Age  int
+}
+
+func main() {
+    d1 := Dog{"Buddy", 5}
+    d2 := Dog{"Buddy", 5}
+    d3 := Dog{"Max", 3}
+    fmt.Println(d1 == d2, d1 == d3)
+}
+</pre>
+
+    <p><strong>C5.</strong></p>
+<pre>
+type Box struct {
+    Width, Height float64
+}
+
+func (b *Box) Scale(factor float64) {
+    b.Width *= factor
+    b.Height *= factor
+}
+
+func main() {
+    b := Box{3, 4}
+    b.Scale(2)
+    fmt.Println(b.Width, b.Height)
+}
+</pre>
+
+    <p><strong>C6.</strong></p>
+<pre>
+type Item struct {
+    Name  string
+    Price float64
+}
+
+func main() {
+    items := [3]Item{
+        {"Pen", 1.5},
+        {"Book", 12.0},
+        {"Bag", 25.0},
+    }
+    total := 0.0
+    for _, item := range items {
+        total += item.Price
+    }
+    fmt.Println(total)
+}
+</pre>
+
+    <p><strong>C7.</strong></p>
+<pre>
+import "encoding/json"
+
+type Secret struct {
+    Username string `json:"username"`
+    Password string `json:"-"`
+}
+
+func main() {
+    s := Secret{"admin", "hunter2"}
+    data, _ := json.Marshal(s)
+    fmt.Println(string(data))
+}
+</pre>
+
+    <p><strong>C8.</strong></p>
+<pre>
+type A struct {
+    X int
+}
+
+type B struct {
+    A
+}
+
+type C struct {
+    B
+}
+
+func main() {
+    c := C{B: B{A: A{X: 42}}}
+    fmt.Println(c.X)
+}
+</pre>
+
+    <!-- Section D: Programming Exercises -->
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Create a <code>Student</code> struct with fields <code>Name</code>, <code>RollNo</code>, <code>Marks</code> (array of 5 float64). Write methods to calculate the <strong>average marks</strong> and determine the <strong>grade</strong> (A/B/C/D/F). Create a slice of 5 students and print a formatted report card.</li>
+        <li>Build an <code>Employee</code> database. Define an <code>Employee</code> struct with <code>ID</code>, <code>Name</code>, <code>Department</code>, <code>Salary</code>. Write functions to <strong>add</strong>, <strong>search by ID</strong>, <strong>search by name</strong>, <strong>update salary</strong>, and <strong>list all employees</strong>. Use a slice as the database.</li>
+        <li>Define structs for geometric shapes: <code>Circle</code>, <code>Rectangle</code>, <code>Triangle</code>. Each should have methods <code>Area()</code> and <code>Perimeter()</code>. Write a program that creates one of each and prints their dimensions, areas, and perimeters.</li>
+        <li>Create a <code>BankAccount</code> struct with <code>AccountNumber</code>, <code>HolderName</code>, <code>Balance</code>. Implement methods: <code>Deposit()</code>, <code>Withdraw()</code> (with insufficient-funds check), <code>Transfer()</code> (between two accounts), and <code>Statement()</code>. Demonstrate all operations.</li>
+        <li>Implement a simple <strong>singly linked list</strong> using structs. Define a <code>Node</code> struct with <code>Data int</code> and <code>Next *Node</code>, and a <code>LinkedList</code> struct. Implement methods: <code>Append()</code>, <code>Prepend()</code>, <code>Delete()</code>, <code>Display()</code>, and <code>Length()</code>.</li>
+        <li>Create a <code>Library</code> system. Define <code>Book</code> (Title, Author, ISBN, Available bool) and <code>Library</code> (slice of Books) structs. Implement methods to <strong>add a book</strong>, <strong>borrow a book</strong> (set Available to false), <strong>return a book</strong>, <strong>search by title</strong>, and <strong>list all available books</strong>.</li>
+        <li>Define a <code>Matrix</code> struct that holds a 2D slice of float64 values along with its dimensions (Rows, Cols). Implement methods for <strong>addition</strong>, <strong>scalar multiplication</strong>, <strong>transpose</strong>, and <strong>display</strong>. Handle dimension mismatch errors gracefully.</li>
+        <li>Build a <code>TodoList</code> application using structs. Define <code>Todo</code> (ID, Title, Done bool, CreatedAt time.Time) and <code>TodoList</code> (slice of Todos). Implement methods: <code>Add()</code>, <code>MarkDone()</code>, <code>Delete()</code>, <code>ListPending()</code>, <code>ListAll()</code>.</li>
+        <li>Create a <code>ContactBook</code>. Define <code>Contact</code> struct with <code>Name</code>, <code>Phone</code>, <code>Email</code>, <code>Address</code> (embedded struct with Street, City, State, Zip). Implement <strong>add</strong>, <strong>search by name</strong>, <strong>delete</strong>, and <strong>list all</strong> operations.</li>
+        <li>Implement a <strong>deck of cards</strong>. Define <code>Card</code> (Suit, Rank string, Value int) and <code>Deck</code> (slice of Cards) structs. Implement methods: <code>NewDeck()</code> (52 cards), <code>Shuffle()</code>, <code>Deal(n int)</code> (deal n cards), and <code>Display()</code>.</li>
+        <li>Create a <code>Stopwatch</code> struct with <code>StartTime</code>, <code>StopTime</code> (both <code>time.Time</code>), and <code>Running bool</code>. Implement methods: <code>Start()</code>, <code>Stop()</code>, <code>Reset()</code>, <code>Elapsed()</code> (returns duration), and <code>Lap()</code> (records lap times in a slice).</li>
+        <li>Write a program that reads a JSON string containing an array of products (name, price, category) into a slice of structs using <code>encoding/json</code>. Print a formatted table of the products, the most expensive product, and the average price. Use appropriate struct tags.</li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter10.html">← Chapter 10</a>
+    <a href="chapter12.html">Chapter 12 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 11: Structs</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

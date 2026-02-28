@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 19: Packages and Modules — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 19</span>
+    <h2>Packages and Modules</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What is a Package</li>
+        <li>The main Package</li>
+        <li>Creating Your Own Packages</li>
+        <li>Exported vs Unexported</li>
+        <li>Importing Packages</li>
+        <li>The init() Function Revisited</li>
+        <li>Go Modules</li>
+        <li>Module Commands</li>
+        <li>Dependency Management</li>
+        <li>Semantic Versioning</li>
+        <li>Internal Packages</li>
+        <li>Vendor Directory</li>
+        <li>Project Layout Best Practices</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHAT IS A PACKAGE              -->
+<!-- ============================== -->
+
+<h3>What is a Package</h3>
+
+<p><span class="drop-cap">I</span>magine you work in a gigantic company. There's an accounting department, a marketing department, an engineering department, an HR department, and — if the company is big enough — a department whose sole job is to figure out what the other departments are doing. Each department has its own people, its own files, its own secrets, and its own coffee machine. They don't all dump their papers into one massive pile in the lobby. That would be chaos. That would be JavaScript.</p>
+
+<p>In Go, <strong>packages</strong> are these departments. Every Go source file belongs to exactly one package, declared at the very top of the file. A package groups related code together — functions, types, variables, constants — and gives them a shared identity. The <code>fmt</code> package handles formatted I/O. The <code>math</code> package handles numbers. The <code>net/http</code> package handles web stuff. Each package has a clear purpose, a clear boundary, and a clear name.</p>
+
+<p>Here's the simplest thing you can say in Go:</p>
+
+<pre>
+package main
+</pre>
+
+<p>That single line tells the Go compiler: "This file belongs to the <code>main</code> package." Every Go file <strong>must</strong> start with a package declaration. No exceptions. No "I'll add it later." No "it's just a small script." Every. Single. File.</p>
+
+<p>A package can span multiple files. If you have <code>math.go</code>, <code>trig.go</code>, and <code>algebra.go</code>, and they all say <code>package mathutil</code> at the top, they're all part of the same package. They can see each other's unexported (lowercase) identifiers as if they were in the same file. They're coworkers in the same department — they share the coffee machine.</p>
+
+<p>But files in <em>different</em> packages? They can only see what's been explicitly <strong>exported</strong> (uppercase). More on that juicy topic shortly.</p>
+
+<p>Think of packages as the fundamental unit of code organization in Go. They're how you keep your code modular, reusable, and sane. Without packages, a large Go project would be like a library where every book is shelved in one enormous, alphabetically-unsorted pile. Good luck finding anything.</p>
+
+<!-- ============================== -->
+<!-- THE MAIN PACKAGE               -->
+<!-- ============================== -->
+
+<h3>The main Package</h3>
+
+<p><span class="drop-cap">N</span>ot all packages are created equal. In the great democracy of Go packages, there is one package that is more equal than others: the <code>main</code> package. It's the president. The captain. The one who gets to say, "Let the show begin!"</p>
+
+<p>The <code>main</code> package is special for exactly one reason: it produces an <strong>executable</strong>. When you run <code>go build</code> on a package named <code>main</code>, the compiler generates a binary you can run. Every other package produces a <strong>library</strong> — a collection of code meant to be imported and used by other packages, not run directly.</p>
+
+<p>And within the <code>main</code> package, there must be exactly one function named <code>main()</code>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Hello, Packages!")
+}
+</pre>
+
+<div class="output">
+Hello, Packages!
+</div>
+
+<p>The <code>main()</code> function is the <strong>entry point</strong> of your program. It takes no arguments and returns nothing. When the Go runtime starts your program, it calls <code>main()</code> in the <code>main</code> package. That's it. No negotiation. No "actually, I'd prefer to start from <code>init()</code>." (Well, <code>init()</code> runs first, but <code>main()</code> is where <em>your</em> code officially begins.)</p>
+
+<p>A few rules about the <code>main</code> package:</p>
+
+<ul>
+    <li>You can have multiple <code>.go</code> files in the <code>main</code> package, but only <strong>one</strong> <code>main()</code> function across all of them.</li>
+    <li>If you try to import a <code>main</code> package from another package, Go will politely tell you to reconsider your life choices. The <code>main</code> package is not importable.</li>
+    <li>If there's no <code>main()</code> function in the <code>main</code> package, <code>go build</code> will complain.</li>
+</ul>
+
+<div class="tip">
+    <strong>Tip:</strong> Think of <code>package main</code> as the front door of your application. Libraries don't have front doors — they have side entrances that other packages use.
+</div>
+
+<!-- ============================== -->
+<!-- CREATING YOUR OWN PACKAGES     -->
+<!-- ============================== -->
+
+<h3>Creating Your Own Packages</h3>
+
+<p><span class="drop-cap">S</span>o far, you've been importing packages that other people wrote — <code>fmt</code>, <code>strings</code>, <code>math</code>, <code>os</code>. It's time to stop being a consumer and start being a <strong>producer</strong>. Let's create our own package.</p>
+
+<p>The convention in Go is beautifully simple: <strong>the package name matches the directory name</strong>. If you create a directory called <code>mathutil</code>, the Go files inside it should say <code>package mathutil</code>. No configuration files. No XML manifests. No registration ceremonies. Just a directory and a declaration.</p>
+
+<p>Let's build a small project:</p>
+
+<pre>
+myproject/
+├── go.mod
+├── main.go
+└── mathutil/
+    └── mathutil.go
+</pre>
+
+<p>First, initialize the module:</p>
+
+<pre>
+go mod init myproject
+</pre>
+
+<p>Now, let's write our <code>mathutil</code> package:</p>
+
+<pre>
+// mathutil/mathutil.go
+package mathutil
+
+// Add returns the sum of two integers.
+func Add(a, b int) int {
+    return a + b
+}
+
+// Subtract returns the difference of two integers.
+func Subtract(a, b int) int {
+    return a - b
+}
+
+// multiply is unexported — only visible within this package.
+func multiply(a, b int) int {
+    return a * b
+}
+</pre>
+
+<p>And now, let's use it from <code>main.go</code>:</p>
+
+<pre>
+// main.go
+package main
+
+import (
+    "fmt"
+    "myproject/mathutil"
+)
+
+func main() {
+    sum := mathutil.Add(10, 5)
+    diff := mathutil.Subtract(10, 5)
+    fmt.Println("Sum:", sum)
+    fmt.Println("Difference:", diff)
+}
+</pre>
+
+<div class="output">
+Sum: 15
+Difference: 5
+</div>
+
+<p>Notice how we import the package using its <strong>full module path</strong>: <code>"myproject/mathutil"</code>. The module name (<code>myproject</code>) comes from <code>go.mod</code>, and the package directory name (<code>mathutil</code>) is appended to it. When we use functions from the package, we prefix them with the package name: <code>mathutil.Add()</code>, <code>mathutil.Subtract()</code>.</p>
+
+<p>But what about <code>multiply</code>? Try calling <code>mathutil.multiply(10, 5)</code> from <code>main.go</code> and you'll get:</p>
+
+<pre>
+// This will NOT compile:
+result := mathutil.multiply(10, 5)
+// Error: mathutil.multiply undefined (cannot refer to unexported name)
+</pre>
+
+<p>That lowercase <code>m</code> is the bouncer at the door, and you don't have a VIP pass. Which brings us to one of Go's most elegant design decisions...</p>
+
+<!-- ============================== -->
+<!-- EXPORTED VS UNEXPORTED         -->
+<!-- ============================== -->
+
+<h3>Exported vs Unexported</h3>
+
+<p><span class="drop-cap">I</span>n most programming languages, you control visibility with keywords like <code>public</code>, <code>private</code>, <code>protected</code>, <code>internal</code>, <code>friend</code>, <code>package-private</code>, and whatever C++ is doing this week. Go looked at all of that and said: "What if we just used the first letter?"</p>
+
+<p>Here's the rule. Memorize it. Tattoo it on your forearm if necessary:</p>
+
+<ul>
+    <li><strong>Uppercase first letter</strong> = Exported (visible outside the package). Think "public."</li>
+    <li><strong>Lowercase first letter</strong> = Unexported (visible only within the package). Think "private."</li>
+</ul>
+
+<p>That's it. No keywords. No annotations. No access modifiers. Just capitalization. It's the most Go thing ever.</p>
+
+<pre>
+package bankaccount
+
+// Account is exported — other packages can use it.
+type Account struct {
+    Owner   string  // Exported field
+    Balance float64 // Exported field
+    pin     int     // Unexported field — can't be accessed outside this package
+}
+
+// NewAccount is exported — it's a constructor.
+func NewAccount(owner string, initialBalance float64, pin int) Account {
+    return Account{
+        Owner:   owner,
+        Balance: initialBalance,
+        pin:     pin,
+    }
+}
+
+// Deposit is exported.
+func (a *Account) Deposit(amount float64) {
+    a.Balance += amount
+}
+
+// validatePin is unexported — internal helper.
+func (a *Account) validatePin(enteredPin int) bool {
+    return a.pin == enteredPin
+}
+
+// Withdraw is exported but uses the unexported validatePin internally.
+func (a *Account) Withdraw(amount float64, enteredPin int) bool {
+    if !a.validatePin(enteredPin) {
+        return false
+    }
+    if a.Balance >= amount {
+        a.Balance -= amount
+        return true
+    }
+    return false
+}
+</pre>
+
+<p>From another package:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "myproject/bankaccount"
+)
+
+func main() {
+    acc := bankaccount.NewAccount("Saurabh", 1000.0, 1234)
+    fmt.Println(acc.Owner)     // ✅ Works — Owner is exported
+    fmt.Println(acc.Balance)   // ✅ Works — Balance is exported
+    // fmt.Println(acc.pin)    // ❌ Error — pin is unexported
+    // acc.validatePin(1234)   // ❌ Error — validatePin is unexported
+
+    acc.Deposit(500)
+    fmt.Println("After deposit:", acc.Balance)
+
+    ok := acc.Withdraw(200, 1234)
+    fmt.Println("Withdrawal successful:", ok)
+    fmt.Println("Final balance:", acc.Balance)
+}
+</pre>
+
+<div class="output">
+Saurabh
+1000
+After deposit: 1500
+Withdrawal successful: true
+Final balance: 1300
+</div>
+
+<p>This applies to <strong>everything</strong>: functions, types, variables, constants, struct fields, interface methods. If the first letter is uppercase, it crosses the package boundary. If it's lowercase, it stays home.</p>
+
+<div class="trap">
+    <strong>Trap:</strong> A common mistake for beginners: you create a function called <code>calculate()</code> in your package and wonder why you can't call it from <code>main</code>. It's not a bug. It's the letter <code>c</code>. Capitalize it to <code>Calculate()</code> and the world opens up.
+</div>
+
+<div class="note">
+    <strong>Note:</strong> Even struct fields follow this rule. If you marshal a struct to JSON using <code>encoding/json</code>, unexported fields are <strong>silently ignored</strong>. Many a Go developer has spent confused hours wondering why their JSON output is empty, only to discover their struct fields started with lowercase letters. Don't be that developer.
+</div>
+
+<!-- ============================== -->
+<!-- IMPORTING PACKAGES             -->
+<!-- ============================== -->
+
+<h3>Importing Packages</h3>
+
+<p><span class="drop-cap">Y</span>ou've been importing packages since Chapter 1. But there's more to the <code>import</code> statement than meets the eye. Let's explore every flavor.</p>
+
+<h4>Basic Import</h4>
+
+<pre>
+import "fmt"
+</pre>
+
+<p>Simple. Clean. You import one package, you use it as <code>fmt.Println()</code>.</p>
+
+<h4>Grouped Import (the idiomatic way)</h4>
+
+<pre>
+import (
+    "fmt"
+    "math"
+    "strings"
+)
+</pre>
+
+<p>When importing multiple packages, use a grouped import block. It's cleaner than writing <code>import</code> on every line. Convention: standard library packages come first, then a blank line, then third-party and local packages.</p>
+
+<pre>
+import (
+    "fmt"
+    "os"
+
+    "github.com/gorilla/mux"
+
+    "myproject/mathutil"
+)
+</pre>
+
+<h4>Aliased Imports</h4>
+
+<p>Sometimes two packages have the same name. Or a package name is annoyingly long. Aliases to the rescue:</p>
+
+<pre>
+import (
+    "fmt"
+    m "math"                  // Now use m.Sqrt() instead of math.Sqrt()
+    str "strings"             // Now use str.ToUpper() instead of strings.ToUpper()
+    crand "crypto/rand"       // Distinguish from "math/rand"
+    mrand "math/rand"
+)
+
+func main() {
+    fmt.Println(m.Sqrt(16))
+    fmt.Println(str.ToUpper("hello"))
+}
+</pre>
+
+<div class="output">
+4
+HELLO
+</div>
+
+<h4>Blank Imports (Side-Effect Imports)</h4>
+
+<p>Sometimes you import a package not because you want to call its functions, but because you need its <code>init()</code> function to run. Classic examples: database drivers and image format registrations.</p>
+
+<pre>
+import (
+    "database/sql"
+    _ "github.com/lib/pq" // We don't call pq functions directly,
+                           // but its init() registers the PostgreSQL driver
+)
+</pre>
+
+<p>The <code>_</code> (blank identifier) tells Go: "Yes, I know I'm not using this package directly. Import it anyway for its side effects." Without this, Go would refuse to compile because of the unused import rule.</p>
+
+<h4>Dot Imports (the villain)</h4>
+
+<pre>
+import . "fmt"
+
+func main() {
+    Println("Look ma, no prefix!")  // Instead of fmt.Println
+}
+</pre>
+
+<p>Dot imports dump all exported identifiers from the package into your namespace. You can call <code>Println</code> directly instead of <code>fmt.Println</code>. Sounds convenient? It's a trap. It makes code harder to read ("Where did <code>Println</code> come from?"), creates naming conflicts, and is frowned upon in production code. The only acceptable use is in test files, and even then, sparingly.</p>
+
+<div class="trap">
+    <strong>Trap:</strong> Go does <strong>not</strong> allow unused imports. If you import <code>"os"</code> but never use anything from it, the code won't compile. This isn't a warning — it's an error. Go is strict about this because unused imports slow down compilation and clutter code. Use <code>goimports</code> or your editor to auto-manage imports.
+</div>
+
+<!-- ============================== -->
+<!-- THE INIT() FUNCTION REVISITED  -->
+<!-- ============================== -->
+
+<h3>The init() Function Revisited</h3>
+
+<p><span class="drop-cap">W</span>e've met <code>init()</code> before, but now that we understand packages, it's time to see the full picture. The <code>init()</code> function is Go's backstage crew — it runs before the curtain rises on <code>main()</code>, quietly setting things up.</p>
+
+<p>Every package can have one or more <code>init()</code> functions. They take no arguments, return nothing, and you never call them yourself — Go calls them automatically.</p>
+
+<pre>
+package config
+
+import "fmt"
+
+var AppName string
+
+func init() {
+    AppName = "no-mind"
+    fmt.Println("config package initialized")
+}
+
+func init() {
+    // Yes, you can have MULTIPLE init() functions in the same file!
+    fmt.Println("config: second init() running")
+}
+</pre>
+
+<p>The execution order is:</p>
+
+<ol>
+    <li>All imported packages are initialized first (recursively — their imports go first too).</li>
+    <li>Package-level variables are initialized.</li>
+    <li><code>init()</code> functions run in the order they appear in the file.</li>
+    <li>If a package has multiple files, <code>init()</code> functions run in the order files are presented to the compiler (alphabetical by filename).</li>
+    <li>Finally, <code>main()</code> runs.</li>
+</ol>
+
+<p>Here's a visualization:</p>
+
+<pre>
+// dependency.go
+package dependency
+
+import "fmt"
+
+func init() {
+    fmt.Println("1. dependency init()")
+}
+</pre>
+
+<pre>
+// main.go
+package main
+
+import (
+    "fmt"
+    _ "myproject/dependency"  // imported for its init()
+)
+
+var greeting = initGreeting()
+
+func initGreeting() string {
+    fmt.Println("2. package-level variable initialized")
+    return "Hello"
+}
+
+func init() {
+    fmt.Println("3. main init()")
+}
+
+func main() {
+    fmt.Println("4. main() runs")
+    fmt.Println(greeting)
+}
+</pre>
+
+<div class="output">
+1. dependency init()
+2. package-level variable initialized
+3. main init()
+4. main() runs
+Hello
+</div>
+
+<p>Common use cases for <code>init()</code>:</p>
+<ul>
+    <li>Registering database drivers or image codecs.</li>
+    <li>Setting up configuration defaults.</li>
+    <li>Validating environment variables or build constraints.</li>
+    <li>Initializing complex data structures like lookup tables or maps.</li>
+</ul>
+
+<div class="tip">
+    <strong>Tip:</strong> Use <code>init()</code> sparingly. It runs implicitly, which can make debugging tricky. If you find yourself writing complex logic in <code>init()</code>, consider an explicit setup function instead. The best <code>init()</code> functions are short, simple, and boring.
+</div>
+
+<!-- ============================== -->
+<!-- GO MODULES                     -->
+<!-- ============================== -->
+
+<h3>Go Modules</h3>
+
+<p><span class="drop-cap">B</span>efore Go 1.11, dependency management in Go was... let's call it "adventurous." There was <code>GOPATH</code>, a single directory where all your Go code had to live — yours and everyone else's. It was like a shared apartment with no doors. Then came tools like <code>dep</code>, <code>glide</code>, and <code>godep</code>, each trying to solve the problem differently, like three people arguing about the best way to organize a sock drawer.</p>
+
+<p>Then in Go 1.11, <strong>Go Modules</strong> arrived. And since Go 1.16, modules are the default. The sock drawer wars were over.</p>
+
+<p>A <strong>module</strong> is a collection of related Go packages that are versioned together as a single unit. It's defined by a <code>go.mod</code> file at the root of your project.</p>
+
+<h4>Creating a Module</h4>
+
+<pre>
+mkdir myproject
+cd myproject
+go mod init github.com/yourname/myproject
+</pre>
+
+<p>This creates a <code>go.mod</code> file:</p>
+
+<pre>
+module github.com/yourname/myproject
+
+go 1.21
+</pre>
+
+<p>That's your module declaration. The module path (<code>github.com/yourname/myproject</code>) is how other projects will import your packages. The <code>go</code> directive specifies the minimum Go version.</p>
+
+<h4>The go.mod File Explained</h4>
+
+<p>As your project grows and you add dependencies, <code>go.mod</code> evolves:</p>
+
+<pre>
+module github.com/yourname/myproject
+
+go 1.21
+
+require (
+    github.com/gorilla/mux v1.8.0
+    github.com/sirupsen/logrus v1.9.3
+    golang.org/x/sync v0.3.0
+)
+
+require (
+    golang.org/x/sys v0.10.0 // indirect
+)
+
+replace github.com/broken/pkg => github.com/fixed/pkg v1.0.0
+
+exclude github.com/evil/pkg v0.0.1
+</pre>
+
+<p>Let's break this down:</p>
+
+<ul>
+    <li><code>module</code> — Your module's unique path. Like your project's passport number.</li>
+    <li><code>go</code> — The minimum Go version required.</li>
+    <li><code>require</code> — Lists your dependencies and their versions. Direct dependencies you explicitly use, and indirect ones (marked <code>// indirect</code>) pulled in by your dependencies.</li>
+    <li><code>replace</code> — Redirects one module to another. Useful for local development ("use my local fork instead of the published version") or permanent replacements.</li>
+    <li><code>exclude</code> — Prevents a specific version from being used. Rarely needed, but handy if a particular version is known to be broken.</li>
+</ul>
+
+<h4>The go.sum File</h4>
+
+<p>Alongside <code>go.mod</code>, you'll find <code>go.sum</code>. This file contains cryptographic checksums (hashes) for every version of every dependency. It ensures that the code you download tomorrow is the same code you downloaded today. It's Go's way of saying, "Trust, but verify."</p>
+
+<pre>
+github.com/gorilla/mux v1.8.0 h1:i40aqfkR1h2SlN9hojwV5ZA91wcXFOvkdNIeFDP5koI=
+github.com/gorilla/mux v1.8.0/go.mod h1:DVbg23sWSpFRCP0SfiEN6jmj59UnW/n46BH5rLB71So=
+</pre>
+
+<p>You should <strong>commit both <code>go.mod</code> and <code>go.sum</code></strong> to version control. Never edit <code>go.sum</code> manually — Go manages it for you.</p>
+
+<div class="note">
+    <strong>Note:</strong> If <code>go.mod</code> is your grocery list, <code>go.sum</code> is the receipt with serial numbers. It proves you got exactly what you ordered.
+</div>
+
+<!-- ============================== -->
+<!-- MODULE COMMANDS                -->
+<!-- ============================== -->
+
+<h3>Module Commands</h3>
+
+<p><span class="drop-cap">G</span>o provides a suite of commands to manage your modules. Think of them as the Swiss Army knife of dependency management. Here's every blade in the knife:</p>
+
+<h4>go mod init</h4>
+<pre>
+go mod init github.com/yourname/myproject
+</pre>
+<p>Creates a new <code>go.mod</code> file in the current directory. This is always the first step when starting a new project. The argument is your module path — typically your repository URL.</p>
+
+<h4>go mod tidy</h4>
+<pre>
+go mod tidy
+</pre>
+<p>The Marie Kondo of Go commands. It scans your code, <strong>adds</strong> any missing dependencies, and <strong>removes</strong> any dependencies your code no longer uses. Run this after adding or removing imports. Run this before committing. Run this when in doubt. It sparks joy.</p>
+
+<h4>go mod download</h4>
+<pre>
+go mod download
+</pre>
+<p>Downloads all dependencies listed in <code>go.mod</code> to the local module cache (<code>$GOPATH/pkg/mod</code>). Useful in CI/CD pipelines to pre-fetch dependencies before building.</p>
+
+<h4>go mod vendor</h4>
+<pre>
+go mod vendor
+</pre>
+<p>Copies all dependencies into a <code>vendor/</code> directory within your project. Useful for offline builds, environments without internet access, or when you want to guarantee your build dependencies are right there in your repository.</p>
+
+<h4>go mod why</h4>
+<pre>
+go mod why github.com/some/dependency
+</pre>
+<p>Explains <em>why</em> a particular dependency is in your <code>go.mod</code>. It shows the shortest import chain from your code to that dependency. "Why do I need this?" — now you can find out.</p>
+
+<h4>go mod graph</h4>
+<pre>
+go mod graph
+</pre>
+<p>Prints the full module dependency graph. Each line shows a module and one of its dependencies. The output can be piped into visualization tools to see the whole web of dependencies. Brace yourself — it can be surprisingly large.</p>
+
+<h4>go mod edit</h4>
+<pre>
+go mod edit -require github.com/gorilla/mux@v1.8.0
+go mod edit -replace github.com/old/pkg=github.com/new/pkg@v1.0.0
+go mod edit -droprequire github.com/unused/pkg
+go mod edit -json
+</pre>
+<p>Programmatically edits <code>go.mod</code>. Useful in scripts and automation. The <code>-json</code> flag outputs the file as JSON — great for tooling.</p>
+
+<div class="tip">
+    <strong>Tip:</strong> When in doubt, run <code>go mod tidy</code>. It's the "have you tried turning it off and on again" of Go module management. It fixes about 80% of module-related problems.
+</div>
+
+<!-- ============================== -->
+<!-- DEPENDENCY MANAGEMENT          -->
+<!-- ============================== -->
+
+<h3>Dependency Management</h3>
+
+<p><span class="drop-cap">A</span>dding a dependency is as simple as importing it in your code and running a command. Let's see the workflow:</p>
+
+<h4>Adding a Dependency</h4>
+
+<pre>
+// In your Go code:
+import "github.com/gorilla/mux"
+
+// Then run:
+go mod tidy
+// Or explicitly:
+go get github.com/gorilla/mux
+</pre>
+
+<p>The <code>go get</code> command fetches the latest version of the module, adds it to <code>go.mod</code>, and downloads it to your module cache.</p>
+
+<h4>Getting a Specific Version</h4>
+
+<pre>
+go get github.com/gorilla/mux@v1.8.0       // Exact version
+go get github.com/gorilla/mux@latest        // Latest stable version
+go get github.com/gorilla/mux@v1            // Latest v1.x.x
+go get github.com/gorilla/mux@master        // Specific branch (use with caution!)
+go get github.com/gorilla/mux@abc1234       // Specific commit hash
+</pre>
+
+<h4>Updating Dependencies</h4>
+
+<pre>
+go get -u github.com/gorilla/mux            // Update to latest minor/patch
+go get -u=patch github.com/gorilla/mux      // Update to latest patch only
+go get -u ./...                              // Update ALL dependencies
+</pre>
+
+<h4>Minimum Version Selection (MVS)</h4>
+
+<p>Go uses a unique algorithm called <strong>Minimum Version Selection</strong>. Unlike other package managers that try to find the <em>newest</em> compatible version, Go picks the <em>minimum</em> version that satisfies all requirements. If your code needs <code>v1.2.0</code> and a dependency needs <code>v1.3.0</code>, Go picks <code>v1.3.0</code> — not <code>v1.9.0</code> (the latest).</p>
+
+<p>Why? Because the minimum compatible version is the most <strong>tested</strong> combination. Newer isn't always better. Newer might introduce a bug that nobody has found yet. Go's philosophy: stability over novelty.</p>
+
+<pre>
+// Your go.mod
+require github.com/example/lib v1.2.0
+
+// Your dependency's go.mod
+require github.com/example/lib v1.3.0
+
+// Go picks v1.3.0 (minimum that satisfies both)
+// NOT v1.9.0 (latest available)
+</pre>
+
+<h4>Removing a Dependency</h4>
+
+<pre>
+// Remove the import from your code, then:
+go mod tidy
+</pre>
+
+<p>There's no <code>go mod remove</code> or <code>go unget</code>. You simply stop using it and let <code>go mod tidy</code> clean up. Elegant.</p>
+
+<div class="note">
+    <strong>Note:</strong> Since Go 1.24, <code>go get</code> no longer builds or installs binaries. Use <code>go install</code> for that. <code>go get</code> is now purely for managing <code>go.mod</code> dependencies.
+</div>
+
+<!-- ============================== -->
+<!-- SEMANTIC VERSIONING            -->
+<!-- ============================== -->
+
+<h3>Semantic Versioning</h3>
+
+<p><span class="drop-cap">G</span>o modules embrace <strong>Semantic Versioning</strong> (SemVer). Every version number tells a story in the format <code>vMAJOR.MINOR.PATCH</code>:</p>
+
+<ul>
+    <li><strong>PATCH</strong> (v1.2.<strong>3</strong>) — Bug fixes. No new features, no breaking changes. Safe to update blindly.</li>
+    <li><strong>MINOR</strong> (v1.<strong>2</strong>.0) — New features added, but backwards-compatible. Existing code should still work.</li>
+    <li><strong>MAJOR</strong> (<strong>v2</strong>.0.0) — Breaking changes. Your code might break. Read the changelog. Bring snacks.</li>
+</ul>
+
+<pre>
+v1.0.0  →  First stable release
+v1.1.0  →  Added new feature (backwards-compatible)
+v1.1.1  →  Fixed a bug
+v2.0.0  →  Breaking change! API changed.
+</pre>
+
+<h4>The v2+ Rule</h4>
+
+<p>Here's where Go gets opinionated. If a module releases a <strong>major version 2 or higher</strong>, the module path must include the major version suffix:</p>
+
+<pre>
+// v0 and v1 — no suffix needed
+import "github.com/example/lib"
+
+// v2 — must include /v2 in the import path
+import "github.com/example/lib/v2"
+
+// v3 — must include /v3
+import "github.com/example/lib/v3"
+</pre>
+
+<p>The <code>go.mod</code> file also changes:</p>
+
+<pre>
+// For v2:
+module github.com/example/lib/v2
+
+go 1.21
+</pre>
+
+<p>This means you can use <strong>v1 and v2 side by side</strong> in the same project! Go treats them as completely different modules. It's like how a restaurant can serve both Classic Coke and New Coke (though one of those didn't end well).</p>
+
+<pre>
+import (
+    libv1 "github.com/example/lib"
+    libv2 "github.com/example/lib/v2"
+)
+
+func main() {
+    libv1.DoSomething()   // Uses v1 API
+    libv2.DoSomething()   // Uses v2 API (may be totally different)
+}
+</pre>
+
+<div class="trap">
+    <strong>Trap:</strong> If you're a library author and you make breaking changes without bumping the major version, you'll break your users' builds and earn their eternal displeasure. Follow SemVer. Your future self (and your users) will thank you.
+</div>
+
+<!-- ============================== -->
+<!-- INTERNAL PACKAGES              -->
+<!-- ============================== -->
+
+<h3>Internal Packages</h3>
+
+<p><span class="drop-cap">S</span>ometimes you want to share code between packages within your module, but you <em>don't</em> want outsiders to use it. Exported names make things visible outside a package, but what if you want something visible to <em>some</em> packages but not <em>all</em>?</p>
+
+<p>Enter the <code>internal/</code> directory — Go's VIP section.</p>
+
+<pre>
+myproject/
+├── go.mod
+├── main.go
+├── api/
+│   └── handler.go
+├── internal/
+│   ├── auth/
+│   │   └── auth.go
+│   └── database/
+│       └── db.go
+└── pkg/
+    └── utils/
+        └── utils.go
+</pre>
+
+<p>Any package inside an <code>internal/</code> directory can only be imported by code within the <strong>parent</strong> of that <code>internal/</code> directory. In the structure above:</p>
+
+<ul>
+    <li><code>myproject/api</code> can import <code>myproject/internal/auth</code> ✅</li>
+    <li><code>myproject/main.go</code> can import <code>myproject/internal/database</code> ✅</li>
+    <li>An <em>outside</em> project cannot import <code>myproject/internal/auth</code> ❌</li>
+</ul>
+
+<p>The Go compiler enforces this. It's not a convention — it's a <strong>rule</strong>. Try importing someone else's <code>internal</code> package and the compiler will stop you cold:</p>
+
+<pre>
+// From an external module:
+import "github.com/yourname/myproject/internal/auth"
+// Error: use of internal package not allowed
+</pre>
+
+<pre>
+// internal/auth/auth.go
+package auth
+
+// ValidateToken checks if a JWT token is valid.
+// This is internal — only our project can use it.
+func ValidateToken(token string) bool {
+    // ... validation logic ...
+    return token != ""
+}
+</pre>
+
+<pre>
+// api/handler.go
+package api
+
+import (
+    "myproject/internal/auth"  // ✅ This works — we're in the same module
+    "net/http"
+)
+
+func SecureHandler(w http.ResponseWriter, r *http.Request) {
+    token := r.Header.Get("Authorization")
+    if !auth.ValidateToken(token) {
+        http.Error(w, "Unauthorized", http.StatusUnauthorized)
+        return
+    }
+    w.Write([]byte("Welcome, authenticated user!"))
+}
+</pre>
+
+<div class="tip">
+    <strong>Tip:</strong> Use <code>internal/</code> liberally. It lets you share code between your own packages without committing to a public API. You can refactor <code>internal/</code> code freely without worrying about breaking external users. It's the "no promises" zone.
+</div>
+
+<!-- ============================== -->
+<!-- VENDOR DIRECTORY               -->
+<!-- ============================== -->
+
+<h3>Vendor Directory</h3>
+
+<p><span class="drop-cap">T</span>he <code>vendor/</code> directory is Go's bunker. When you run <code>go mod vendor</code>, Go copies all your dependencies into a <code>vendor/</code> directory inside your project. Your project then becomes self-contained — it doesn't need the module cache or internet access to build.</p>
+
+<pre>
+go mod vendor
+</pre>
+
+<p>This creates:</p>
+
+<pre>
+myproject/
+├── go.mod
+├── go.sum
+├── main.go
+├── vendor/
+│   ├── github.com/
+│   │   └── gorilla/
+│   │       └── mux/
+│   │           ├── mux.go
+│   │           └── ...
+│   └── modules.txt
+└── ...
+</pre>
+
+<p>To build using the vendor directory:</p>
+
+<pre>
+go build -mod=vendor ./...
+</pre>
+
+<p>Since Go 1.14, if a <code>vendor/</code> directory exists and the Go version in <code>go.mod</code> is 1.14+, Go automatically uses it.</p>
+
+<h4>When to Use Vendoring</h4>
+
+<ul>
+    <li><strong>Air-gapped environments</strong> — Build servers with no internet access.</li>
+    <li><strong>Reproducibility paranoia</strong> — You want <em>everything</em> in your repository.</li>
+    <li><strong>CI/CD speed</strong> — No download step needed.</li>
+    <li><strong>Audit requirements</strong> — All dependency code is visible in your repo.</li>
+</ul>
+
+<h4>When NOT to Use Vendoring</h4>
+
+<ul>
+    <li><strong>Libraries</strong> — If you're writing a library for others to import, don't vendor. It bloats your repo and the vendored code is ignored when your module is imported.</li>
+    <li><strong>Small projects</strong> — The module cache is usually sufficient.</li>
+</ul>
+
+<div class="note">
+    <strong>Note:</strong> Don't manually edit files inside <code>vendor/</code>. If you need to patch a dependency, use the <code>replace</code> directive in <code>go.mod</code> to point to a local fork instead.
+</div>
+
+<!-- ============================== -->
+<!-- PROJECT LAYOUT BEST PRACTICES  -->
+<!-- ============================== -->
+
+<h3>Project Layout Best Practices</h3>
+
+<p><span class="drop-cap">E</span>very Go developer eventually asks: "How should I organize my project?" There's no official standard, but the community has converged on conventions that work well for most projects. Think of this as the recommended floor plan for your Go house.</p>
+
+<h4>Small Projects</h4>
+
+<p>For small tools and simple applications, keep it flat:</p>
+
+<pre>
+mytool/
+├── go.mod
+├── main.go
+└── main_test.go
+</pre>
+
+<p>No subdirectories. No packages. Just code. Don't over-engineer a hammer.</p>
+
+<h4>Medium Projects</h4>
+
+<pre>
+myapp/
+├── go.mod
+├── go.sum
+├── main.go
+├── config/
+│   └── config.go
+├── handlers/
+│   └── user.go
+├── models/
+│   └── user.go
+└── internal/
+    └── helpers/
+        └── helpers.go
+</pre>
+
+<h4>Large Projects (Full Layout)</h4>
+
+<pre>
+myproject/
+├── go.mod
+├── go.sum
+├── README.md
+├── Makefile
+│
+├── cmd/                    # Entry points for executables
+│   ├── server/
+│   │   └── main.go        # go run ./cmd/server
+│   └── cli/
+│       └── main.go        # go run ./cmd/cli
+│
+├── internal/               # Private packages (not importable by outsiders)
+│   ├── auth/
+│   │   └── auth.go
+│   ├── database/
+│   │   └── db.go
+│   └── middleware/
+│       └── logging.go
+│
+├── pkg/                    # Public packages (safe for external use)
+│   ├── models/
+│   │   └── user.go
+│   └── utils/
+│       └── helpers.go
+│
+├── api/                    # API specs (OpenAPI, protobuf, etc.)
+│   └── v1/
+│       └── api.proto
+│
+├── configs/                # Configuration file templates
+│   └── config.yaml
+│
+├── deployments/            # Docker, K8s, terraform files
+│   └── Dockerfile
+│
+├── docs/                   # Documentation
+│   └── architecture.md
+│
+├── scripts/                # Build and automation scripts
+│   └── setup.sh
+│
+└── test/                   # Additional test data and integration tests
+    └── testdata/
+        └── sample.json
+</pre>
+
+<p>Let's understand the key directories:</p>
+
+<ul>
+    <li><strong><code>cmd/</code></strong> — Each subdirectory is a separate executable. Each contains its own <code>main.go</code> with <code>package main</code>. This lets one repository produce multiple binaries.</li>
+    <li><strong><code>internal/</code></strong> — Your private code. Other modules can't import it. Put business logic, database code, authentication — anything you don't want to promise as a stable API.</li>
+    <li><strong><code>pkg/</code></strong> — Code that you're okay with other projects importing. This is your public library. Think carefully about what goes here — once it's public, changing it may break others.</li>
+    <li><strong><code>configs/</code></strong> — Configuration templates and defaults.</li>
+    <li><strong><code>docs/</code></strong> — Project documentation.</li>
+</ul>
+
+<p>Let's see <code>cmd/</code> in action:</p>
+
+<pre>
+// cmd/server/main.go
+package main
+
+import (
+    "fmt"
+    "myproject/internal/auth"
+    "myproject/pkg/models"
+)
+
+func main() {
+    user := models.User{Name: "Gopher", Email: "gopher@go.dev"}
+    token := auth.GenerateToken(user)
+    fmt.Printf("Server started. Token: %s\n", token)
+}
+</pre>
+
+<pre>
+// cmd/cli/main.go
+package main
+
+import (
+    "fmt"
+    "myproject/pkg/models"
+)
+
+func main() {
+    user := models.User{Name: "CLI User", Email: "cli@go.dev"}
+    fmt.Printf("CLI tool. User: %s\n", user.Name)
+}
+</pre>
+
+<p>Build them separately:</p>
+
+<pre>
+go build -o server ./cmd/server
+go build -o cli ./cmd/cli
+</pre>
+
+<div class="tip">
+    <strong>Tip:</strong> Start simple and grow into complexity. A brand-new project doesn't need <code>cmd/</code>, <code>internal/</code>, <code>pkg/</code>, and twelve subdirectories. Start with <code>main.go</code> and refactor as the project grows. Premature directory structure is the root of all evil. (Well, that and premature optimization.)
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>A <strong>package</strong> is Go's unit of code organization. Every file belongs to exactly one package, declared with <code>package name</code> at the top.</li>
+        <li>The <code>main</code> package is special — it produces an executable and must contain a <code>main()</code> function.</li>
+        <li>To create your own package, make a directory and add Go files with a matching <code>package</code> declaration. Import using the full module path.</li>
+        <li><strong>Uppercase</strong> first letter = exported (public). <strong>Lowercase</strong> = unexported (private). No keywords needed.</li>
+        <li>Imports can be grouped, aliased (<code>import m "math"</code>), blank (<code>import _ "pkg"</code> for side effects), or dotted (<code>import . "pkg"</code> — avoid!).</li>
+        <li>The <code>init()</code> function runs automatically before <code>main()</code>. Multiple <code>init()</code> functions per file are allowed. Use sparingly.</li>
+        <li>A <strong>module</strong> is a collection of packages defined by a <code>go.mod</code> file. <code>go.sum</code> stores checksums for integrity.</li>
+        <li>Key module commands: <code>go mod init</code>, <code>go mod tidy</code>, <code>go mod download</code>, <code>go mod vendor</code>, <code>go mod why</code>, <code>go mod graph</code>, <code>go mod edit</code>.</li>
+        <li><code>go get</code> adds/updates dependencies. Go uses <strong>Minimum Version Selection</strong> — it picks the oldest compatible version, not the newest.</li>
+        <li><strong>Semantic Versioning</strong>: <code>vMAJOR.MINOR.PATCH</code>. Major version 2+ requires <code>/v2</code> in the module path.</li>
+        <li>The <code>internal/</code> directory restricts package visibility to the parent module. The compiler enforces this.</li>
+        <li><code>go mod vendor</code> copies dependencies into <code>vendor/</code> for offline or air-gapped builds.</li>
+        <li>Project layout conventions: <code>cmd/</code> for executables, <code>internal/</code> for private code, <code>pkg/</code> for public libraries. Start simple, grow as needed.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                      -->
+<!-- ============================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is a package in Go? How is a file associated with a package?</li>
+        <li>What makes the <code>main</code> package special compared to other packages?</li>
+        <li>Explain Go's exported vs unexported rule. How does Go determine visibility without <code>public</code>/<code>private</code> keywords?</li>
+        <li>What is the purpose of a blank import (<code>import _ "pkg"</code>)? Give a real-world example.</li>
+        <li>What is the difference between <code>go.mod</code> and <code>go.sum</code>? Should both be committed to version control?</li>
+        <li>Explain Minimum Version Selection. How does it differ from the approach used by npm or pip?</li>
+        <li>Why does Go require <code>/v2</code> in the module path for major version 2 and above?</li>
+        <li>What is the purpose of the <code>internal/</code> directory? Is it enforced by convention or by the compiler?</li>
+        <li>When would you use <code>go mod vendor</code>? When should you avoid it?</li>
+        <li>What is the execution order of <code>init()</code> functions across packages? What runs before <code>init()</code>?</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+
+    <p><strong>B1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+import "os"
+
+func main() {
+    fmt.Println("Hello")
+}
+</pre>
+
+    <p><strong>B2.</strong></p>
+<pre>
+// File: mathutil/mathutil.go
+package mathutil
+
+func add(a, b int) int {
+    return a + b
+}
+
+// File: main.go
+package main
+
+import (
+    "fmt"
+    "myproject/mathutil"
+)
+
+func main() {
+    result := mathutil.add(3, 5)
+    fmt.Println(result)
+}
+</pre>
+
+    <p><strong>B3.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    fmt.Println("Hello")
+}
+</pre>
+
+    <p><strong>B4.</strong></p>
+<pre>
+// File: greet/greet.go
+package greeting
+
+func Hello() string {
+    return "Hello!"
+}
+
+// Directory name is "greet" but package declaration says "greeting"
+</pre>
+
+    <p><strong>B5.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    m "math"
+)
+
+func main() {
+    fmt.Println(math.Sqrt(16))
+}
+</pre>
+
+    <p><strong>B6.</strong></p>
+<pre>
+package main
+
+func Main() {
+    println("Hello")
+}
+</pre>
+
+    <p><strong>B7.</strong></p>
+<pre>
+// File: config/config.go
+package config
+
+type settings struct {
+    Host string
+    Port int
+}
+
+func NewSettings() settings {
+    return settings{Host: "localhost", Port: 8080}
+}
+</pre>
+
+    <p><strong>B8.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "github.com/example/lib/v2"
+)
+
+// But go.mod says:
+// require github.com/example/lib v2.0.0
+// (Missing /v2 in go.mod module path)
+</pre>
+
+    <h4>[C] Predict the Output</h4>
+
+    <p><strong>C1.</strong></p>
+<pre>
+// pkg/greeter/greeter.go
+package greeter
+
+import "fmt"
+
+func init() {
+    fmt.Println("greeter initialized")
+}
+
+func Greet(name string) {
+    fmt.Printf("Hello, %s!\n", name)
+}
+
+// main.go
+package main
+
+import (
+    "fmt"
+    "myproject/pkg/greeter"
+)
+
+func init() {
+    fmt.Println("main initialized")
+}
+
+func main() {
+    fmt.Println("main started")
+    greeter.Greet("Gopher")
+}
+</pre>
+
+    <p><strong>C2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+var x = computeX()
+
+func computeX() int {
+    fmt.Println("computing x")
+    return 42
+}
+
+func init() {
+    fmt.Println("init(), x =", x)
+}
+
+func main() {
+    fmt.Println("main(), x =", x)
+}
+</pre>
+
+    <p><strong>C3.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func init() {
+    fmt.Println("first init")
+}
+
+func init() {
+    fmt.Println("second init")
+}
+
+func init() {
+    fmt.Println("third init")
+}
+
+func main() {
+    fmt.Println("main")
+}
+</pre>
+
+    <p><strong>C4.</strong></p>
+<pre>
+package main
+
+import (
+    f "fmt"
+)
+
+func main() {
+    f.Println("aliased!")
+    f.Printf("Pi is roughly %d\n", 3)
+}
+</pre>
+
+    <p><strong>C5.</strong></p>
+<pre>
+package main
+
+import . "fmt"
+
+func main() {
+    Println("no prefix needed")
+    Printf("value: %d\n", 100)
+}
+</pre>
+
+    <p><strong>C6.</strong></p>
+<pre>
+// counter/counter.go
+package counter
+
+var count int
+
+func init() {
+    count = 10
+}
+
+func Increment() int {
+    count++
+    return count
+}
+
+func GetCount() int {
+    return count
+}
+
+// main.go
+package main
+
+import (
+    "fmt"
+    "myproject/counter"
+)
+
+func main() {
+    fmt.Println(counter.GetCount())
+    fmt.Println(counter.Increment())
+    fmt.Println(counter.Increment())
+    fmt.Println(counter.GetCount())
+}
+</pre>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Create a module called <code>calculator</code> with a package <code>calc</code> that exports functions <code>Add</code>, <code>Subtract</code>, <code>Multiply</code>, and <code>Divide</code>. Handle division by zero gracefully. Use it from <code>main</code>.</li>
+        <li>Create a multi-package project with packages <code>models</code>, <code>services</code>, and <code>handlers</code>. Define a <code>User</code> struct in <code>models</code>, a <code>CreateUser</code> function in <code>services</code>, and a <code>HandleCreateUser</code> function in <code>handlers</code>. Wire them together in <code>main</code>.</li>
+        <li>Write a package <code>stringutil</code> with exported functions <code>Reverse</code>, <code>IsPalindrome</code>, <code>WordCount</code>, and an unexported helper <code>clean</code> (that trims spaces and lowercases). Demonstrate that <code>clean</code> cannot be called from outside the package.</li>
+        <li>Create a project using the <code>cmd/</code> pattern with two executables: <code>cmd/greet</code> (prints a greeting) and <code>cmd/farewell</code> (prints a farewell). Both should share a common <code>internal/messages</code> package.</li>
+        <li>Write a package that uses <code>init()</code> to populate a map of country codes to country names. Export a function <code>LookupCountry(code string) string</code> that uses this map. Demonstrate the init-based initialization.</li>
+        <li>Create a project with an <code>internal/</code> package containing a <code>secret</code> package with an unexported function. Show that it can be used from other packages within the module but not from outside.</li>
+        <li>Build a <code>logger</code> package that supports different log levels (Info, Warn, Error). Use an unexported <code>logLevel</code> type and exported constants. Initialize default settings using <code>init()</code>.</li>
+        <li>Create a module that imports an external package (e.g., <code>github.com/fatih/color</code>). Practice <code>go get</code>, <code>go mod tidy</code>, and examine the resulting <code>go.mod</code> and <code>go.sum</code> files.</li>
+        <li>Create a <code>converter</code> package with sub-packages: <code>converter/temperature</code> (CelsiusToFahrenheit, FahrenheitToCelsius) and <code>converter/length</code> (MetersToFeet, FeetToMeters). Import and use both from <code>main</code>.</li>
+        <li>Set up a project that uses <code>go mod vendor</code>. Verify that the project builds with <code>-mod=vendor</code>. Delete the module cache and confirm the project still builds from the vendor directory alone.</li>
+    </ol>
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter18.html">← Previous: Chapter 18</a>
+    <a href="chapter20.html">Next: Chapter 20 →</a>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

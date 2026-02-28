@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 7: Data Types Revisited - no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 7</span>
+    <h2>Data Types Revisited</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Integers, Long and Short</li>
+        <li>Floats and Complex Numbers</li>
+        <li>Boolean</li>
+        <li>Byte and Rune</li>
+        <li>Strings (A Quick Look)</li>
+        <li>Type Conversions</li>
+        <li>Constants and <code>iota</code></li>
+        <li>Zero Values</li>
+        <li>Type Aliases and Defined Types</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ==================== INTRO ==================== -->
+
+<p class="drop-cap">Back in the early chapters, we used <code>int</code> and <code>float64</code> like tourists using a foreign currency — we knew enough to pay for coffee, but had no idea about the exchange rate, the denominations, or why some coins have holes in them. Well, it's time to sit down and really understand the money in our pockets. In this chapter, we'll revisit every data type Go offers, explore how much memory each occupies, learn about their ranges, and discover some fascinating quirks that'll save you from debugging nightmares at 2 AM. Consider this the "owner's manual" for Go's type system — not the most glamorous read, but absolutely essential if you don't want your engine to explode mid-highway.</p>
+
+<p>Go is a <em>statically typed</em> language, which means the compiler wants to know the type of every variable before the program runs. Think of it like an extremely detail-oriented librarian who won't let you shelve a cookbook in the science fiction section. This strictness might feel annoying at first, but trust me — it catches an absurd number of bugs before your code ever runs. Let's meet the entire family of Go data types, one by one.</p>
+
+<!-- ==================== INTEGERS, LONG AND SHORT ==================== -->
+
+<h3>Integers, Long and Short</h3>
+
+<p>In C, you had <code>int</code>, <code>short</code>, <code>long</code>, and the cryptic <code>unsigned long long int</code> that looked like a magic spell. Go simplifies this beautifully. Instead of vague names, Go tells you <em>exactly</em> how many bits each integer type uses. No more guessing, no more platform-dependent surprises (well, almost).</p>
+
+<h4>Signed Integers</h4>
+
+<p>Signed integers can store both positive and negative numbers. Here's the complete lineup:</p>
+
+<table>
+    <tr>
+        <th>Type</th>
+        <th>Size (bytes)</th>
+        <th>Size (bits)</th>
+        <th>Range</th>
+    </tr>
+    <tr>
+        <td><code>int8</code></td>
+        <td>1</td>
+        <td>8</td>
+        <td>−128 to 127</td>
+    </tr>
+    <tr>
+        <td><code>int16</code></td>
+        <td>2</td>
+        <td>16</td>
+        <td>−32,768 to 32,767</td>
+    </tr>
+    <tr>
+        <td><code>int32</code></td>
+        <td>4</td>
+        <td>32</td>
+        <td>−2,147,483,648 to 2,147,483,647</td>
+    </tr>
+    <tr>
+        <td><code>int64</code></td>
+        <td>8</td>
+        <td>64</td>
+        <td>−9,223,372,036,854,775,808 to 9,223,372,036,854,775,807</td>
+    </tr>
+    <tr>
+        <td><code>int</code></td>
+        <td>4 or 8</td>
+        <td>32 or 64</td>
+        <td>Platform-dependent (see note below)</td>
+    </tr>
+</table>
+
+<h4>Unsigned Integers</h4>
+
+<p>Unsigned integers only store non-negative numbers. Since they don't waste a bit on the sign, they can store larger positive values:</p>
+
+<table>
+    <tr>
+        <th>Type</th>
+        <th>Size (bytes)</th>
+        <th>Size (bits)</th>
+        <th>Range</th>
+    </tr>
+    <tr>
+        <td><code>uint8</code></td>
+        <td>1</td>
+        <td>8</td>
+        <td>0 to 255</td>
+    </tr>
+    <tr>
+        <td><code>uint16</code></td>
+        <td>2</td>
+        <td>16</td>
+        <td>0 to 65,535</td>
+    </tr>
+    <tr>
+        <td><code>uint32</code></td>
+        <td>4</td>
+        <td>32</td>
+        <td>0 to 4,294,967,295</td>
+    </tr>
+    <tr>
+        <td><code>uint64</code></td>
+        <td>8</td>
+        <td>64</td>
+        <td>0 to 18,446,744,073,709,551,615</td>
+    </tr>
+    <tr>
+        <td><code>uint</code></td>
+        <td>4 or 8</td>
+        <td>32 or 64</td>
+        <td>Platform-dependent</td>
+    </tr>
+    <tr>
+        <td><code>uintptr</code></td>
+        <td>4 or 8</td>
+        <td>32 or 64</td>
+        <td>Large enough to hold a pointer value</td>
+    </tr>
+</table>
+
+<div class="note">
+    The <code>int</code>, <code>uint</code>, and <code>uintptr</code> types are platform-dependent. On a 32-bit system they are 32 bits wide; on a 64-bit system they are 64 bits wide. In everyday code, just use <code>int</code> unless you have a specific reason to pick a fixed-width type. The compiler knows your machine better than you do.
+</div>
+
+<p>Let's explore these types in action:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "math"
+    "unsafe"
+)
+
+func main() {
+    var a int8 = 127
+    var b int16 = 32767
+    var c int32 = 2147483647
+    var d int64 = 9223372036854775807
+
+    fmt.Println("int8 max:", a)
+    fmt.Println("int16 max:", b)
+    fmt.Println("int32 max:", c)
+    fmt.Println("int64 max:", d)
+
+    // Let's check sizes
+    fmt.Println("\nSize of int:", unsafe.Sizeof(int(0)), "bytes")
+    fmt.Println("Size of int8:", unsafe.Sizeof(int8(0)), "bytes")
+    fmt.Println("Size of int16:", unsafe.Sizeof(int16(0)), "bytes")
+    fmt.Println("Size of int32:", unsafe.Sizeof(int32(0)), "bytes")
+    fmt.Println("Size of int64:", unsafe.Sizeof(int64(0)), "bytes")
+
+    // Using the math package for limits
+    fmt.Println("\nint8 range:", math.MinInt8, "to", math.MaxInt8)
+    fmt.Println("int16 range:", math.MinInt16, "to", math.MaxInt16)
+    fmt.Println("uint16 max:", math.MaxUint16)
+}
+</pre>
+
+<div class="output">
+int8 max: 127
+int16 max: 32767
+int32 max: 2147483647
+int64 max: 9223372036854775807
+
+Size of int: 8 bytes
+Size of int8: 1 bytes
+Size of int16: 2 bytes
+Size of int32: 4 bytes
+Size of int64: 8 bytes
+
+int8 range: -128 to 127
+int16 range: -32768 to 32767
+uint16 max: 65535
+</div>
+
+<div class="trap">
+    What happens if you try to store 128 in an <code>int8</code>? The compiler will yell at you with a <code>constant 128 overflows int8</code> error. But if the overflow happens at <em>runtime</em> (e.g., via arithmetic), Go won't panic — the value will silently wrap around! An <code>int8</code> holding 127, when incremented by 1, becomes −128. This is called <strong>integer overflow</strong>, and it has caused real-world disasters (ask any rocket scientist).
+</div>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var x int8 = 127
+    x = x + 1  // No compiler error, but wraps around!
+    fmt.Println(x) // -128
+    
+    var y uint8 = 255
+    y = y + 1
+    fmt.Println(y) // 0
+}
+</pre>
+
+<div class="output">
+-128
+0
+</div>
+
+<p>The <code>uintptr</code> type is a special beast. It's an unsigned integer large enough to hold any pointer value. You'll rarely use it directly — it shows up mostly in low-level code that interacts with the <code>unsafe</code> package or when doing pointer arithmetic. Think of it as the backstage pass to Go's memory management concert — cool to have, dangerous to use.</p>
+
+<div class="tip">
+    When choosing an integer type, here's a simple rule of thumb: use <code>int</code> for general-purpose integers. Use fixed-width types (<code>int32</code>, <code>int64</code>, etc.) only when you're dealing with binary protocols, file formats, or when memory is tight. Using <code>int8</code> to save memory for a loop counter is like carrying a wallet made of tissue paper to save weight — technically lighter, but not worth the trouble.
+</div>
+
+<!-- ==================== FLOATS AND COMPLEX NUMBERS ==================== -->
+
+<h3>Floats and Complex Numbers</h3>
+
+<p>Integers are great for counting sheep, but what about measuring temperature, calculating interest rates, or splitting a restaurant bill between 7 friends? That's where floating-point numbers waltz in, wearing a decimal point like a monocle.</p>
+
+<h4>Floating-Point Types</h4>
+
+<table>
+    <tr>
+        <th>Type</th>
+        <th>Size (bytes)</th>
+        <th>Precision</th>
+        <th>Range (approximate)</th>
+    </tr>
+    <tr>
+        <td><code>float32</code></td>
+        <td>4</td>
+        <td>~6-7 decimal digits</td>
+        <td>±1.18×10⁻³⁸ to ±3.4×10³⁸</td>
+    </tr>
+    <tr>
+        <td><code>float64</code></td>
+        <td>8</td>
+        <td>~15-16 decimal digits</td>
+        <td>±2.23×10⁻³⁰⁸ to ±1.8×10³⁰⁸</td>
+    </tr>
+</table>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "math"
+)
+
+func main() {
+    var price float32 = 99.99
+    var pi float64 = 3.141592653589793
+
+    fmt.Println("Price:", price)
+    fmt.Println("Pi:", pi)
+
+    // Precision matters!
+    var a float32 = 1000000.1
+    var b float64 = 1000000.1
+    fmt.Printf("float32: %.10f\n", a)
+    fmt.Printf("float64: %.10f\n", b)
+
+    // Special float values
+    fmt.Println("\nPositive Infinity:", math.Inf(1))
+    fmt.Println("Negative Infinity:", math.Inf(-1))
+    fmt.Println("Not a Number:", math.NaN())
+    fmt.Println("Is NaN?", math.IsNaN(math.NaN()))
+
+    // float64 max values
+    fmt.Println("\nfloat32 max:", math.MaxFloat32)
+    fmt.Println("float64 max:", math.MaxFloat64)
+}
+</pre>
+
+<div class="output">
+Price: 99.99
+Pi: 3.141592653589793
+float32: 1000000.1250000000
+float64: 1000000.1000000000
+
+Positive Infinity: +Inf
+Negative Infinity: -Inf
+Not a Number: NaN
+Is NaN? true
+
+float32 max: 3.4028234663852886e+38
+float64 max: 1.7976931348623157e+308
+</div>
+
+<p>See that? <code>float32</code> stored 1000000.1 as 1000000.125! That's not a bug — it's a fundamental limitation of how floating-point numbers are represented in binary. If you need precision (and let's be honest, when <em>don't</em> you?), use <code>float64</code>. It's the default floating-point type in Go, and unless you're optimizing memory for millions of values, it should be your go-to choice.</p>
+
+<div class="trap">
+    Never compare floats with <code>==</code>! Due to precision issues, <code>0.1 + 0.2</code> might not equal <code>0.3</code>. Instead, check if the difference is within a small epsilon:
+    <pre>
+if math.Abs(a - b) < 1e-9 {
+    fmt.Println("Close enough!")
+}</pre>
+</div>
+
+<h4>Complex Numbers</h4>
+
+<p>Yes, Go has built-in support for complex numbers! If you've forgotten your high school math, a complex number has a real part and an imaginary part, like <code>3 + 4i</code>. Most languages make you install a library for this. Go just has it. Built-in. Like cup holders in a car.</p>
+
+<table>
+    <tr>
+        <th>Type</th>
+        <th>Size (bytes)</th>
+        <th>Components</th>
+    </tr>
+    <tr>
+        <td><code>complex64</code></td>
+        <td>8</td>
+        <td>Two <code>float32</code> values (real + imaginary)</td>
+    </tr>
+    <tr>
+        <td><code>complex128</code></td>
+        <td>16</td>
+        <td>Two <code>float64</code> values (real + imaginary)</td>
+    </tr>
+</table>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Creating complex numbers
+    c1 := complex(3, 4)      // 3 + 4i (complex128 by default)
+    c2 := 2 + 5i             // Literal syntax
+
+    fmt.Println("c1:", c1)
+    fmt.Println("c2:", c2)
+
+    // Arithmetic works naturally
+    fmt.Println("Sum:", c1 + c2)
+    fmt.Println("Product:", c1 * c2)
+
+    // Extract real and imaginary parts
+    fmt.Println("Real part of c1:", real(c1))
+    fmt.Println("Imaginary part of c1:", imag(c1))
+
+    // Explicit type
+    var c3 complex64 = complex(1.5, 2.5)
+    fmt.Println("c3:", c3)
+}
+</pre>
+
+<div class="output">
+c1: (3+4i)
+c2: (2+5i)
+Sum: (5+9i)
+Product: (-14+23i)
+Real part of c1: 3
+Imaginary part of c1: 4
+c3: (1.5+2.5i)
+</div>
+
+<div class="tip">
+    When would you actually use complex numbers? Scientific computing, signal processing, fractal generation (ever drawn a Mandelbrot set?), and electrical engineering simulations. If none of those are in your future, you can safely forget this section exists. But isn't it nice to know it's there?
+</div>
+
+<!-- ==================== BOOLEAN ==================== -->
+
+<h3>Boolean</h3>
+
+<p>The <code>bool</code> type is the simplest of all types — it can be either <code>true</code> or <code>false</code>. That's it. Two values. Like a light switch. Or your relationship status on social media (it's complicated doesn't count).</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var isGoFun bool = true
+    var isBoring bool  // Zero value is false
+
+    fmt.Println("Is Go fun?", isGoFun)
+    fmt.Println("Is it boring?", isBoring)
+
+    // Boolean expressions
+    x := 10
+    fmt.Println("x > 5:", x > 5)
+    fmt.Println("x == 10:", x == 10)
+
+    // Logical operators
+    a, b := true, false
+    fmt.Println("a AND b:", a && b)
+    fmt.Println("a OR b:", a || b)
+    fmt.Println("NOT a:", !a)
+}
+</pre>
+
+<div class="output">
+Is Go fun? true
+Is it boring? false
+x > 5: true
+x == 10: true
+a AND b: false
+a OR b: true
+NOT a: false
+</div>
+
+<div class="trap">
+    Coming from C? In C, any non-zero integer is "truthy" and zero is "falsy." You could write <code>if (42)</code> and it would work. <strong>Not in Go!</strong> Go is strict — a <code>bool</code> is a <code>bool</code>, and an <code>int</code> is an <code>int</code>. You can't mix them:
+    <pre>
+// This WON'T compile in Go!
+x := 1
+if x {        // ERROR: non-bool x (type int) used as if condition
+    fmt.Println("nope")
+}
+
+// You MUST be explicit:
+if x != 0 {   // This works
+    fmt.Println("yes!")
+}</pre>
+    Similarly, you can't convert between <code>bool</code> and <code>int</code> — <code>int(true)</code> is a compilation error. Go's philosophy: be explicit, not clever.
+</div>
+
+<!-- ==================== BYTE AND RUNE ==================== -->
+
+<h3>Byte and Rune</h3>
+
+<p>Now we enter the territory where Go shows its thoughtfulness about text processing. Meet <code>byte</code> and <code>rune</code> — two types that seem simple but carry the weight of the entire Unicode standard on their tiny shoulders.</p>
+
+<h4>byte — The Humble Worker</h4>
+
+<p><code>byte</code> is simply an alias for <code>uint8</code>. It represents a single byte of data — a value from 0 to 255. It's used extensively when dealing with raw data, file I/O, and ASCII characters.</p>
+
+<h4>rune — The Unicode Champion</h4>
+
+<p><code>rune</code> is an alias for <code>int32</code>. It represents a single Unicode code point. Why <code>int32</code>? Because Unicode has over 143,000 characters (and counting!), which is way more than what a single byte can handle. Chinese characters, emojis, mathematical symbols — they all need more room than a meager <code>uint8</code> can offer.</p>
+
+<table>
+    <tr>
+        <th>Type</th>
+        <th>Alias For</th>
+        <th>Size</th>
+        <th>Purpose</th>
+    </tr>
+    <tr>
+        <td><code>byte</code></td>
+        <td><code>uint8</code></td>
+        <td>1 byte</td>
+        <td>Raw data, ASCII characters</td>
+    </tr>
+    <tr>
+        <td><code>rune</code></td>
+        <td><code>int32</code></td>
+        <td>4 bytes</td>
+        <td>Unicode code points</td>
+    </tr>
+</table>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // byte is an alias for uint8
+    var b byte = 'A'
+    fmt.Printf("byte: %c (value: %d)\n", b, b)
+
+    // rune is an alias for int32
+    var r rune = '🚀'
+    fmt.Printf("rune: %c (value: %d, Unicode: U+%04X)\n", r, r, r)
+
+    // Characters in Go are runes by default
+    ch := 'Z'
+    fmt.Printf("Type of 'Z': %T\n", ch) // int32 (i.e., rune)
+
+    // Hindi character
+    var namaste rune = 'न'
+    fmt.Printf("Hindi: %c (value: %d)\n", namaste, namaste)
+
+    // Byte vs rune in strings
+    s := "Hello, 世界"
+    fmt.Println("Bytes:", len(s))           // counts bytes
+    fmt.Println("Runes:", len([]rune(s)))   // counts characters
+}
+</pre>
+
+<div class="output">
+byte: A (value: 65)
+rune: 🚀 (value: 128640, Unicode: U+1F680)
+Type of 'Z': int32
+Hindi: न (value: 2344)
+Bytes: 13
+Runes: 9
+</div>
+
+<p>Notice how "Hello, 世界" is 13 bytes but only 9 runes? That's because each Chinese character takes 3 bytes in UTF-8 encoding. The English characters take 1 byte each. This is one of the most important things to understand about strings in Go — <code>len()</code> gives you bytes, not characters!</p>
+
+<div class="note">
+    When you write a single character in single quotes like <code>'A'</code> or <code>'🎉'</code>, Go treats it as a <code>rune</code> (i.e., <code>int32</code>), not as a <code>byte</code>. This is different from C, where <code>'A'</code> is an <code>int</code>. If you want a <code>byte</code>, either explicitly declare the variable as <code>byte</code> or use a type conversion.
+</div>
+
+<!-- ==================== STRINGS ==================== -->
+
+<h3>Strings (A Quick Look)</h3>
+
+<p>Strings deserve their own chapter (and they'll get one — Chapter 10), but since we're touring all of Go's types, it'd be rude to walk past the string type without saying hello.</p>
+
+<p>A string in Go is an <strong>immutable sequence of bytes</strong>. Let that sink in — bytes, not characters. This means a string is essentially a read-only slice of bytes, usually (but not always) holding UTF-8 encoded text.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Regular string with double quotes
+    greeting := "Hello, Gopher! 🐹"
+    fmt.Println(greeting)
+
+    // Strings are immutable
+    // greeting[0] = 'h'  // ERROR: cannot assign to greeting[0]
+
+    // Raw strings with backticks — no escape sequences processed
+    path := `C:\Users\saurabh\Documents`
+    fmt.Println(path)
+
+    // Multi-line raw strings
+    poem := `Roses are red,
+Violets are blue,
+Go has no generics...
+Oh wait, now it do!`
+    fmt.Println(poem)
+
+    // String concatenation
+    first := "Let"
+    second := "Us"
+    third := "Go"
+    fmt.Println(first + " " + second + " " + third + "!")
+}
+</pre>
+
+<div class="output">
+Hello, Gopher! 🐹
+C:\Users\saurabh\Documents
+Roses are red,
+Violets are blue,
+Go has no generics...
+Oh wait, now it do!
+no-mind!
+</div>
+
+<div class="tip">
+    Use <strong>double quotes</strong> (<code>"..."</code>) for regular strings where escape sequences like <code>\n</code> and <code>\t</code> are processed. Use <strong>backticks</strong> (<code>`...`</code>) for raw strings where everything is taken literally — perfect for regular expressions, file paths, and multi-line text. No more escaping the escape characters!
+</div>
+
+<!-- ==================== TYPE CONVERSIONS ==================== -->
+
+<h3>Type Conversions</h3>
+
+<p>In C, types mix like cocktails — an <code>int</code> casually becomes a <code>float</code>, a <code>char</code> sneaks into an <code>int</code>, and nobody bats an eye. These are called <em>implicit conversions</em>, and while they seem convenient, they're also a breeding ground for subtle bugs.</p>
+
+<p>Go says: <strong>"No implicit conversions. Ever."</strong> If you want to convert a type, you must say so explicitly using the syntax <code>T(v)</code>, where <code>T</code> is the target type and <code>v</code> is the value. Think of it as Go forcing you to sign a consent form before every type change.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // int to float
+    var i int = 42
+    var f float64 = float64(i)
+    fmt.Printf("int %d → float64 %f\n", i, f)
+
+    // float to int (TRUNCATION — not rounding!)
+    var pi float64 = 3.99
+    var truncated int = int(pi)
+    fmt.Printf("float64 %.2f → int %d (ouch!)\n", pi, truncated)
+
+    // int to smaller int (watch out for overflow!)
+    var big int = 300
+    var small int8 = int8(big)
+    fmt.Printf("int %d → int8 %d (wrapped!)\n", big, small)
+
+    // Different integer sizes
+    var a int32 = 100
+    var b int64 = int64(a)  // Must be explicit!
+    fmt.Printf("int32 %d → int64 %d\n", a, b)
+
+    // String to byte slice and back
+    s := "Hello"
+    bytes := []byte(s)
+    fmt.Println("String to bytes:", bytes)
+    fmt.Println("Bytes to string:", string(bytes))
+
+    // String to rune slice
+    emoji := "Go 🚀"
+    runes := []rune(emoji)
+    fmt.Println("Runes:", runes)
+    fmt.Println("Back to string:", string(runes))
+
+    // int to string (gives Unicode character, NOT digit string!)
+    fmt.Println(string(65))     // "A" — not "65"!
+    fmt.Println(string(128640)) // "🚀"
+}
+</pre>
+
+<div class="output">
+int 42 → float64 42.000000
+float64 3.99 → int 3 (ouch!)
+int 300 → int8 44 (wrapped!)
+int32 100 → int64 100
+String to bytes: [72 101 108 108 111]
+Bytes to string: Hello
+Runes: [71 111 32 128640]
+Back to string: Go 🚀
+A
+🚀
+</div>
+
+<div class="trap">
+    <strong>Float to int truncates, it does NOT round!</strong> <code>int(3.99)</code> gives you <code>3</code>, not <code>4</code>. The decimal part is simply chopped off like a bad haircut. If you want rounding, use <code>math.Round()</code> first.
+</div>
+
+<div class="trap">
+    <strong><code>string(65)</code> gives <code>"A"</code>, not <code>"65"</code>!</strong> Converting an integer to a string gives you the Unicode character at that code point. If you want the string <code>"65"</code>, use <code>strconv.Itoa(65)</code> or <code>fmt.Sprintf("%d", 65)</code>. This is one of the most common mistakes beginners make.
+</div>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strconv"
+)
+
+func main() {
+    // The RIGHT way to convert int to its string representation
+    n := 42
+    s1 := strconv.Itoa(n)
+    s2 := fmt.Sprintf("%d", n)
+    fmt.Println(s1) // "42"
+    fmt.Println(s2) // "42"
+
+    // String to int
+    num, err := strconv.Atoi("123")
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Println("Parsed:", num)
+    }
+
+    // What about invalid strings?
+    _, err = strconv.Atoi("hello")
+    fmt.Println("Error:", err)
+}
+</pre>
+
+<div class="output">
+42
+42
+Parsed: 123
+Error: strconv.Atoi: parsing "hello": invalid syntax
+</div>
+
+<div class="note">
+    Unlike C, you cannot mix types in expressions. <code>var x int32 = 10; var y int64 = 20; fmt.Println(x + y)</code> will NOT compile. You must convert one type to match the other: <code>fmt.Println(int64(x) + y)</code>. Go treats <code>int32</code> and <code>int64</code> as completely different types, like apples and oranges — both fruit, but you can't add them.
+</div>
+
+<!-- ==================== CONSTANTS AND IOTA ==================== -->
+
+<h3>Constants and <code>iota</code></h3>
+
+<p>Constants are values that don't change. Like the speed of light, the value of pi, or your determination to finish this chapter. In Go, constants are declared with the <code>const</code> keyword and have some surprisingly powerful properties.</p>
+
+<h4>Basic Constants</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    const pi = 3.14159265358979
+    const greeting = "Hello, Gopher!"
+    const maxRetries = 5
+
+    fmt.Println(pi)
+    fmt.Println(greeting)
+    fmt.Println(maxRetries)
+
+    // Constants can be grouped
+    const (
+        statusOK    = 200
+        statusError = 500
+        version     = "1.0.0"
+    )
+
+    fmt.Println(statusOK, statusError, version)
+
+    // pi = 3.14  // ERROR: cannot assign to pi
+}
+</pre>
+
+<div class="output">
+3.14159265358979
+Hello, Gopher!
+5
+200 500 1.0.0
+</div>
+
+<h4>Typed vs. Untyped Constants</h4>
+
+<p>Here's where constants in Go get interesting. Constants can be <em>typed</em> or <em>untyped</em>, and the difference matters more than you'd think.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Untyped constant — flexible, adapts to context
+    const x = 42
+
+    var a int = x       // Works! x adapts to int
+    var b float64 = x   // Works! x adapts to float64
+    var c int64 = x     // Works! x adapts to int64
+
+    fmt.Println(a, b, c)
+
+    // Typed constant — rigid, has a fixed type
+    const y int = 42
+
+    var d int = y       // Works — same type
+    // var e float64 = y   // ERROR: cannot use y (type int) as float64
+    var e float64 = float64(y) // Must convert explicitly
+
+    fmt.Println(d, e)
+}
+</pre>
+
+<div class="output">
+42 42 42
+42 42
+</div>
+
+<p>Untyped constants are like universal donors in blood types — they work with everyone. The constant <code>42</code> without a type can become an <code>int</code>, <code>float64</code>, <code>int64</code>, or anything numeric. But once you nail down a type with <code>const y int = 42</code>, it loses that flexibility.</p>
+
+<div class="tip">
+    Untyped constants in Go have much higher precision than any variable type. An untyped constant like <code>const pi = 3.14159265358979323846264338327950288</code> retains all those digits until it's assigned to a variable, at which point it's truncated to fit the variable's precision. This means untyped constants are at least 256 bits of precision — far more than <code>float64</code>!
+</div>
+
+<h4>The <code>iota</code> Identifier</h4>
+
+<p>If constants are the kings of Go's value system, then <code>iota</code> is the court jester — playful, surprisingly useful, and capable of some incredible tricks. <code>iota</code> is a built-in constant generator that starts at 0 and increments by 1 for each constant in a <code>const</code> block.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Basic iota — auto-incrementing
+    const (
+        Sunday    = iota // 0
+        Monday           // 1
+        Tuesday          // 2
+        Wednesday        // 3
+        Thursday         // 4
+        Friday           // 5
+        Saturday         // 6
+    )
+
+    fmt.Println("Sunday:", Sunday)
+    fmt.Println("Monday:", Monday)
+    fmt.Println("Wednesday:", Wednesday)
+    fmt.Println("Saturday:", Saturday)
+}
+</pre>
+
+<div class="output">
+Sunday: 0
+Monday: 1
+Wednesday: 3
+Saturday: 6
+</div>
+
+<p>Notice how only <code>Sunday</code> explicitly uses <code>iota</code>. The rest inherit the same expression pattern, with <code>iota</code> automatically incrementing. It's like a conveyor belt — you set the first item, and the rest follow suit.</p>
+
+<h4>Enum-Like Patterns with <code>iota</code></h4>
+
+<p>Go doesn't have an <code>enum</code> keyword like C or Java. But with <code>iota</code> and custom types, you can create something even better:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Define a custom type for better type safety
+type Color int
+
+const (
+    Red    Color = iota // 0
+    Green               // 1
+    Blue                // 2
+    Yellow              // 3
+)
+
+// You can even add a String() method!
+func (c Color) String() string {
+    names := [...]string{"Red", "Green", "Blue", "Yellow"}
+    if c < Red || c > Yellow {
+        return "Unknown"
+    }
+    return names[c]
+}
+
+func paint(c Color) {
+    fmt.Println("Painting with:", c)
+}
+
+func main() {
+    paint(Red)
+    paint(Blue)
+    fmt.Println("Green value:", int(Green))
+
+    // paint(42)  // ERROR: cannot use 42 (untyped int) as Color
+    // Type safety! Unlike C enums.
+}
+</pre>
+
+<div class="output">
+Painting with: Red
+Painting with: Blue
+Green value: 1
+</div>
+
+<h4>Skipping Values and Starting from Non-Zero</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Start from 1 instead of 0
+    const (
+        _     = iota // Skip 0 using blank identifier
+        One          // 1
+        Two          // 2
+        Three        // 3
+    )
+    fmt.Println(One, Two, Three)
+
+    // Expressions with iota
+    const (
+        KB = 1024 * (iota + 1) // 1024
+        MB                     // 2048?? No!
+    )
+    // Careful! MB = 1024 * (1 + 1) = 2048, not 1024*1024
+    // See the bit-shifting approach below for the correct pattern
+}
+</pre>
+
+<h4>Bit Flags with <code>iota</code></h4>
+
+<p>One of the most powerful uses of <code>iota</code> is creating bit flags — perfect for permissions, options, and feature flags. By combining <code>iota</code> with bit shifting, each constant gets its own unique bit:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Permission uint8
+
+const (
+    Read    Permission = 1 << iota // 1   (binary: 00000001)
+    Write                          // 2   (binary: 00000010)
+    Execute                        // 4   (binary: 00000100)
+    Admin                          // 8   (binary: 00001000)
+)
+
+func main() {
+    // Combine permissions with bitwise OR
+    userPerm := Read | Write
+    fmt.Printf("User permissions: %08b (%d)\n", userPerm, userPerm)
+
+    // Check permissions with bitwise AND
+    fmt.Println("Can read?", userPerm&Read != 0)
+    fmt.Println("Can execute?", userPerm&Execute != 0)
+
+    // Admin has all permissions
+    adminPerm := Read | Write | Execute | Admin
+    fmt.Printf("Admin permissions: %08b (%d)\n", adminPerm, adminPerm)
+}
+</pre>
+
+<div class="output">
+User permissions: 00000011 (3)
+Can read? true
+Can execute? false
+Admin permissions: 00001111 (15)
+</div>
+
+<p>Here's another classic — file size constants using bit shifting:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+const (
+    _  = iota             // Skip zero
+    KB = 1 << (10 * iota) // 1 << 10 = 1024
+    MB                    // 1 << 20 = 1,048,576
+    GB                    // 1 << 30 = 1,073,741,824
+    TB                    // 1 << 40 = 1,099,511,627,776
+)
+
+func main() {
+    fmt.Println("1 KB =", KB, "bytes")
+    fmt.Println("1 MB =", MB, "bytes")
+    fmt.Println("1 GB =", GB, "bytes")
+    fmt.Println("1 TB =", TB, "bytes")
+}
+</pre>
+
+<div class="output">
+1 KB = 1024 bytes
+1 MB = 1048576 bytes
+1 GB = 1073741824 bytes
+1 TB = 1099511627776 bytes
+</div>
+
+<div class="note">
+    <code>iota</code> resets to 0 at each <code>const</code> block. If you have two separate <code>const</code> blocks, each starts its own <code>iota</code> from 0 independently.
+</div>
+
+<!-- ==================== ZERO VALUES ==================== -->
+
+<h3>Zero Values</h3>
+
+<p>In C, if you declare a variable without initializing it, you get <em>whatever garbage was sitting in that memory location</em>. It could be 0, it could be 42, it could be your ex's phone number in binary. Go eliminates this uncertainty entirely: every variable is automatically initialized to its <strong>zero value</strong>.</p>
+
+<p>Think of it as Go's housekeeping service — before you move into a variable, the room is always clean.</p>
+
+<table>
+    <tr>
+        <th>Type</th>
+        <th>Zero Value</th>
+    </tr>
+    <tr>
+        <td><code>int</code>, <code>int8</code>, <code>int16</code>, <code>int32</code>, <code>int64</code></td>
+        <td><code>0</code></td>
+    </tr>
+    <tr>
+        <td><code>uint</code>, <code>uint8</code>, <code>uint16</code>, <code>uint32</code>, <code>uint64</code></td>
+        <td><code>0</code></td>
+    </tr>
+    <tr>
+        <td><code>float32</code>, <code>float64</code></td>
+        <td><code>0.0</code></td>
+    </tr>
+    <tr>
+        <td><code>complex64</code>, <code>complex128</code></td>
+        <td><code>(0+0i)</code></td>
+    </tr>
+    <tr>
+        <td><code>bool</code></td>
+        <td><code>false</code></td>
+    </tr>
+    <tr>
+        <td><code>string</code></td>
+        <td><code>""</code> (empty string)</td>
+    </tr>
+    <tr>
+        <td><code>pointer</code></td>
+        <td><code>nil</code></td>
+    </tr>
+    <tr>
+        <td><code>slice</code></td>
+        <td><code>nil</code></td>
+    </tr>
+    <tr>
+        <td><code>map</code></td>
+        <td><code>nil</code></td>
+    </tr>
+    <tr>
+        <td><code>channel</code></td>
+        <td><code>nil</code></td>
+    </tr>
+    <tr>
+        <td><code>interface</code></td>
+        <td><code>nil</code></td>
+    </tr>
+    <tr>
+        <td><code>function</code></td>
+        <td><code>nil</code></td>
+    </tr>
+    <tr>
+        <td><code>struct</code></td>
+        <td>Each field set to its own zero value</td>
+    </tr>
+    <tr>
+        <td><code>array</code></td>
+        <td>Each element set to its zero value</td>
+    </tr>
+</table>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var i int
+    var f float64
+    var b bool
+    var s string
+    var p *int
+    var sl []int
+    var m map[string]int
+
+    fmt.Printf("int:     %d\n", i)
+    fmt.Printf("float64: %f\n", f)
+    fmt.Printf("bool:    %t\n", b)
+    fmt.Printf("string:  %q\n", s)
+    fmt.Printf("pointer: %v\n", p)
+    fmt.Printf("slice:   %v\n", sl)
+    fmt.Printf("map:     %v\n", m)
+
+    // Zero values are useful!
+    // A nil slice still works with append
+    sl = append(sl, 1, 2, 3)
+    fmt.Println("Slice after append:", sl)
+
+    // But a nil map will PANIC on write!
+    // m["key"] = 42  // PANIC: assignment to entry in nil map
+    // You must initialize it first:
+    m = make(map[string]int)
+    m["key"] = 42
+    fmt.Println("Map:", m)
+}
+</pre>
+
+<div class="output">
+int:     0
+float64: 0.000000
+bool:    false
+string:  ""
+pointer: &lt;nil&gt;
+slice:   []
+map:     map[]
+Slice after append: [1 2 3]
+Map: map[key:42]
+</div>
+
+<div class="trap">
+    A <code>nil</code> slice and a <code>nil</code> map behave very differently! You can safely <code>append</code> to a nil slice, but writing to a nil map causes a runtime <strong>panic</strong>. Always initialize maps with <code>make()</code> before using them. This is one of the most common beginner mistakes in Go.
+</div>
+
+<!-- ==================== TYPE ALIASES AND DEFINED TYPES ==================== -->
+
+<h3>Type Aliases and Defined Types</h3>
+
+<p>Go gives you two ways to create new type names, and they look deceptively similar but behave very differently. One creates an entirely new type (like having a child — related to you but their own person), and the other creates an alias (like a nickname — same person, different name).</p>
+
+<h4>Defined Types (New Types)</h4>
+
+<p>Using <code>type MyInt int</code> creates a brand new type called <code>MyInt</code>. Even though it's based on <code>int</code>, Go treats it as a completely separate type. You can't mix <code>MyInt</code> and <code>int</code> without explicit conversion.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Celsius float64
+type Fahrenheit float64
+
+func celsiusToFahrenheit(c Celsius) Fahrenheit {
+    return Fahrenheit(c*9/5 + 32)
+}
+
+func main() {
+    boiling := Celsius(100)
+    f := celsiusToFahrenheit(boiling)
+    fmt.Printf("%.1f°C = %.1f°F\n", boiling, f)
+
+    // Type safety in action:
+    // temp := Celsius(100) + Fahrenheit(212) // ERROR: mismatched types!
+
+    // You CAN add methods to defined types
+    // (we'll explore this more in the struct/methods chapter)
+}
+</pre>
+
+<div class="output">
+100.0°C = 212.0°F
+</div>
+
+<p>This is incredibly powerful for type safety. By defining <code>Celsius</code> and <code>Fahrenheit</code> as separate types, the compiler prevents you from accidentally adding Celsius to Fahrenheit — a mix-up that once caused NASA to lose a $125 million Mars orbiter!</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type UserID int
+type ProductID int
+
+func getUser(id UserID) {
+    fmt.Println("Fetching user with ID:", id)
+}
+
+func main() {
+    uid := UserID(42)
+    // pid := ProductID(99)
+
+    getUser(uid) // Works!
+    // getUser(pid)          // ERROR: cannot use pid (ProductID) as UserID
+    // getUser(42)           // ERROR: cannot use 42 (untyped int) ... wait, this works!
+    // Untyped constants are special — they adapt to the expected type.
+
+    // But typed variables don't:
+    var x int = 42
+    _ = x
+    // getUser(x)  // ERROR: cannot use x (int) as UserID
+    getUser(UserID(x)) // Must convert explicitly
+}
+</pre>
+
+<div class="output">
+Fetching user with ID: 42
+</div>
+
+<h4>Type Aliases</h4>
+
+<p>A type alias is created using <code>type NewName = ExistingType</code> (note the equals sign). Unlike defined types, aliases are truly interchangeable with their original type — they're just another name for the same thing.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Type alias — just a different name
+type MyFloat = float64
+
+func main() {
+    var x MyFloat = 3.14
+    var y float64 = 2.71
+
+    // These are the SAME type — no conversion needed!
+    fmt.Println(x + y)
+    fmt.Printf("Type of x: %T\n", x) // float64, NOT MyFloat!
+
+    // Go's built-in aliases:
+    // type byte = uint8
+    // type rune = int32
+    var b byte = 255
+    var u uint8 = b  // Perfectly fine — byte IS uint8
+    fmt.Println(u)
+}
+</pre>
+
+<div class="output">
+5.85
+Type of x: float64
+255
+</div>
+
+<div class="note">
+    <strong>Defined type</strong> (<code>type MyInt int</code>): Creates a new, distinct type. Cannot be mixed with the underlying type without conversion. You can add methods to it.<br><br>
+    <strong>Type alias</strong> (<code>type MyInt = int</code>): Just a new name for the same type. Fully interchangeable. Cannot add new methods to it (since it IS the original type). Primarily used for gradual code refactoring and the built-in <code>byte</code>/<code>rune</code> aliases.
+</div>
+
+<!-- ==================== SUMMARY ==================== -->
+
+<div class="summary">
+    <h3>📋 Summary</h3>
+    <ul>
+        <li>Go has <strong>signed integers</strong>: <code>int8</code>, <code>int16</code>, <code>int32</code>, <code>int64</code>, and the platform-dependent <code>int</code>.</li>
+        <li>Go has <strong>unsigned integers</strong>: <code>uint8</code>, <code>uint16</code>, <code>uint32</code>, <code>uint64</code>, <code>uint</code>, and the special <code>uintptr</code>.</li>
+        <li><strong>Floating-point</strong> types are <code>float32</code> (≈7 digits) and <code>float64</code> (≈16 digits). Prefer <code>float64</code> for precision.</li>
+        <li><strong>Complex</strong> types (<code>complex64</code>, <code>complex128</code>) have built-in support with <code>real()</code> and <code>imag()</code>.</li>
+        <li><code>bool</code> is <code>true</code> or <code>false</code>. Zero value is <code>false</code>. No int↔bool conversion!</li>
+        <li><code>byte</code> is an alias for <code>uint8</code>; <code>rune</code> is an alias for <code>int32</code> (for Unicode).</li>
+        <li>Strings are <strong>immutable sequences of bytes</strong>. Use double quotes for interpreted strings, backticks for raw strings.</li>
+        <li>Go requires <strong>explicit type conversion</strong> — <code>T(v)</code> syntax. No implicit conversions.</li>
+        <li>Float-to-int conversion <strong>truncates</strong> (does not round).</li>
+        <li><code>string(65)</code> gives <code>"A"</code> (Unicode), not <code>"65"</code>. Use <code>strconv.Itoa()</code> for digit strings.</li>
+        <li>Constants can be <strong>typed</strong> (rigid) or <strong>untyped</strong> (flexible). Untyped constants adapt to context.</li>
+        <li><code>iota</code> is an auto-incrementing constant generator, resets in each <code>const</code> block. Perfect for enums and bit flags.</li>
+        <li>Every type has a <strong>zero value</strong>: 0, 0.0, false, "", nil. No uninitialized variables!</li>
+        <li><strong>Defined types</strong> (<code>type X int</code>) create new types with type safety. <strong>Type aliases</strong> (<code>type X = int</code>) are just alternate names.</li>
+        <li>Integer overflow in Go wraps around silently at runtime — no error, no panic.</li>
+    </ul>
+</div>
+
+<!-- ==================== EXERCISES ==================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is the difference between <code>int</code> and <code>int64</code>? When would you choose one over the other?</li>
+        <li>Explain why <code>float32</code> sometimes stores values inaccurately. What is this phenomenon called?</li>
+        <li>Why can't you convert a <code>bool</code> to an <code>int</code> in Go, unlike C? What design philosophy does this reflect?</li>
+        <li>What is the difference between <code>byte</code> and <code>rune</code>? Why does Go need both?</li>
+        <li>Explain the difference between typed and untyped constants in Go. Give an example where an untyped constant works but a typed constant would cause a compilation error.</li>
+        <li>What is <code>iota</code>, and what happens to it at the start of a new <code>const</code> block?</li>
+        <li>Why is <code>string(42)</code> different from <code>strconv.Itoa(42)</code>? What does each return?</li>
+        <li>Explain the difference between <code>type Celsius float64</code> and <code>type Celsius = float64</code>. Which one allows you to add methods?</li>
+        <li>What happens when an <code>int8</code> variable holding 127 is incremented by 1 at runtime? Why doesn't the compiler catch this?</li>
+        <li>What is the zero value of a map, and why is it dangerous to write to it directly?</li>
+    </ol>
+
+    <h4>[B] Find the Error(s)</h4>
+    <p>Each of the following code snippets contains one or more errors. Identify them and explain how to fix them.</p>
+
+    <ol>
+        <li>
+<pre>
+var x int = 10
+var y float64 = 20.5
+fmt.Println(x + y)
+</pre>
+        </li>
+        <li>
+<pre>
+var flag bool = 1
+if flag {
+    fmt.Println("True!")
+}
+</pre>
+        </li>
+        <li>
+<pre>
+var a int32 = 100
+var b int64 = 200
+var c int64 = a + b
+fmt.Println(c)
+</pre>
+        </li>
+        <li>
+<pre>
+const pi float64 = 3.14159
+var radius int = 5
+area := pi * radius * radius
+fmt.Println(area)
+</pre>
+        </li>
+        <li>
+<pre>
+var name string = "Go"
+name[0] = 'g'
+fmt.Println(name)
+</pre>
+        </li>
+        <li>
+<pre>
+var m map[string]int
+m["score"] = 100
+fmt.Println(m)
+</pre>
+        </li>
+        <li>
+<pre>
+var x int8 = 200
+fmt.Println(x)
+</pre>
+        </li>
+        <li>
+<pre>
+n := 42
+s := string(n)
+fmt.Println(s + " is the answer")
+</pre>
+        </li>
+    </ol>
+
+    <h4>[C] Predict the Output</h4>
+    <p>What will the following programs print? Try to work them out mentally before running them.</p>
+
+    <ol>
+        <li>
+<pre>
+package main
+import "fmt"
+
+func main() {
+    var x int8 = 127
+    x++
+    fmt.Println(x)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+import "fmt"
+
+func main() {
+    const (
+        a = iota
+        b
+        c
+        _
+        e
+    )
+    fmt.Println(a, b, c, e)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+import "fmt"
+
+func main() {
+    const (
+        x = iota * 10
+        y
+        z
+    )
+    fmt.Println(x, y, z)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+import "fmt"
+
+func main() {
+    var pi float64 = 3.99
+    var n int = int(pi)
+    fmt.Println(n)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+import "fmt"
+
+func main() {
+    s := "Hello, 世界"
+    fmt.Println(len(s))
+    fmt.Println(len([]rune(s)))
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+import "fmt"
+
+func main() {
+    fmt.Println(string(72))
+    fmt.Println(string(101))
+    fmt.Println(string(121))
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+import "fmt"
+
+func main() {
+    const (
+        Read   = 1 << iota
+        Write
+        Execute
+    )
+    perm := Read | Execute
+    fmt.Println(perm)
+    fmt.Println(perm & Write != 0)
+    fmt.Println(perm & Read != 0)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+import "fmt"
+
+type MyInt int
+
+func main() {
+    var a MyInt = 10
+    var b int = 20
+    fmt.Println(int(a) + b)
+    fmt.Printf("%T %T\n", a, b)
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Write a program that demonstrates <strong>integer overflow detection</strong>. Given two <code>int8</code> values, check whether adding them would cause overflow <em>before</em> performing the addition. Print a warning if overflow would occur.</li>
+        <li>Create an <strong>enum-like type</strong> using <code>iota</code> for the months of the year (January = 1 through December = 12). Add a <code>String()</code> method that returns the month name. Write a function that takes a month and returns the number of days in that month (assume non-leap year).</li>
+        <li>Write a <strong>temperature converter</strong> using defined types <code>Celsius</code>, <code>Fahrenheit</code>, and <code>Kelvin</code>. Create functions to convert between all three. Use the type system to prevent accidentally mixing temperature scales.</li>
+        <li>Write a program that takes a string and prints: (a) the number of bytes, (b) the number of runes (characters), (c) each rune with its Unicode code point, and (d) the byte representation. Test it with strings containing ASCII, Chinese, and emoji characters.</li>
+        <li>Create a <strong>permission system</strong> using bit flags with <code>iota</code>. Define permissions: Read, Write, Execute, Admin, SuperAdmin. Write functions to: (a) add a permission, (b) remove a permission, (c) check if a permission is set, (d) print all set permissions by name.</li>
+        <li>Write a program that demonstrates the difference between <code>float32</code> and <code>float64</code> precision by performing the same series of calculations (addition, multiplication, division) with both types and comparing results. Display the differences.</li>
+        <li>Build a <strong>safe type converter</strong>: write a function that converts an <code>int64</code> to <code>int8</code> but returns an error if the value is out of range, instead of silently wrapping around. Do the same for <code>float64</code> to <code>int</code> (detecting NaN and Infinity).</li>
+        <li>Write a program that uses <code>iota</code> with bit shifting to define file size constants (KB, MB, GB, TB, PB). Then write a function that takes a file size in bytes and returns a human-readable string like <code>"1.5 GB"</code> or <code>"350 KB"</code>.</li>
+    </ol>
+</div>
+
+<!-- ==================== CHAPTER NAV ==================== -->
+
+<div class="chapter-nav">
+    <a href="chapter6.html">← Chapter 6</a>
+    <a href="chapter8.html">Chapter 8 →</a>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

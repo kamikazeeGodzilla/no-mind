@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 13: Interfaces — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 13</span>
+    <h2>Interfaces</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What are Interfaces</li>
+        <li>Defining an Interface</li>
+        <li>Implicit Implementation</li>
+        <li>Interface Values</li>
+        <li>The Empty Interface</li>
+        <li>Type Assertions</li>
+        <li>Type Switch</li>
+        <li>Common Standard Library Interfaces</li>
+        <li>Interface Composition</li>
+        <li>Pointer vs Value Receivers and Interfaces</li>
+        <li>Best Practices</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHAT ARE INTERFACES            -->
+<!-- ============================== -->
+
+<h3>What are Interfaces</h3>
+
+<p><span class="drop-cap">L</span>ook at the electrical socket on your wall. It doesn't care if you plug in a television, a fan, a phone charger, or a waffle iron. It has <em>no idea</em> what you're connecting. It doesn't ask for your device's resume. It doesn't need to know whether it was manufactured in China or your uncle's garage. The socket has one simple requirement: <strong>"Do you have the right prongs?"</strong> If yes — welcome aboard, power flows. If no — sorry, try the socket in another country.</p>
+
+<p>That, dear reader, is the soul of an <strong>interface</strong>.</p>
+
+<p>In Go, an interface is a <strong>set of method signatures</strong>. It defines <em>what</em> a type can do, without caring <em>what</em> the type actually is. It specifies <strong>behavior</strong>, not data. An interface says, "I don't care if you're a Circle, a Rectangle, or a shape that hasn't been invented yet — if you can calculate your Area and Perimeter, you're a Shape in my book."</p>
+
+<p>If structs are the nouns of Go — the things, the objects, the tangible entities — then interfaces are the <strong>adjectives</strong>. A struct tells you <em>what something is</em>. An interface tells you <em>what something can do</em>. A <code>Dog</code> struct might have fields like <code>Name</code> and <code>Breed</code>. But if it has a <code>Speak()</code> method, it can satisfy a <code>Speaker</code> interface, right alongside a <code>Parrot</code>, a <code>Human</code>, or a particularly chatty <code>Robot</code>.</p>
+
+<p>Interfaces are what make Go code <strong>flexible</strong>, <strong>testable</strong>, and <strong>composable</strong>. They are the secret sauce behind Go's standard library. Without interfaces, you'd be writing code that only works with one specific type — like building a remote control that only works with one specific TV. With interfaces, you build a remote control that works with <em>anything</em> that has a power button and a volume dial.</p>
+
+<p>If you've come from Java or C#, you already know what interfaces are — but Go does them differently. Radically differently. And once you see how, you'll wonder why every language doesn't do it this way.</p>
+
+<p>Let's plug in.</p>
+
+<!-- ============================== -->
+<!-- DEFINING AN INTERFACE          -->
+<!-- ============================== -->
+
+<h3>Defining an Interface</h3>
+
+<p>An interface in Go is defined using the <code>type</code> keyword, followed by the interface name, the keyword <code>interface</code>, and a set of method signatures enclosed in curly braces. No implementations — just signatures. Think of it as a contract written on a napkin: "If you want to be called a Shape, here's what you must be able to do."</p>
+
+<pre>
+type Shape interface {
+    Area() float64
+    Perimeter() float64
+}
+</pre>
+
+<p>That's it. No fields. No method bodies. Just two method signatures. Any type that has both an <code>Area()</code> method returning <code>float64</code> and a <code>Perimeter()</code> method returning <code>float64</code> is considered a <code>Shape</code>. It doesn't need to announce it. It doesn't need to fill out paperwork. Go just... knows.</p>
+
+<p>Here are a few more examples to get the feel:</p>
+
+<pre>
+// A type that can describe itself
+type Stringer interface {
+    String() string
+}
+
+// A type that can be started and stopped
+type Service interface {
+    Start() error
+    Stop() error
+}
+
+// A type that can validate itself
+type Validator interface {
+    Validate() error
+}
+</pre>
+
+<p>Notice a naming convention? Many Go interfaces end with the <strong>-er</strong> suffix: <code>Reader</code>, <code>Writer</code>, <code>Closer</code>, <code>Stringer</code>, <code>Formatter</code>, <code>Sorter</code>. It's not a rule, but a widely followed idiom. If your interface has a single method <code>Read()</code>, call the interface <code>Reader</code>. If it has <code>Handle()</code>, call it <code>Handler</code>. It's like naming a person who bakes a "baker" — descriptive and natural.</p>
+
+<div class="note">
+    The <strong>-er</strong> suffix convention works beautifully for single-method interfaces. For interfaces with multiple methods, use a descriptive noun: <code>Shape</code>, <code>Service</code>, <code>Vehicle</code>. Nobody wants to read <code>AreaAndPerimeterer</code>.
+</div>
+
+<p>An interface with zero methods also exists — it's called the <strong>empty interface</strong>, and we'll meet that peculiar character shortly. For now, just know that interfaces range from zero methods (accepts everything) to many methods (very selective). The sweet spot? One or two methods. That's where Go interfaces truly shine.</p>
+
+<!-- ============================== -->
+<!-- IMPLICIT IMPLEMENTATION        -->
+<!-- ============================== -->
+
+<h3>Implicit Implementation</h3>
+
+<p>Here is where Go pulls a magic trick that makes programmers from other languages do a double-take.</p>
+
+<p>In Java, if you want a class to implement an interface, you write <code>class Circle implements Shape</code>. In C#, it's <code>class Circle : IShape</code>. You have to <em>explicitly declare</em> that your type implements the interface. It's like wearing a badge that says "I am a Shape" — without the badge, nobody believes you, even if you can clearly calculate areas and perimeters.</p>
+
+<p>Go doesn't do badges. Go does <strong>duck typing at compile time</strong>.</p>
+
+<p>If it walks like a duck and quacks like a duck — it's a duck. If your type has all the methods that an interface requires, it <em>automatically</em> satisfies that interface. No keywords. No declarations. No ceremony whatsoever. The compiler just figures it out.</p>
+
+<p>Let's see this in action with our <code>Shape</code> interface:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "math"
+)
+
+// The interface
+type Shape interface {
+    Area() float64
+    Perimeter() float64
+}
+
+// Circle — has both Area() and Perimeter()
+type Circle struct {
+    Radius float64
+}
+
+func (c Circle) Area() float64 {
+    return math.Pi * c.Radius * c.Radius
+}
+
+func (c Circle) Perimeter() float64 {
+    return 2 * math.Pi * c.Radius
+}
+
+// Rectangle — also has both Area() and Perimeter()
+type Rectangle struct {
+    Width, Height float64
+}
+
+func (r Rectangle) Area() float64 {
+    return r.Width * r.Height
+}
+
+func (r Rectangle) Perimeter() float64 {
+    return 2 * (r.Width + r.Height)
+}
+
+// This function accepts ANY Shape
+func printShapeInfo(s Shape) {
+    fmt.Printf("Area: %.2f\n", s.Area())
+    fmt.Printf("Perimeter: %.2f\n", s.Perimeter())
+}
+
+func main() {
+    c := Circle{Radius: 5}
+    r := Rectangle{Width: 3, Height: 4}
+
+    fmt.Println("Circle:")
+    printShapeInfo(c)
+
+    fmt.Println("\nRectangle:")
+    printShapeInfo(r)
+}
+</pre>
+
+<div class="output">
+Circle:
+Area: 78.54
+Perimeter: 31.42
+
+Rectangle:
+Area: 12.00
+Perimeter: 14.00
+</div>
+
+<p>Look at that <code>printShapeInfo</code> function. It takes a <code>Shape</code> — not a <code>Circle</code>, not a <code>Rectangle</code>, but a <code>Shape</code>. It doesn't know or care what concrete type it receives. All it knows is: "This thing can tell me its area and perimeter. That's enough for me."</p>
+
+<p>And notice — nowhere did we write <code>Circle implements Shape</code> or <code>Rectangle implements Shape</code>. The compiler checked the method sets, said "yep, they match," and moved on with its life. This is <strong>implicit satisfaction</strong>, and it's one of Go's most powerful features.</p>
+
+<div class="tip">
+    <strong>Why implicit implementation is brilliant:</strong> You can define an interface <em>after</em> the types already exist. You can define an interface in one package and have types in completely unrelated packages satisfy it — without those packages knowing about your interface. This is decoupling at its finest.
+</div>
+
+<p>Let's add a <code>Triangle</code> to prove the point — our <code>printShapeInfo</code> function works without any changes:</p>
+
+<pre>
+type Triangle struct {
+    A, B, C float64 // side lengths
+}
+
+func (t Triangle) Area() float64 {
+    // Heron's formula
+    s := (t.A + t.B + t.C) / 2
+    return math.Sqrt(s * (s - t.A) * (s - t.B) * (s - t.C))
+}
+
+func (t Triangle) Perimeter() float64 {
+    return t.A + t.B + t.C
+}
+
+// In main:
+// tri := Triangle{A: 3, B: 4, C: 5}
+// printShapeInfo(tri)  ← works immediately!
+</pre>
+
+<p>No changes to the interface. No changes to the function. The new type just plugs right in, like a new device into that wall socket. <em>That's</em> the power of interfaces.</p>
+
+<!-- ============================== -->
+<!-- INTERFACE VALUES               -->
+<!-- ============================== -->
+
+<h3>Interface Values</h3>
+
+<p>Here's something that trips up even experienced Go programmers: an interface value is not just "some value." Under the hood, it's actually a <strong>pair</strong> — a <code>(type, value)</code> tuple. Think of it as a gift box with a label on it. The label tells you what's inside (the type), and inside the box is the actual thing (the value).</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Shape interface {
+    Area() float64
+}
+
+type Circle struct {
+    Radius float64
+}
+
+func (c Circle) Area() float64 {
+    return 3.14159 * c.Radius * c.Radius
+}
+
+func main() {
+    var s Shape               // nil interface
+    fmt.Println(s)            // &lt;nil&gt;
+    fmt.Printf("(%v, %T)\n", s, s)  // (&lt;nil&gt;, &lt;nil&gt;)
+
+    s = Circle{Radius: 5}
+    fmt.Printf("(%v, %T)\n", s, s)  // ({5}, main.Circle)
+}
+</pre>
+
+<div class="output">
+&lt;nil&gt;
+(&lt;nil&gt;, &lt;nil&gt;)
+({5}, main.Circle)
+</div>
+
+<p>When <code>s</code> is first declared, both the type and value components are <code>nil</code>. This is a <strong>nil interface</strong> — completely empty, holding nothing. Calling any method on it would cause a panic, like trying to open a gift box that doesn't exist.</p>
+
+<p>Once we assign <code>Circle{Radius: 5}</code> to <code>s</code>, the interface value now contains the type <code>main.Circle</code> and the value <code>{5}</code>.</p>
+
+<p>Now here's the <strong>tricky part</strong> — the difference between a nil interface and an interface holding a nil value:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Describer interface {
+    Describe() string
+}
+
+type Person struct {
+    Name string
+}
+
+func (p *Person) Describe() string {
+    if p == nil {
+        return "I am nobody"
+    }
+    return "I am " + p.Name
+}
+
+func main() {
+    var d Describer          // nil interface: both type and value are nil
+    fmt.Println(d == nil)    // true
+
+    var p *Person            // nil pointer to Person
+    d = p                    // interface now holds (type=*Person, value=nil)
+    fmt.Println(d == nil)    // false! The interface is NOT nil!
+
+    fmt.Println(d.Describe()) // "I am nobody" — works because type is known
+}
+</pre>
+
+<div class="output">
+true
+false
+I am nobody
+</div>
+
+<div class="trap">
+    <strong>The Infamous Nil Interface Trap!</strong> An interface that holds a nil pointer is <strong>NOT</strong> a nil interface. It has a type (the pointer type), even though the value is nil. This is one of Go's most common gotchas and has caused more head-scratching than a shampoo commercial. Always remember: <code>nil interface ≠ interface with nil value</code>.
+</div>
+
+<p>Here's an analogy: a nil interface is like an empty parking space — no car, no sign, nothing. An interface with a nil value is like a parking space that has a sign saying "Reserved for Tesla" but no Tesla in it. The space isn't empty — it has information (the type) — but there's no actual car (the value).</p>
+
+<!-- ============================== -->
+<!-- THE EMPTY INTERFACE            -->
+<!-- ============================== -->
+
+<h3>The Empty Interface</h3>
+
+<p>If a regular interface says "you must have these specific methods," the empty interface says... nothing. It has <strong>zero</strong> method requirements. And since every type in Go has at least zero methods (the math checks out), every type satisfies the empty interface. It's the most agreeable interface in existence — it accepts literally anything.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func printAnything(val interface{}) {
+    fmt.Printf("Value: %v, Type: %T\n", val, val)
+}
+
+func main() {
+    printAnything(42)
+    printAnything("hello")
+    printAnything(3.14)
+    printAnything(true)
+    printAnything([]int{1, 2, 3})
+    printAnything(struct{ Name string }{"Go"})
+}
+</pre>
+
+<div class="output">
+Value: 42, Type: int
+Value: hello, Type: string
+Value: 3.14, Type: float64
+Value: true, Type: bool
+Value: [1 2 3], Type: []int
+Value: {Go}, Type: struct { Name string }
+</div>
+
+<p>Since Go 1.18, you can use <code>any</code> as an alias for <code>interface{}</code>. They are identical — <code>any</code> is just easier on the eyes:</p>
+
+<pre>
+// These are exactly the same
+func printAnything(val interface{}) { ... }
+func printAnything(val any) { ... }
+</pre>
+
+<p>The empty interface is used extensively in Go's standard library. Ever wonder how <code>fmt.Println</code> can accept any number of arguments of any type? Its signature is:</p>
+
+<pre>
+func Println(a ...interface{}) (n int, err error)
+</pre>
+
+<p>That <code>...interface{}</code> is a variadic parameter of empty interfaces — "give me anything, as many as you want, I'll figure it out."</p>
+
+<div class="trap">
+    <strong>Don't overuse the empty interface!</strong> It's tempting to make everything <code>interface{}</code> because it's so flexible. But flexibility comes at a cost: you lose <strong>type safety</strong>. The compiler can't help you if everything is <code>any</code>. You'll end up writing type assertions everywhere, and bugs that should have been caught at compile time will sneak into runtime. Use <code>any</code> when you genuinely need to handle arbitrary types (like in serialization or logging). For everything else, use specific types or specific interfaces. Your future self will thank you.
+</div>
+
+<p>Think of the empty interface as a universal adapter — great when you're traveling and need to plug into an unknown socket, but terrible as a permanent solution in your house. At home, you want the proper plug for the proper socket.</p>
+
+<!-- ============================== -->
+<!-- TYPE ASSERTIONS                -->
+<!-- ============================== -->
+
+<h3>Type Assertions</h3>
+
+<p>So you've put a value into an interface — maybe an <code>int</code> into an <code>interface{}</code>. But now you need to get it back out as an <code>int</code> to do math with it. You can't just do <code>i + 1</code> when <code>i</code> is an <code>interface{}</code> — the compiler will look at you like you just asked a librarian to make you a sandwich. You need a <strong>type assertion</strong>.</p>
+
+<p>A type assertion extracts the underlying concrete value from an interface. It has two forms:</p>
+
+<h4>The Unsafe Way (Single Value)</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var i interface{} = "hello"
+
+    s := i.(string)    // assert that i holds a string
+    fmt.Println(s)     // "hello"
+
+    n := i.(int)       // PANIC! i holds a string, not an int
+    fmt.Println(n)
+}
+</pre>
+
+<div class="output">
+hello
+panic: interface conversion: interface {} is string, not int
+</div>
+
+<p>If the assertion is wrong, your program panics. Game over. This is the "I'm feeling lucky" form of type assertion — use it only when you're <em>absolutely certain</em> of the type.</p>
+
+<h4>The Safe Way (Two Values — the "comma ok" Idiom)</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var i interface{} = "hello"
+
+    s, ok := i.(string)
+    fmt.Println(s, ok)  // "hello" true
+
+    n, ok := i.(int)
+    fmt.Println(n, ok)  // 0 false — no panic!
+}
+</pre>
+
+<div class="output">
+hello true
+0 false
+</div>
+
+<p>With the two-value form, if the assertion fails, <code>ok</code> is <code>false</code> and the value is the zero value of the asserted type. No panic. No drama. Your program lives to see another line of code.</p>
+
+<p>Here's a practical example — extracting a value from a map of <code>interface{}</code> (common when working with JSON):</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    config := map[string]interface{}{
+        "port":    8080,
+        "debug":   true,
+        "name":    "MyApp",
+    }
+
+    if port, ok := config["port"].(int); ok {
+        fmt.Printf("Server starting on port %d\n", port)
+    }
+
+    if debug, ok := config["debug"].(bool); ok && debug {
+        fmt.Println("Debug mode is ON")
+    }
+
+    // This won't match — port is int, not string
+    if port, ok := config["port"].(string); ok {
+        fmt.Println("Port as string:", port)
+    } else {
+        fmt.Println("port is not a string")
+    }
+}
+</pre>
+
+<div class="output">
+Server starting on port 8080
+Debug mode is ON
+port is not a string
+</div>
+
+<div class="tip">
+    <strong>Rule of thumb:</strong> Always use the two-value (comma ok) form unless you <em>want</em> a panic on type mismatch — for example, during program initialization where a wrong type indicates a programming error that should crash immediately.
+</div>
+
+<!-- ============================== -->
+<!-- TYPE SWITCH                    -->
+<!-- ============================== -->
+
+<h3>Type Switch</h3>
+
+<p>What if you have an interface value and you want to handle different types differently? You could chain a bunch of type assertions with <code>if-else</code>, but that's about as elegant as eating soup with a fork. Go gives you a much better tool: the <strong>type switch</strong>.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func describe(i interface{}) {
+    switch v := i.(type) {
+    case int:
+        fmt.Printf("Integer: %d (doubled: %d)\n", v, v*2)
+    case string:
+        fmt.Printf("String: %q (length: %d)\n", v, len(v))
+    case bool:
+        fmt.Printf("Boolean: %t\n", v)
+    case []int:
+        fmt.Printf("Int slice with %d elements\n", len(v))
+    default:
+        fmt.Printf("Unknown type: %T\n", v)
+    }
+}
+
+func main() {
+    describe(42)
+    describe("hello")
+    describe(true)
+    describe([]int{1, 2, 3})
+    describe(3.14)
+}
+</pre>
+
+<div class="output">
+Integer: 42 (doubled: 84)
+String: "hello" (length: 5)
+Boolean: true
+Int slice with 3 elements
+Unknown type: float64
+</div>
+
+<p>Notice the syntax: <code>switch v := i.(type)</code>. That <code>.(type)</code> is special — it's <em>only</em> valid inside a switch statement. You can't use it anywhere else. Inside each <code>case</code>, the variable <code>v</code> is automatically the correct type — no additional assertion needed. In the <code>case int</code> branch, <code>v</code> is an <code>int</code>. In <code>case string</code>, it's a <code>string</code>. The compiler handles the casting for you. Neat, right?</p>
+
+<p>You can also match multiple types in a single case:</p>
+
+<pre>
+func classify(i interface{}) {
+    switch i.(type) {
+    case int, int8, int16, int32, int64:
+        fmt.Println("Some kind of integer")
+    case float32, float64:
+        fmt.Println("Some kind of float")
+    case string:
+        fmt.Println("A string")
+    case nil:
+        fmt.Println("Nothing (nil)")
+    default:
+        fmt.Println("Something else entirely")
+    }
+}
+</pre>
+
+<div class="note">
+    When matching multiple types in a single case (like <code>case int, string:</code>), the variable <code>v</code> inside that case is of type <code>interface{}</code> — because the compiler can't narrow it down to a single type. If you need the typed value, use separate cases.
+</div>
+
+<p>Here's a more practical example — a function that calculates the total from a mixed slice:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func sum(values []interface{}) float64 {
+    total := 0.0
+    for _, v := range values {
+        switch n := v.(type) {
+        case int:
+            total += float64(n)
+        case float64:
+            total += n
+        case string:
+            fmt.Printf("Skipping string: %q\n", n)
+        default:
+            fmt.Printf("Skipping unknown type: %T\n", n)
+        }
+    }
+    return total
+}
+
+func main() {
+    items := []interface{}{10, 3.14, "skip me", 20, 1.5}
+    fmt.Printf("Total: %.2f\n", sum(items))
+}
+</pre>
+
+<div class="output">
+Skipping string: "skip me"
+Total: 34.64
+</div>
+
+<!-- ============================== -->
+<!-- COMMON STANDARD LIBRARY IFACES -->
+<!-- ============================== -->
+
+<h3>Common Standard Library Interfaces</h3>
+
+<p>Go's standard library is built on interfaces like a cathedral is built on arches. Understanding these key interfaces will make you a dramatically more effective Go programmer. Let's meet the VIPs.</p>
+
+<h4>fmt.Stringer — The Self-Describer</h4>
+
+<p>The <code>fmt.Stringer</code> interface is perhaps the most commonly implemented interface in all of Go. It has one method:</p>
+
+<pre>
+type Stringer interface {
+    String() string
+}
+</pre>
+
+<p>If your type implements <code>String() string</code>, then <code>fmt.Println</code>, <code>fmt.Printf("%v")</code>, and friends will use it to print your type. It's Go's equivalent of Java's <code>toString()</code> or Python's <code>__str__()</code>.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Color struct {
+    R, G, B uint8
+}
+
+func (c Color) String() string {
+    return fmt.Sprintf("rgb(%d, %d, %d)", c.R, c.G, c.B)
+}
+
+func main() {
+    red := Color{255, 0, 0}
+    sky := Color{135, 206, 235}
+
+    fmt.Println(red) // rgb(255, 0, 0) — not {255 0 0}!
+    fmt.Println(sky) // rgb(135, 206, 235)
+}
+</pre>
+
+<div class="output">
+rgb(255, 0, 0)
+rgb(135, 206, 235)
+</div>
+
+<h4>error — The Universal Complaint</h4>
+
+<p>The <code>error</code> interface is built into Go (no import needed). It's stunningly simple:</p>
+
+<pre>
+type error interface {
+    Error() string
+}
+</pre>
+
+<p>Any type with an <code>Error() string</code> method is an error. Let's create a custom one:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type ValidationError struct {
+    Field   string
+    Message string
+}
+
+func (e *ValidationError) Error() string {
+    return fmt.Sprintf("validation failed on %s: %s", e.Field, e.Message)
+}
+
+func validateAge(age int) error {
+    if age < 0 {
+        return &ValidationError{Field: "age", Message: "cannot be negative"}
+    }
+    if age > 150 {
+        return &ValidationError{Field: "age", Message: "unrealistically high"}
+    }
+    return nil
+}
+
+func main() {
+    if err := validateAge(-5); err != nil {
+        fmt.Println(err) // validation failed on age: cannot be negative
+    }
+
+    if err := validateAge(200); err != nil {
+        fmt.Println(err) // validation failed on age: unrealistically high
+    }
+
+    if err := validateAge(25); err != nil {
+        fmt.Println(err)
+    } else {
+        fmt.Println("Age is valid!")
+    }
+}
+</pre>
+
+<div class="output">
+validation failed on age: cannot be negative
+validation failed on age: unrealistically high
+Age is valid!
+</div>
+
+<h4>io.Reader — The Data Source</h4>
+
+<p>The <code>io.Reader</code> interface reads data from some source into a byte slice:</p>
+
+<pre>
+type Reader interface {
+    Read(p []byte) (n int, err error)
+}
+</pre>
+
+<p>Strings, files, network connections, compressed streams — they all implement <code>io.Reader</code>. Here's a custom one:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "io"
+    "strings"
+)
+
+// InfiniteAs is a Reader that produces 'A' forever
+type InfiniteAs struct{}
+
+func (ia InfiniteAs) Read(p []byte) (int, error) {
+    for i := range p {
+        p[i] = 'A'
+    }
+    return len(p), nil // never returns io.EOF
+}
+
+func main() {
+    // Using the standard strings.Reader
+    r := strings.NewReader("Hello, Go interfaces!")
+    buf := make([]byte, 8)
+
+    for {
+        n, err := r.Read(buf)
+        if n > 0 {
+            fmt.Printf("%s", buf[:n])
+        }
+        if err == io.EOF {
+            break
+        }
+    }
+    fmt.Println()
+
+    // Our custom reader — read just 10 bytes
+    ir := InfiniteAs{}
+    smallBuf := make([]byte, 10)
+    n, _ := ir.Read(smallBuf)
+    fmt.Printf("Read %d bytes: %s\n", n, smallBuf)
+}
+</pre>
+
+<div class="output">
+Hello, Go interfaces!
+Read 10 bytes: AAAAAAAAAA
+</div>
+
+<h4>io.Writer — The Data Sink</h4>
+
+<p>The mirror image of <code>io.Reader</code>:</p>
+
+<pre>
+type Writer interface {
+    Write(p []byte) (n int, err error)
+}
+</pre>
+
+<p>Let's create a writer that converts everything to uppercase:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+    "strings"
+)
+
+type UpperWriter struct {
+    Writer *os.File
+}
+
+func (uw UpperWriter) Write(p []byte) (int, error) {
+    upper := strings.ToUpper(string(p))
+    return uw.Writer.Write([]byte(upper))
+}
+
+func main() {
+    uw := UpperWriter{Writer: os.Stdout}
+    fmt.Fprintln(uw, "hello, interfaces are amazing!")
+    fmt.Fprintln(uw, "go is awesome")
+}
+</pre>
+
+<div class="output">
+HELLO, INTERFACES ARE AMAZING!
+GO IS AWESOME
+</div>
+
+<h4>sort.Interface — The Sorter's Contract</h4>
+
+<p>Want to sort a custom collection? Implement three methods:</p>
+
+<pre>
+type Interface interface {
+    Len() int
+    Less(i, j int) bool
+    Swap(i, j int)
+}
+</pre>
+
+<p>Here's sorting a slice of people by age:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sort"
+)
+
+type Person struct {
+    Name string
+    Age  int
+}
+
+type ByAge []Person
+
+func (a ByAge) Len() int           { return len(a) }
+func (a ByAge) Less(i, j int) bool { return a[i].Age < a[j].Age }
+func (a ByAge) Swap(i, j int)      { a[i], a[j] = a[j], a[i] }
+
+func main() {
+    people := []Person{
+        {"Alice", 30},
+        {"Bob", 25},
+        {"Charlie", 35},
+        {"Diana", 28},
+    }
+
+    sort.Sort(ByAge(people))
+
+    for _, p := range people {
+        fmt.Printf("%s (%d)\n", p.Name, p.Age)
+    }
+}
+</pre>
+
+<div class="output">
+Bob (25)
+Diana (28)
+Alice (30)
+Charlie (35)
+</div>
+
+<div class="tip">
+    Since Go 1.8, you can use <code>sort.Slice</code> for quick one-off sorting without implementing the full interface: <code>sort.Slice(people, func(i, j int) bool { return people[i].Age &lt; people[j].Age })</code>. But implementing <code>sort.Interface</code> is still useful for reusable, named sort orders.
+</div>
+
+<!-- ============================== -->
+<!-- INTERFACE COMPOSITION          -->
+<!-- ============================== -->
+
+<h3>Interface Composition</h3>
+
+<p>Just as you can embed structs inside other structs, you can embed interfaces inside other interfaces. This is <strong>interface composition</strong>, and it lets you build complex contracts from simpler ones — like snapping LEGO bricks together.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Reader interface {
+    Read(p []byte) (n int, err error)
+}
+
+type Writer interface {
+    Write(p []byte) (n int, err error)
+}
+
+type Closer interface {
+    Close() error
+}
+
+// Composed interfaces
+type ReadWriter interface {
+    Reader
+    Writer
+}
+
+type ReadWriteCloser interface {
+    Reader
+    Writer
+    Closer
+}
+</pre>
+
+<p>A <code>ReadWriter</code> is anything that is both a <code>Reader</code> and a <code>Writer</code>. A <code>ReadWriteCloser</code> adds <code>Closer</code> to the mix. These are not new concepts — they're just combinations of existing ones.</p>
+
+<p>The standard library uses this pattern extensively:</p>
+
+<pre>
+// From the io package
+type ReadWriter interface {
+    Reader
+    Writer
+}
+
+type ReadCloser interface {
+    Reader
+    Closer
+}
+
+type WriteCloser interface {
+    Writer
+    Closer
+}
+
+type ReadWriteCloser interface {
+    Reader
+    Writer
+    Closer
+}
+</pre>
+
+<p>Let's see composition in action with a practical example:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Starter interface {
+    Start() string
+}
+
+type Stopper interface {
+    Stop() string
+}
+
+type StarterStopper interface {
+    Starter
+    Stopper
+}
+
+type Engine struct {
+    Model string
+}
+
+func (e Engine) Start() string {
+    return fmt.Sprintf("%s engine started — vroom!", e.Model)
+}
+
+func (e Engine) Stop() string {
+    return fmt.Sprintf("%s engine stopped — silence.", e.Model)
+}
+
+func testDrive(ss StarterStopper) {
+    fmt.Println(ss.Start())
+    fmt.Println("Driving around the block...")
+    fmt.Println(ss.Stop())
+}
+
+func main() {
+    engine := Engine{Model: "V8"}
+    testDrive(engine)
+}
+</pre>
+
+<div class="output">
+V8 engine started — vroom!
+Driving around the block...
+V8 engine stopped — silence.
+</div>
+
+<div class="note">
+    Interface composition is Go's answer to the "interface hierarchy" problem in object-oriented languages. Instead of inheritance trees that grow unwieldy, Go lets you compose small, focused interfaces into exactly the combination you need. Need a <code>ReadWriteSeekCloser</code>? Just embed all four. It's flat, explicit, and easy to understand.
+</div>
+
+<!-- ============================== -->
+<!-- POINTER VS VALUE RECEIVERS     -->
+<!-- ============================== -->
+
+<h3>Pointer vs Value Receivers and Interfaces</h3>
+
+<p>This is the section that saves you from a week of debugging. Pay close attention — this is one of Go's most confusing (and most frequently encountered) gotchas.</p>
+
+<p>Here's the rule, tattooed across every Go programmer's soul:</p>
+
+<ul>
+    <li>A value of type <code>*T</code> (pointer) can call methods with <strong>both</strong> value receivers and pointer receivers.</li>
+    <li>A value of type <code>T</code> (non-pointer) can <strong>only</strong> call methods with value receivers.</li>
+</ul>
+
+<p>When it comes to <strong>interfaces</strong>, this rule becomes critical:</p>
+
+<ul>
+    <li>If a method is defined with a <strong>pointer receiver</strong> (<code>func (t *T) Method()</code>), only <code>*T</code> satisfies the interface — not <code>T</code>.</li>
+    <li>If a method is defined with a <strong>value receiver</strong> (<code>func (t T) Method()</code>), <strong>both</strong> <code>T</code> and <code>*T</code> satisfy the interface.</li>
+</ul>
+
+<p>Let's see the trap in action:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Speaker interface {
+    Speak() string
+}
+
+type Dog struct {
+    Name string
+}
+
+// Pointer receiver!
+func (d *Dog) Speak() string {
+    return d.Name + " says: Woof!"
+}
+
+func makeItSpeak(s Speaker) {
+    fmt.Println(s.Speak())
+}
+
+func main() {
+    dog := Dog{Name: "Rex"}
+
+    // This works — pointer to Dog
+    makeItSpeak(&dog)
+
+    // This does NOT compile!
+    // makeItSpeak(dog)
+    // Error: Dog does not implement Speaker
+    //        (Speak method has pointer receiver)
+}
+</pre>
+
+<div class="output">
+Rex says: Woof!
+</div>
+
+<p>Wait, what? <code>Dog</code> has a <code>Speak()</code> method, but it doesn't satisfy the <code>Speaker</code> interface? Yes! Because <code>Speak()</code> is defined on <code>*Dog</code> (pointer receiver), only <code>*Dog</code> — not <code>Dog</code> — implements <code>Speaker</code>.</p>
+
+<div class="trap">
+    <strong>Why can't Go just take the address automatically?</strong> When you call <code>dog.Speak()</code> directly, Go <em>can</em> automatically take the address and call <code>(&dog).Speak()</code>. But when assigning to an interface, the value might be inside a map or returned from a function — situations where Go can't take an address. So Go plays it safe and says "no." If you have a pointer receiver, you must pass a pointer to the interface.
+</div>
+
+<p>Now let's contrast with a <strong>value receiver</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Speaker interface {
+    Speak() string
+}
+
+type Cat struct {
+    Name string
+}
+
+// Value receiver
+func (c Cat) Speak() string {
+    return c.Name + " says: Meow!"
+}
+
+func makeItSpeak(s Speaker) {
+    fmt.Println(s.Speak())
+}
+
+func main() {
+    cat := Cat{Name: "Whiskers"}
+
+    makeItSpeak(cat)   // Works — value
+    makeItSpeak(&cat)  // Also works — pointer
+}
+</pre>
+
+<div class="output">
+Whiskers says: Meow!
+Whiskers says: Meow!
+</div>
+
+<p>With a value receiver, both the value <em>and</em> the pointer satisfy the interface. Life is good.</p>
+
+<p>Here's a handy reference table:</p>
+
+<pre>
+┌──────────────────────┬───────────────────┬─────────────────────┐
+│ Method Receiver Type │ T satisfies iface │ *T satisfies iface  │
+├──────────────────────┼───────────────────┼─────────────────────┤
+│ Value receiver (T)   │       ✅ Yes      │       ✅ Yes        │
+│ Pointer receiver(*T) │       ❌ No       │       ✅ Yes        │
+└──────────────────────┴───────────────────┴─────────────────────┘
+</pre>
+
+<div class="tip">
+    <strong>Practical advice:</strong> If any method on your type uses a pointer receiver, make <em>all</em> methods use pointer receivers for consistency. Then always pass pointers to interfaces. This avoids confusion and keeps your method set predictable.
+</div>
+
+<!-- ============================== -->
+<!-- BEST PRACTICES                 -->
+<!-- ============================== -->
+
+<h3>Best Practices</h3>
+
+<p>Interfaces are powerful, but like any powerful tool, they can be misused. Here are the battle-tested guidelines from the Go community:</p>
+
+<h4>1. Keep Interfaces Small</h4>
+
+<p>The most effective interfaces have <strong>one or two methods</strong>. The Go standard library's most used interfaces follow this pattern: <code>io.Reader</code> (1 method), <code>io.Writer</code> (1 method), <code>fmt.Stringer</code> (1 method), <code>error</code> (1 method). Small interfaces are easy to implement, easy to compose, and easy to mock in tests.</p>
+
+<pre>
+// Good — small and focused
+type Saver interface {
+    Save(data []byte) error
+}
+
+// Bad — too many methods, too hard to implement
+type MegaStorage interface {
+    Save(data []byte) error
+    Load(id string) ([]byte, error)
+    Delete(id string) error
+    List() ([]string, error)
+    Backup() error
+    Restore(from string) error
+    Compress() error
+    Encrypt(key []byte) error
+}
+</pre>
+
+<h4>2. Accept Interfaces, Return Structs</h4>
+
+<p>This is a Go proverb. Functions should accept interface parameters (for flexibility) but return concrete types (for clarity). The caller can always assign the concrete return to an interface variable if needed.</p>
+
+<pre>
+// Good
+func NewServer(logger Logger) *Server {
+    return &Server{logger: logger}
+}
+
+// Not ideal
+func NewServer(logger Logger) ServerInterface {
+    return &Server{logger: logger}
+}
+</pre>
+
+<h4>3. Define Interfaces Where They're Used, Not Where They're Implemented</h4>
+
+<p>In Go, the <em>consumer</em> of an interface should define it, not the producer. If your package needs to call a method on something, <em>you</em> define the interface. Don't export interfaces from the package that implements them (unless they're truly general, like <code>io.Reader</code>).</p>
+
+<pre>
+// In your "notification" package — define what you need
+type Sender interface {
+    Send(to, message string) error
+}
+
+func Notify(s Sender, user, msg string) error {
+    return s.Send(user, msg)
+}
+
+// In another package — EmailSender satisfies notification.Sender
+// without knowing it exists!
+type EmailSender struct { /* ... */ }
+func (e *EmailSender) Send(to, message string) error { /* ... */ }
+</pre>
+
+<h4>4. Don't Design Interfaces Prematurely</h4>
+
+<p>Don't create an interface until you have <strong>at least two</strong> concrete types that would implement it, or a clear need for testing with mocks. Premature abstraction is just as harmful as premature optimization.</p>
+
+<pre>
+// Don't start with this
+type UserRepositoryInterface interface {
+    FindByID(id int) (*User, error)
+    // ...20 more methods
+}
+
+// Start with the concrete type. Extract an interface later
+// when you actually need polymorphism or testability.
+type UserRepository struct {
+    db *sql.DB
+}
+</pre>
+
+<h4>5. Use Interface Composition Over Large Interfaces</h4>
+
+<p>If you need a larger interface, build it from smaller ones. This makes each piece testable and reusable independently.</p>
+
+<pre>
+type Reader interface {
+    Read(p []byte) (int, error)
+}
+
+type Writer interface {
+    Write(p []byte) (int, error)
+}
+
+// Compose when needed
+type ReadWriter interface {
+    Reader
+    Writer
+}
+</pre>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<h3>Summary</h3>
+
+<div class="summary">
+    <ul>
+        <li>An <strong>interface</strong> is a set of method signatures that defines behavior without specifying implementation.</li>
+        <li>Go uses <strong>implicit implementation</strong> — if a type has all the methods, it satisfies the interface. No <code>implements</code> keyword needed.</li>
+        <li>Interface values hold a <strong>(type, value) pair</strong> internally. A nil interface is different from an interface holding a nil value.</li>
+        <li>The <strong>empty interface</strong> (<code>interface{}</code> or <code>any</code>) accepts any value. Use sparingly — you lose type safety.</li>
+        <li><strong>Type assertions</strong> (<code>val, ok := i.(Type)</code>) extract the concrete value from an interface. Always use the two-value form for safety.</li>
+        <li><strong>Type switches</strong> (<code>switch v := i.(type)</code>) cleanly handle multiple possible types.</li>
+        <li>Key standard library interfaces: <code>fmt.Stringer</code>, <code>error</code>, <code>io.Reader</code>, <code>io.Writer</code>, <code>sort.Interface</code>.</li>
+        <li><strong>Interface composition</strong> lets you build complex interfaces by embedding simpler ones.</li>
+        <li><strong>Pointer receivers</strong>: only <code>*T</code> satisfies the interface. <strong>Value receivers</strong>: both <code>T</code> and <code>*T</code> satisfy it.</li>
+        <li>Keep interfaces <strong>small</strong> (1-2 methods), <strong>accept interfaces, return structs</strong>, and don't abstract prematurely.</li>
+        <li>Interfaces are the backbone of Go's design philosophy — they enable polymorphism, decoupling, and testability without inheritance.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISE                       -->
+<!-- ============================== -->
+
+<h3>Exercise</h3>
+
+<div class="exercise">
+
+    <p><strong>[A] Theory Questions</strong></p>
+    <ol>
+        <li>What is an interface in Go? How does it differ from interfaces in Java or C#?</li>
+        <li>Explain what "implicit implementation" means. Why is it considered a strength of Go?</li>
+        <li>What does an interface value contain internally? Draw the conceptual (type, value) pair for: <code>var s Shape = Circle{Radius: 3}</code>.</li>
+        <li>What is the difference between a nil interface and an interface holding a nil underlying value? Why does this distinction matter?</li>
+        <li>What is the empty interface? When should you use it, and when should you avoid it?</li>
+        <li>What is the difference between <code>interface{}</code> and <code>any</code>? When was <code>any</code> introduced?</li>
+        <li>Explain the two forms of type assertion. When would you use the single-value form vs the comma-ok form?</li>
+        <li>How does a type switch differ from a regular switch statement?</li>
+        <li>Why is the <code>-er</code> suffix convention used for interface names? Give five examples from the standard library.</li>
+        <li>Explain the Go proverb "Accept interfaces, return structs." Why is this considered a best practice?</li>
+        <li>What does interface composition mean? How is it different from inheritance in object-oriented languages?</li>
+        <li>If a type has a method with a pointer receiver, can a non-pointer value of that type satisfy the corresponding interface? Explain why or why not.</li>
+    </ol>
+
+    <p><strong>[B] Find the Errors</strong></p>
+    <ol>
+        <li>
+<pre>
+type Greeter interface {
+    Greet() string
+}
+
+type Person struct {
+    Name string
+}
+
+func (p *Person) Greet() string {
+    return "Hi, I'm " + p.Name
+}
+
+func main() {
+    var g Greeter = Person{Name: "Alice"}
+    fmt.Println(g.Greet())
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Animal interface {
+    Sound() string
+}
+
+type Dog struct{}
+
+func (d Dog) Sound() string { return "Woof" }
+
+func main() {
+    var a Animal = Dog{}
+    s := a.(string)
+    fmt.Println(s)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Logger interface {
+    Log(msg string)
+}
+
+type FileLogger struct{}
+
+func (f FileLogger) Log(msg string, level int) {
+    fmt.Println(level, msg)
+}
+
+func main() {
+    var l Logger = FileLogger{}
+    l.Log("hello")
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Runner interface {
+    Run()
+}
+
+type Athlete struct{ Name string }
+
+func (a Athlete) Run() {
+    fmt.Println(a.Name, "is running")
+}
+
+func main() {
+    athletes := []Runner{
+        Athlete{"Bolt"},
+        &Athlete{"Lewis"},
+        Athlete{"Owens"},
+    }
+    for _, a := range athletes {
+        a.Run()
+    }
+    // Where is the error?
+    // Trick question — this one is actually correct! Both T and *T
+    // satisfy the interface when Run() has a value receiver.
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Printer interface {
+    Print()
+}
+
+type Doc struct{ Content string }
+
+func (d *Doc) Print() {
+    fmt.Println(d.Content)
+}
+
+func printAll(items []Printer) {
+    for _, item := range items {
+        item.Print()
+    }
+}
+
+func main() {
+    docs := []Doc{
+        {Content: "First"},
+        {Content: "Second"},
+    }
+    printAll(docs)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Stringer interface {
+    String() string
+}
+
+type Point struct {
+    X, Y int
+}
+
+func (p Point) String() string {
+    return fmt.Sprintf("(%d, %d)", p.X, p.Y)
+}
+
+func main() {
+    var s Stringer
+    fmt.Println(s.String())
+}
+</pre>
+        </li>
+        <li>
+<pre>
+func process(val interface{}) {
+    switch val.(type) {
+    case int:
+        fmt.Println("Integer:", val * 2)
+    case string:
+        fmt.Println("String:", val)
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+type Notifier interface {
+    Notify(msg string) error
+}
+
+type EmailNotifier struct {
+    Address string
+}
+
+func (e EmailNotifier) Notify(msg string) {
+    fmt.Println("Sending to", e.Address, ":", msg)
+}
+
+func main() {
+    var n Notifier = EmailNotifier{Address: "a@b.com"}
+    n.Notify("hello")
+}
+</pre>
+        </li>
+    </ol>
+
+    <p><strong>[C] Predict the Output</strong></p>
+    <ol>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Talker interface {
+    Talk() string
+}
+
+type Human struct{ Name string }
+type Robot struct{ ID int }
+
+func (h Human) Talk() string { return h.Name + " says hello" }
+func (r Robot) Talk() string { return fmt.Sprintf("Robot-%d beeps", r.ID) }
+
+func main() {
+    talkers := []Talker{Human{"Alice"}, Robot{42}, Human{"Bob"}}
+    for _, t := range talkers {
+        fmt.Println(t.Talk())
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func identify(i interface{}) {
+    switch v := i.(type) {
+    case int:
+        fmt.Println("int:", v)
+    case string:
+        fmt.Println("string:", v)
+    case bool:
+        fmt.Println("bool:", v)
+    default:
+        fmt.Printf("other: %T\n", v)
+    }
+}
+
+func main() {
+    identify(42)
+    identify("go")
+    identify(true)
+    identify(3.14)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Shape interface {
+    Area() float64
+}
+
+type Square struct {
+    Side float64
+}
+
+func (s Square) Area() float64 {
+    return s.Side * s.Side
+}
+
+func main() {
+    var s Shape = Square{Side: 5}
+    fmt.Printf("Type: %T, Value: %v, Area: %.1f\n", s, s, s.Area())
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var i interface{} = "hello"
+
+    s, ok := i.(string)
+    fmt.Println(s, ok)
+
+    n, ok := i.(int)
+    fmt.Println(n, ok)
+
+    f, ok := i.(float64)
+    fmt.Println(f, ok)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Stringer interface {
+    String() string
+}
+
+type Book struct {
+    Title  string
+    Author string
+}
+
+func (b Book) String() string {
+    return fmt.Sprintf("%q by %s", b.Title, b.Author)
+}
+
+func main() {
+    b := Book{Title: "no-mind", Author: "Gopher"}
+    var s Stringer = b
+    fmt.Println(s)
+    fmt.Println(b)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Describer interface {
+    Describe() string
+}
+
+type Box struct {
+    Label string
+}
+
+func (b *Box) Describe() string {
+    if b == nil {
+        return "empty box"
+    }
+    return "box: " + b.Label
+}
+
+func main() {
+    var b *Box
+    var d Describer = b
+    fmt.Println(d == nil)
+    fmt.Println(d.Describe())
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Animal interface {
+    Sound() string
+}
+
+type Dog struct{}
+type Cat struct{}
+
+func (d Dog) Sound() string { return "Woof" }
+func (c Cat) Sound() string { return "Meow" }
+
+func main() {
+    animals := []Animal{Dog{}, Cat{}, Dog{}, Cat{}, Dog{}}
+    counts := map[string]int{}
+    for _, a := range animals {
+        counts[a.Sound()]++
+    }
+    fmt.Println("Woof:", counts["Woof"])
+    fmt.Println("Meow:", counts["Meow"])
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+type Addable interface {
+    Add(other Addable) Addable
+    Value() int
+}
+
+type Num struct {
+    val int
+}
+
+func (n Num) Add(other Addable) Addable {
+    return Num{val: n.val + other.Value()}
+}
+
+func (n Num) Value() int {
+    return n.val
+}
+
+func main() {
+    var a Addable = Num{10}
+    var b Addable = Num{20}
+    c := a.Add(b)
+    fmt.Println(c.Value())
+    d := c.Add(Num{5})
+    fmt.Println(d.Value())
+}
+</pre>
+        </li>
+    </ol>
+
+    <p><strong>[D] Programming Exercises</strong></p>
+    <ol>
+        <li><strong>Implement Stringer:</strong> Create a <code>Temperature</code> struct with <code>Celsius float64</code>. Implement <code>fmt.Stringer</code> so that printing it shows <code>"23.5°C"</code>. Also add a method <code>ToFahrenheit()</code> and implement <code>Stringer</code> for a <code>Fahrenheit</code> type too.</li>
+        <li><strong>Shape Calculator:</strong> Define a <code>Shape</code> interface with <code>Area() float64</code> and <code>Perimeter() float64</code>. Implement it for <code>Circle</code>, <code>Rectangle</code>, <code>Triangle</code>, and <code>Square</code>. Write a function <code>printReport(shapes []Shape)</code> that prints each shape's area and perimeter, plus the total area of all shapes.</li>
+        <li><strong>Custom Sort:</strong> Create a <code>Student</code> struct with <code>Name</code>, <code>Grade</code> (float64), and <code>Age</code>. Implement <code>sort.Interface</code> to sort students by grade (descending). Then create another sort type to sort by name (alphabetical). Demonstrate both.</li>
+        <li><strong>Custom Error:</strong> Create an <code>HTTPError</code> struct with <code>StatusCode int</code> and <code>Message string</code>. Implement the <code>error</code> interface. Write a function <code>fetchURL(url string) error</code> that returns different <code>HTTPError</code> values based on the URL string (e.g., return 404 if URL contains "missing", 500 if it contains "broken").</li>
+        <li><strong>Plugin System:</strong> Define a <code>Plugin</code> interface with <code>Name() string</code> and <code>Execute(input string) string</code>. Create three plugins: <code>UpperPlugin</code> (converts to uppercase), <code>ReversePlugin</code> (reverses the string), and <code>CountPlugin</code> (returns the character count as a string). Write a function that runs all plugins on the same input and collects results.</li>
+        <li><strong>Custom io.Reader:</strong> Implement an <code>io.Reader</code> that reads from a string but replaces all vowels with asterisks. Test it with <code>io.ReadAll</code>.</li>
+        <li><strong>Custom io.Writer:</strong> Implement an <code>io.Writer</code> that wraps <code>os.Stdout</code> and prefixes every line with a timestamp. Write several lines to it using <code>fmt.Fprintln</code>.</li>
+        <li><strong>Multi-Shape Sorter:</strong> Given a <code>[]Shape</code> (using the <code>Shape</code> interface from exercise 2), sort the shapes by area (ascending) using <code>sort.Interface</code>. Print before and after sorting.</li>
+        <li><strong>Interface Detective:</strong> Write a function <code>whatAmI(i interface{})</code> that uses a type switch to identify and describe at least 8 different types (int, float64, string, bool, []int, map[string]int, nil, and a custom struct). For each type, print something unique about the value.</li>
+        <li><strong>Notification System:</strong> Define a <code>Notifier</code> interface with <code>Notify(message string) error</code>. Implement it for <code>EmailNotifier</code>, <code>SMSNotifier</code>, and <code>SlackNotifier</code>. Write a <code>BroadcastAll(notifiers []Notifier, msg string)</code> function that sends the message through all notifiers and collects any errors.</li>
+        <li><strong>Animal Hierarchy:</strong> Define interfaces <code>Walker</code> (<code>Walk() string</code>), <code>Swimmer</code> (<code>Swim() string</code>), and <code>Flyer</code> (<code>Fly() string</code>). Create composed interfaces <code>Amphibian</code> (Walker + Swimmer) and <code>Superhero</code> (Walker + Swimmer + Flyer). Create struct types <code>Duck</code> (walks, swims, flies), <code>Frog</code> (walks, swims), and <code>Fish</code> (swims). Write functions that accept each interface and demonstrate which types can be passed to each function.</li>
+        <li><strong>Type-Safe Config:</strong> Create a <code>ConfigValue</code> interface with <code>String() string</code> and <code>Type() string</code>. Implement <code>StringConfig</code>, <code>IntConfig</code>, and <code>BoolConfig</code>. Create a <code>Config</code> type as <code>map[string]ConfigValue</code>. Write methods to get values with type safety: <code>GetString(key string) (string, error)</code>, <code>GetInt(key string) (int, error)</code>, <code>GetBool(key string) (bool, error)</code> — returning errors if the key doesn't exist or the type doesn't match.</li>
+        <li><strong>Middleware Chain:</strong> Define a <code>Middleware</code> type as <code>func(input string) string</code>. Write a function <code>Chain(input string, middlewares ...Middleware) string</code> that applies each middleware in order. Create middlewares: <code>TrimSpaces</code>, <code>ToLower</code>, <code>AddGreeting</code> (prefix "Hello, "). Demonstrate chaining them together.</li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter12.html">← Chapter 12</a>
+    <a href="chapter14.html">Chapter 14 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 13: Interfaces</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

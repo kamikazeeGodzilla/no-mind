@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 9: Slices — The Real Star — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 9</span>
+    <h2>Slices — The Real Star</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What are Slices</li>
+        <li>Creating Slices</li>
+        <li>Slice Internals — Pointer, Length, Capacity</li>
+        <li>Slicing a Slice</li>
+        <li>The make() Function</li>
+        <li>Nil Slices vs Empty Slices</li>
+        <li>append()</li>
+        <li>copy()</li>
+        <li>Removing Elements</li>
+        <li>Slice of Slices (2D)</li>
+        <li>Slice Tricks</li>
+        <li>Passing Slices to Functions</li>
+        <li>Common Pitfalls</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHAT ARE SLICES                -->
+<!-- ============================== -->
+
+<h3>What are Slices</h3>
+
+<p><span class="drop-cap">I</span>f arrays are like rigid metal shelves bolted to the wall — fixed in size, immovable, unyielding — then slices are like those clever expandable bookshelves you buy from IKEA. You start with a few slots, and as your book collection grows, you just pull the shelf wider. No demolition required. No trip to the hardware store. Slices are the workhorse of Go — dynamic, flexible, and absolutely everywhere.</p>
+
+<p>In the previous chapter, we learned that arrays in Go are fixed-size, and their size is part of their type. That's great for a few niche scenarios, but in real life, you rarely know ahead of time exactly how many items you'll be dealing with. Will your web server receive 5 requests or 5000? Will the user enter 3 names or 300? You need something that can grow and shrink. You need a <strong>slice</strong>.</p>
+
+<p>A slice, at its core, is a <strong>reference to an underlying array</strong>. It doesn't own any data itself — it simply describes a contiguous section of an array. Think of it like a window into an array. The array holds the actual data; the slice is just a flexible view into it.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // An array — rigid, fixed
+    arr := [5]int{10, 20, 30, 40, 50}
+
+    // A slice — flexible view into the array
+    s := arr[1:4]
+
+    fmt.Println(s) // [20 30 40]
+}
+</pre>
+
+<div class="output">
+[20 30 40]
+</div>
+
+<p>That little expression <code>arr[1:4]</code> created a slice that looks at elements 1, 2, and 3 of the array (remember, the end index is exclusive). The slice doesn't copy anything — it's literally pointing to the same memory as the array. Change the slice, and the array changes. Change the array, and the slice reflects it. They're roommates sharing the same apartment.</p>
+
+<div class="note">
+    If arrays are the foundation, slices are the building. In practice, you'll use slices about 99% of the time. Arrays are important to understand (you need to know what's under the hood), but slices are what you'll actually reach for in real Go code.
+</div>
+
+<!-- ============================== -->
+<!-- CREATING SLICES                -->
+<!-- ============================== -->
+
+<h3>Creating Slices</h3>
+
+<p>There are several ways to create a slice in Go, and knowing all of them is like knowing all the entrances to a building — sometimes the front door is best, sometimes the side entrance saves you five minutes.</p>
+
+<h4>1. From an Existing Array</h4>
+
+<p>You can create a slice by "slicing" an array using the familiar <code>[low:high]</code> syntax:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [6]int{10, 20, 30, 40, 50, 60}
+
+    s1 := arr[1:4]   // Elements at index 1, 2, 3
+    s2 := arr[:3]    // Elements at index 0, 1, 2 (low defaults to 0)
+    s3 := arr[2:]    // Elements at index 2, 3, 4, 5 (high defaults to len)
+    s4 := arr[:]     // All elements
+
+    fmt.Println(s1) // [20 30 40]
+    fmt.Println(s2) // [10 20 30]
+    fmt.Println(s3) // [30 40 50 60]
+    fmt.Println(s4) // [10 20 30 40 50 60]
+}
+</pre>
+
+<div class="output">
+[20 30 40]
+[10 20 30]
+[30 40 50 60]
+[10 20 30 40 50 60]
+</div>
+
+<div class="tip">
+    The slice expression <code>a[low:high]</code> selects elements from index <code>low</code> up to (but not including) index <code>high</code>. The number of elements in the result is always <code>high - low</code>.
+</div>
+
+<h4>2. Using a Slice Literal</h4>
+
+<p>This is the most common way. It looks just like an array literal, but without the size:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Array literal — note the size
+    arr := [3]int{1, 2, 3}
+
+    // Slice literal — no size!
+    s := []int{1, 2, 3}
+
+    fmt.Printf("arr type: %T\n", arr) // [3]int
+    fmt.Printf("s type:   %T\n", s)   // []int
+}
+</pre>
+
+<div class="output">
+arr type: [3]int
+s type:   []int
+</div>
+
+<p>That's literally the only difference — the absence of a number (or <code>...</code>) between the brackets. But what a difference it makes! The array is forever frozen at size 3. The slice? It can grow to infinity (well, until your RAM runs out).</p>
+
+<p>Behind the scenes, a slice literal creates an anonymous array and returns a slice that references it. You never see or touch that array — Go handles it for you. It's like ordering a pizza and having it arrive sliced. You don't care about the whole uncut pizza sitting in the kitchen.</p>
+
+<h4>3. Using make()</h4>
+
+<p>The built-in <code>make()</code> function gives you fine-grained control over length and capacity:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s1 := make([]int, 5)      // length 5, capacity 5
+    s2 := make([]int, 5, 10)  // length 5, capacity 10
+
+    fmt.Println(s1)           // [0 0 0 0 0]
+    fmt.Println(len(s1), cap(s1)) // 5 5
+
+    fmt.Println(s2)           // [0 0 0 0 0]
+    fmt.Println(len(s2), cap(s2)) // 5 10
+}
+</pre>
+
+<div class="output">
+[0 0 0 0 0]
+5 5
+[0 0 0 0 0]
+5 10
+</div>
+
+<p>We'll explore length and capacity in detail shortly. For now, just know that <code>make()</code> is the professional's choice when you need a slice of a specific size, or when you want to pre-allocate space for performance.</p>
+
+<!-- ============================== -->
+<!-- SLICE INTERNALS                -->
+<!-- ============================== -->
+
+<h3>Slice Internals — Pointer, Length, Capacity</h3>
+
+<p>Here's where things get really interesting. A slice in Go is actually a small data structure — a <strong>header</strong> — containing exactly three things:</p>
+
+<ol>
+    <li><strong>Pointer</strong> — the memory address of the first element the slice can see (in the underlying array)</li>
+    <li><strong>Length</strong> — how many elements the slice currently contains</li>
+    <li><strong>Capacity</strong> — how many elements the slice <em>could</em> contain, from its start to the end of the underlying array</li>
+</ol>
+
+<p>Think of it this way. Imagine a long bookshelf with 10 slots (the underlying array). You put a curtain over the shelf so only slots 3 through 6 are visible. The <strong>pointer</strong> says "start at slot 3." The <strong>length</strong> says "you can see 4 slots." The <strong>capacity</strong> says "from slot 3, there are 7 slots until the end of the shelf, so you could potentially expand the curtain to show 7 slots."</p>
+
+<div class="figure">
+<pre>
+Underlying Array:
+┌────┬────┬────┬────┬────┬────┬────┬────┬────┬────┐
+│ 10 │ 20 │ 30 │ 40 │ 50 │ 60 │ 70 │ 80 │ 90 │100 │
+└────┴────┴────┴────┴────┴────┴────┴────┴────┴────┘
+  [0]  [1]  [2]  [3]  [4]  [5]  [6]  [7]  [8]  [9]
+
+Slice s := arr[3:7]
+                    ┌────┬────┬────┬────┐
+         s  ─────► │ 40 │ 50 │ 60 │ 70 │
+                    └────┴────┴────┴────┘
+         Pointer: &amp;arr[3]
+         Length:   4  (elements 3,4,5,6)
+         Capacity: 7  (elements 3 through 9)
+</pre>
+<div class="figure-caption">Figure 9.1: Slice internals — pointer, length, and capacity</div>
+</div>
+
+<p>Let's verify this in code:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [10]int{10, 20, 30, 40, 50, 60, 70, 80, 90, 100}
+    s := arr[3:7]
+
+    fmt.Println("Slice:", s)
+    fmt.Println("Length:", len(s))
+    fmt.Println("Capacity:", cap(s))
+}
+</pre>
+
+<div class="output">
+Slice: [40 50 60 70]
+Length: 4
+Capacity: 7
+</div>
+
+<p>The length is 4 because the slice sees 4 elements (index 3 to 6). The capacity is 7 because from index 3 to the end of the 10-element array, there are 7 possible slots. The slice <em>could</em> expand rightward (by re-slicing) to include those extra slots, but it can never expand leftward.</p>
+
+<div class="note">
+    <strong>Length</strong> is how much you're using. <strong>Capacity</strong> is how much you <em>could</em> use without needing a new array. It's like having a 10-page notebook where you've written on 4 pages. Length = 4, capacity = 10 (if you started from page 1) or less (if you started from page 4).
+</div>
+
+<p>Now, here's the crucial consequence of this design — since a slice is just a window into an array, <strong>modifying a slice modifies the underlying array</strong>, and vice versa:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    arr := [5]int{1, 2, 3, 4, 5}
+    s := arr[1:4]
+
+    fmt.Println("Before:", arr, s)
+
+    s[0] = 99  // This changes arr[1]!
+
+    fmt.Println("After:", arr, s)
+}
+</pre>
+
+<div class="output">
+Before: [1 2 3 4 5] [2 3 4]
+After: [1 99 3 4 5] [99 3 4]
+</div>
+
+<p>See that? We changed <code>s[0]</code> and it changed <code>arr[1]</code>. They're sharing the same memory. This is both powerful and dangerous — a bit like sharing a Netflix password. What one person watches affects the "Continue Watching" list for everyone.</p>
+
+<div class="trap">
+    Always remember: slices don't own data — they borrow it. If you create a slice from an array and then modify the slice, the array changes too. If you need an independent copy, you must explicitly copy the data (we'll see <code>copy()</code> soon).
+</div>
+
+<!-- ============================== -->
+<!-- SLICING A SLICE                -->
+<!-- ============================== -->
+
+<h3>Slicing a Slice</h3>
+
+<p>You can slice a slice just as easily as you slice an array. It's slicing all the way down, like Russian nesting dolls — except all the dolls share the same skeleton.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{10, 20, 30, 40, 50, 60}
+    fmt.Printf("s:  %v  len=%d  cap=%d\n", s, len(s), cap(s))
+
+    s2 := s[1:4]
+    fmt.Printf("s2: %v  len=%d  cap=%d\n", s2, len(s2), cap(s2))
+
+    s3 := s2[1:3]
+    fmt.Printf("s3: %v  len=%d  cap=%d\n", s3, len(s3), cap(s3))
+}
+</pre>
+
+<div class="output">
+s:  [10 20 30 40 50 60]  len=6  cap=6
+s2: [20 30 40]  len=3  cap=5
+s3: [30 40]  len=2  cap=4
+</div>
+
+<p>Let's trace through this carefully. <code>s</code> has 6 elements, so length and capacity are both 6. When we create <code>s2 := s[1:4]</code>, we get elements at indices 1, 2, and 3 — so length is 3. But capacity? It's 5, because from index 1, there are 5 elements remaining in the underlying array (indices 1, 2, 3, 4, 5).</p>
+
+<p>Then <code>s3 := s2[1:3]</code> takes elements at indices 1 and 2 of <code>s2</code> (which are 30 and 40). Length is 2. Capacity is 4, because from that starting point, 4 elements remain in the underlying array.</p>
+
+<p>And of course, since all three slices share the same underlying array, changing one affects the others:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{10, 20, 30, 40, 50}
+    s2 := s[1:4]
+
+    s2[0] = 999 // Changes s[1] as well!
+
+    fmt.Println("s: ", s)
+    fmt.Println("s2:", s2)
+}
+</pre>
+
+<div class="output">
+s:  [10 999 30 40 50]
+s2: [999 30 40]
+</div>
+
+<div class="trap">
+    Re-slicing a slice does NOT create a copy. All slices derived from the same array share the same memory. One mutation affects them all. This is the #1 source of confusion for Go beginners.
+</div>
+
+<!-- ============================== -->
+<!-- THE MAKE() FUNCTION            -->
+<!-- ============================== -->
+
+<h3>The make() Function</h3>
+
+<p>The <code>make()</code> function is your best friend when you know (or can estimate) how big your slice needs to be. It creates a slice with a specified length and optional capacity, backed by a freshly allocated zeroed array.</p>
+
+<pre>
+// Syntax
+make([]T, length)
+make([]T, length, capacity)
+</pre>
+
+<p>Why bother with capacity? Performance. Every time a slice runs out of room and you <code>append()</code> to it, Go has to allocate a brand-new, bigger array and copy everything over. That's expensive. If you know you'll need space for 1000 elements, pre-allocating that capacity means Go can skip all those intermediate allocations.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // We expect about 100 items, but start empty
+    s := make([]string, 0, 100)
+
+    fmt.Println("Length:", len(s))     // 0 — no elements yet
+    fmt.Println("Capacity:", cap(s))   // 100 — room for 100
+
+    // Add elements without triggering reallocation
+    s = append(s, "hello")
+    s = append(s, "world")
+
+    fmt.Println(s)                     // [hello world]
+    fmt.Println("Length:", len(s))     // 2
+    fmt.Println("Capacity:", cap(s))   // 100 — still plenty of room
+}
+</pre>
+
+<div class="output">
+Length: 0
+Capacity: 100
+Length: 2
+Capacity: 100
+</div>
+
+<div class="tip">
+    If you're building a slice in a loop and you have a rough idea of the final size, use <code>make([]T, 0, estimatedSize)</code>. This avoids repeated memory allocations and can dramatically improve performance for large slices.
+</div>
+
+<p>Be careful with the difference between length and capacity in <code>make()</code>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Length 5: creates 5 zero-value elements
+    s1 := make([]int, 5)
+    fmt.Println(s1) // [0 0 0 0 0]
+
+    // Length 0, capacity 5: empty slice with room to grow
+    s2 := make([]int, 0, 5)
+    fmt.Println(s2) // []
+
+    // This is a common mistake!
+    s3 := make([]int, 5)
+    s3 = append(s3, 1, 2, 3) // Appends AFTER the five zeros!
+    fmt.Println(s3) // [0 0 0 0 0 1 2 3]
+}
+</pre>
+
+<div class="output">
+[0 0 0 0 0]
+[]
+[0 0 0 0 0 1 2 3]
+</div>
+
+<div class="trap">
+    <code>make([]int, 5)</code> creates a slice with 5 zero elements already in it. If you then <code>append()</code>, the new elements go <em>after</em> those zeros. If you want an empty slice that you'll fill with <code>append()</code>, use <code>make([]int, 0, 5)</code> instead.
+</div>
+
+<!-- ============================== -->
+<!-- NIL SLICES VS EMPTY SLICES     -->
+<!-- ============================== -->
+
+<h3>Nil Slices vs Empty Slices</h3>
+
+<p>This one trips up a surprising number of Go developers — even experienced ones. There's a subtle but important difference between a <strong>nil slice</strong> and an <strong>empty slice</strong>.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var s1 []int        // nil slice — declared but not initialized
+    s2 := []int{}       // empty slice — initialized, but with no elements
+    s3 := make([]int, 0) // also an empty slice
+
+    fmt.Println(s1, len(s1), cap(s1)) // [] 0 0
+    fmt.Println(s2, len(s2), cap(s2)) // [] 0 0
+    fmt.Println(s3, len(s3), cap(s3)) // [] 0 0
+
+    fmt.Println(s1 == nil) // true
+    fmt.Println(s2 == nil) // false
+    fmt.Println(s3 == nil) // false
+}
+</pre>
+
+<div class="output">
+[] 0 0
+[] 0 0
+[] 0 0
+true
+false
+false
+</div>
+
+<p>They <em>look</em> the same when printed. They both have length 0 and capacity 0. But <code>s1</code> is nil — its internal pointer is nil, meaning it doesn't reference any array at all. <code>s2</code> and <code>s3</code>, on the other hand, do reference an array (albeit an empty one).</p>
+
+<p>The good news? For most purposes, it doesn't matter. You can <code>append()</code> to a nil slice, take its length, range over it — all without panicking:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var s []int // nil slice
+
+    fmt.Println(len(s)) // 0 — perfectly fine
+    fmt.Println(cap(s)) // 0 — no problem
+
+    for _, v := range s {
+        fmt.Println(v) // Never executes, but doesn't panic
+    }
+
+    s = append(s, 42) // Works! Go allocates an array for you
+    fmt.Println(s)     // [42]
+}
+</pre>
+
+<div class="output">
+0
+0
+[42]
+</div>
+
+<div class="tip">
+    Prefer <code>var s []int</code> (nil slice) over <code>s := []int{}</code> (empty slice) when declaring slices you'll populate later. It's idiomatic Go, and it works just as well with <code>append()</code>, <code>len()</code>, <code>range</code>, and JSON encoding (though <code>nil</code> encodes as <code>null</code> while <code>[]int{}</code> encodes as <code>[]</code>).
+</div>
+
+<div class="note">
+    The only time the nil vs empty distinction matters in practice is when encoding to JSON. A nil slice marshals to <code>null</code>, while an empty slice marshals to <code>[]</code>. If your API consumers care about the difference, so should you.
+</div>
+
+<!-- ============================== -->
+<!-- APPEND()                       -->
+<!-- ============================== -->
+
+<h3>append()</h3>
+
+<p>If slices are the star of Go, then <code>append()</code> is their trusty sidekick — the Robin to their Batman, the samosa to their chai. It's the built-in function that lets you add elements to a slice, and it's beautifully simple to use:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 3}
+    s = append(s, 4)
+    s = append(s, 5, 6, 7)
+
+    fmt.Println(s) // [1 2 3 4 5 6 7]
+}
+</pre>
+
+<div class="output">
+[1 2 3 4 5 6 7]
+</div>
+
+<p>You can append one element, multiple elements, or even an entire slice (using the <code>...</code> operator):</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s1 := []int{1, 2, 3}
+    s2 := []int{4, 5, 6}
+
+    s1 = append(s1, s2...) // Append all elements of s2 to s1
+    fmt.Println(s1)        // [1 2 3 4 5 6]
+}
+</pre>
+
+<div class="output">
+[1 2 3 4 5 6]
+</div>
+
+<p>Now here's the part that matters most — and the part that causes the most bugs. <strong><code>append()</code> returns a new slice.</strong> You MUST capture the return value:</p>
+
+<pre>
+s = append(s, value) // ✅ Correct — capture the return value
+append(s, value)     // ❌ WRONG — return value discarded, s unchanged
+</pre>
+
+<p>Why does it return a new slice? Because of what happens under the hood. When you <code>append()</code>, Go checks if the underlying array has room (i.e., if <code>len &lt; cap</code>). If yes, the element is added in place. If no, Go allocates a brand-new, larger array, copies all the existing elements, adds the new one, and returns a slice pointing to the new array. The old array becomes garbage.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := make([]int, 3, 5) // len=3, cap=5
+    s[0], s[1], s[2] = 1, 2, 3
+
+    fmt.Printf("Before: %v len=%d cap=%d\n", s, len(s), cap(s))
+
+    s = append(s, 4) // Fits within capacity — no new array
+    fmt.Printf("After1: %v len=%d cap=%d\n", s, len(s), cap(s))
+
+    s = append(s, 5) // Still fits
+    fmt.Printf("After2: %v len=%d cap=%d\n", s, len(s), cap(s))
+
+    s = append(s, 6) // Capacity exceeded! New array allocated
+    fmt.Printf("After3: %v len=%d cap=%d\n", s, len(s), cap(s))
+}
+</pre>
+
+<div class="output">
+Before: [1 2 3] len=3 cap=5
+After1: [1 2 3 4] len=4 cap=5
+After2: [1 2 3 4 5] len=5 cap=5
+After3: [1 2 3 4 5 6] len=6 cap=10
+</div>
+
+<p>Notice how the capacity jumped from 5 to 10 in the last append. When Go needs a new array, it typically doubles the capacity (for small slices) to amortize the cost of future appends. The exact growth strategy varies by Go version and slice size, but the idea is the same: allocate more than you need now so you don't have to allocate again soon.</p>
+
+<div class="trap">
+    When <code>append()</code> triggers a reallocation, the new slice no longer shares memory with the original array. Any other slices still pointing to the old array won't see the changes. This is the most common source of append-related bugs.
+</div>
+
+<!-- ============================== -->
+<!-- COPY()                         -->
+<!-- ============================== -->
+
+<h3>copy()</h3>
+
+<p>When you absolutely, positively need an independent copy of a slice — one that doesn't share memory with the original — reach for <code>copy()</code>:</p>
+
+<pre>
+func copy(dst, src []T) int
+</pre>
+
+<p>It copies elements from the source slice into the destination slice and returns the number of elements actually copied. The number copied is the <strong>minimum</strong> of <code>len(dst)</code> and <code>len(src)</code> — it won't auto-resize the destination.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    src := []int{1, 2, 3, 4, 5}
+    dst := make([]int, 3) // Only room for 3
+
+    n := copy(dst, src)
+
+    fmt.Println("Copied:", n) // 3
+    fmt.Println("dst:", dst)   // [1 2 3]
+    fmt.Println("src:", src)   // [1 2 3 4 5] — unchanged
+
+    // Modify dst — src is unaffected
+    dst[0] = 99
+    fmt.Println("dst:", dst) // [99 2 3]
+    fmt.Println("src:", src) // [1 2 3 4 5]
+}
+</pre>
+
+<div class="output">
+Copied: 3
+dst: [1 2 3]
+src: [1 2 3 4 5]
+dst: [99 2 3]
+src: [1 2 3 4 5]
+</div>
+
+<p>To copy an entire slice, make the destination the same length as the source:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    original := []int{10, 20, 30, 40}
+    clone := make([]int, len(original))
+
+    copy(clone, original)
+
+    clone[0] = 999
+    fmt.Println("original:", original) // [10 20 30 40] — safe!
+    fmt.Println("clone:   ", clone)    // [999 20 30 40]
+}
+</pre>
+
+<div class="output">
+original: [10 20 30 40]
+clone:    [999 20 30 40]
+</div>
+
+<div class="trap">
+    <code>copy()</code> does NOT resize the destination. If <code>dst</code> has length 0, nothing gets copied. Always ensure <code>dst</code> is large enough (usually via <code>make()</code>).
+</div>
+
+<div class="tip">
+    A common idiom for cloning a slice is: <code>clone := append([]int(nil), original...)</code>. This creates a nil slice and appends all elements of <code>original</code> to it, producing a completely independent copy. Some Gophers find this more elegant than the <code>make</code> + <code>copy</code> two-step.
+</div>
+
+<!-- ============================== -->
+<!-- REMOVING ELEMENTS              -->
+<!-- ============================== -->
+
+<h3>Removing Elements</h3>
+
+<p>Go has no built-in <code>delete()</code> function for slices. (It has one for maps, but slices? Nope. The Go team basically said, "You can figure this out yourself," and honestly, they were right.) The trick is to use <code>append()</code> creatively.</p>
+
+<h4>Order-Preserving Removal</h4>
+
+<p>To remove the element at index <code>i</code> while keeping the order of remaining elements:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []string{"a", "b", "c", "d", "e"}
+    i := 2 // Remove "c"
+
+    s = append(s[:i], s[i+1:]...)
+
+    fmt.Println(s) // [a b d e]
+}
+</pre>
+
+<div class="output">
+[a b d e]
+</div>
+
+<p>What's happening here? <code>s[:i]</code> is <code>["a", "b"]</code> and <code>s[i+1:]</code> is <code>["d", "e"]</code>. The <code>append()</code> stitches them together, skipping <code>"c"</code>. It's like removing a link from a chain and reconnecting the two ends.</p>
+
+<h4>Non-Order-Preserving Removal (Faster)</h4>
+
+<p>If you don't care about the order of elements (say, you're managing a pool of workers and order doesn't matter), there's a faster trick — swap the element to be removed with the last element, then shrink the slice:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []string{"a", "b", "c", "d", "e"}
+    i := 2 // Remove "c"
+
+    s[i] = s[len(s)-1] // Replace "c" with "e"
+    s = s[:len(s)-1]    // Shrink by one
+
+    fmt.Println(s) // [a b e d]
+}
+</pre>
+
+<div class="output">
+[a b e d]
+</div>
+
+<p>This is O(1) instead of O(n) because it doesn't shift elements. For large slices, this can make a significant difference.</p>
+
+<div class="note">
+    Both removal techniques modify the underlying array. If other slices point to the same array, they might see unexpected changes. When in doubt, work with a copy.
+</div>
+
+<!-- ============================== -->
+<!-- SLICE OF SLICES (2D)           -->
+<!-- ============================== -->
+
+<h3>Slice of Slices (2D)</h3>
+
+<p>Need a 2D grid? A matrix? A table? In Go, you create a "slice of slices" — which is exactly what it sounds like: a slice where each element is itself a slice. Unlike 2D arrays, these can be <strong>jagged</strong> — each row can have a different length.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // A 3x4 grid using slice of slices
+    grid := [][]int{
+        {1, 2, 3, 4},
+        {5, 6, 7, 8},
+        {9, 10, 11, 12},
+    }
+
+    for _, row := range grid {
+        fmt.Println(row)
+    }
+
+    fmt.Println("Element at [1][2]:", grid[1][2]) // 7
+}
+</pre>
+
+<div class="output">
+[1 2 3 4]
+[5 6 7 8]
+[9 10 11 12]
+Element at [1][2]: 7
+</div>
+
+<h4>Jagged Slices</h4>
+
+<p>Unlike multidimensional arrays, each row can be a different size — like a triangle or a staircase:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Pascal's triangle shape — each row has different length
+    triangle := [][]int{
+        {1},
+        {1, 1},
+        {1, 2, 1},
+        {1, 3, 3, 1},
+        {1, 4, 6, 4, 1},
+    }
+
+    for _, row := range triangle {
+        fmt.Println(row)
+    }
+}
+</pre>
+
+<div class="output">
+[1]
+[1 1]
+[1 2 1]
+[1 3 3 1]
+[1 4 6 4 1]
+</div>
+
+<h4>Dynamic 2D Slices</h4>
+
+<p>You can also build 2D slices dynamically using <code>make()</code>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    rows, cols := 3, 4
+
+    // Create the outer slice
+    matrix := make([][]int, rows)
+
+    // Create each inner slice
+    for i := range matrix {
+        matrix[i] = make([]int, cols)
+    }
+
+    // Fill it
+    counter := 1
+    for i := 0; i < rows; i++ {
+        for j := 0; j < cols; j++ {
+            matrix[i][j] = counter
+            counter++
+        }
+    }
+
+    for _, row := range matrix {
+        fmt.Println(row)
+    }
+}
+</pre>
+
+<div class="output">
+[1 2 3 4]
+[5 6 7 8]
+[9 10 11 12]
+</div>
+
+<div class="note">
+    Each row of a 2D slice is an independent slice with its own backing array. Unlike 2D arrays (which are contiguous in memory), 2D slices may have rows scattered across memory. This is the trade-off for flexibility.
+</div>
+
+<!-- ============================== -->
+<!-- SLICE TRICKS                   -->
+<!-- ============================== -->
+
+<h3>Slice Tricks</h3>
+
+<p>The Go community maintains a famous "Slice Tricks" wiki page that catalogues clever patterns for manipulating slices. Here are some of the most useful ones. Consider this your slice black belt training.</p>
+
+<h4>Filter In Place</h4>
+
+<p>Keep only elements that match a condition, without allocating a new slice:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+
+    // Keep only even numbers
+    n := 0
+    for _, v := range s {
+        if v%2 == 0 {
+            s[n] = v
+            n++
+        }
+    }
+    s = s[:n]
+
+    fmt.Println(s) // [2 4 6 8 10]
+}
+</pre>
+
+<div class="output">
+[2 4 6 8 10]
+</div>
+
+<h4>Reverse a Slice</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 3, 4, 5}
+
+    for i, j := 0, len(s)-1; i < j; i, j = i+1, j-1 {
+        s[i], s[j] = s[j], s[i]
+    }
+
+    fmt.Println(s) // [5 4 3 2 1]
+}
+</pre>
+
+<div class="output">
+[5 4 3 2 1]
+</div>
+
+<h4>Deduplicate (Sorted Slice)</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 1, 2, 3, 3, 3, 4, 5, 5}
+
+    j := 0
+    for i := 1; i < len(s); i++ {
+        if s[i] != s[j] {
+            j++
+            s[j] = s[i]
+        }
+    }
+    s = s[:j+1]
+
+    fmt.Println(s) // [1 2 3 4 5]
+}
+</pre>
+
+<div class="output">
+[1 2 3 4 5]
+</div>
+
+<h4>Insert at Position</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 4, 5}
+    i := 2     // Insert position
+    val := 3   // Value to insert
+
+    s = append(s, 0)        // Grow by one
+    copy(s[i+1:], s[i:])    // Shift elements right
+    s[i] = val              // Place new element
+
+    fmt.Println(s) // [1 2 3 4 5]
+}
+</pre>
+
+<div class="output">
+[1 2 3 4 5]
+</div>
+
+<div class="tip">
+    For the complete collection of slice tricks, search for "Go Wiki: Slice Tricks" online. It's a treasure trove of patterns that every Go developer should have bookmarked.
+</div>
+
+<!-- ============================== -->
+<!-- PASSING SLICES TO FUNCTIONS    -->
+<!-- ============================== -->
+
+<h3>Passing Slices to Functions</h3>
+
+<p>Remember how arrays have value semantics in Go — passing an array to a function copies the entire thing? Slices are different. When you pass a slice to a function, only the <strong>slice header</strong> (pointer, length, capacity) is copied. The underlying array is shared. This means modifications to the slice's <em>elements</em> inside the function are visible to the caller:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func doubleAll(s []int) {
+    for i := range s {
+        s[i] *= 2
+    }
+}
+
+func main() {
+    nums := []int{1, 2, 3, 4, 5}
+    doubleAll(nums)
+    fmt.Println(nums) // [2 4 6 8 10] — modified!
+}
+</pre>
+
+<div class="output">
+[2 4 6 8 10]
+</div>
+
+<p>The function received a copy of the slice header, but both headers point to the same underlying array. So modifying elements works beautifully. But — and this is a big but — <strong>using <code>append()</code> inside a function may not be visible to the caller</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func addElement(s []int, val int) {
+    s = append(s, val) // This modifies the LOCAL copy of the header!
+    fmt.Println("Inside:", s)
+}
+
+func main() {
+    nums := []int{1, 2, 3}
+    addElement(nums, 4)
+    fmt.Println("Outside:", nums)
+}
+</pre>
+
+<div class="output">
+Inside: [1 2 3 4]
+Outside: [1 2 3]
+</div>
+
+<p>Wait, what?! The element was added inside the function but disappeared outside? Here's why: <code>append()</code> may create a new backing array (if capacity was exceeded), and it returns a new slice header with an updated pointer, length, and possibly capacity. But that new header was assigned to the <em>local</em> variable <code>s</code>, which is a copy. The caller's <code>nums</code> still has the old header.</p>
+
+<p>The fix? Return the slice:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func addElement(s []int, val int) []int {
+    return append(s, val)
+}
+
+func main() {
+    nums := []int{1, 2, 3}
+    nums = addElement(nums, 4)
+    fmt.Println(nums) // [1 2 3 4] ✅
+}
+</pre>
+
+<div class="output">
+[1 2 3 4]
+</div>
+
+<div class="trap">
+    When passing slices to functions: modifying <strong>elements</strong> is visible to the caller. But <code>append()</code> may not be, because it can change the slice header. Always return the modified slice from functions that use <code>append()</code>.
+</div>
+
+<!-- ============================== -->
+<!-- COMMON PITFALLS                -->
+<!-- ============================== -->
+
+<h3>Common Pitfalls</h3>
+
+<p>Slices are powerful, but with great power comes great potential for shooting yourself in the foot. Here are the traps that catch even experienced Gophers.</p>
+
+<h4>Pitfall 1: Memory Leaks from Subslicing</h4>
+
+<p>Suppose you read a huge file into a byte slice (say, 100 MB), and then you only need the first 10 bytes. You might write:</p>
+
+<pre>
+header := bigData[:10]
+</pre>
+
+<p>The problem? <code>header</code> still references the 100 MB underlying array. Even if you set <code>bigData = nil</code>, the garbage collector can't reclaim that 100 MB because <code>header</code>'s pointer keeps it alive. The fix is to copy the data you need into a new slice:</p>
+
+<pre>
+header := make([]byte, 10)
+copy(header, bigData[:10])
+// Now bigData can be garbage collected
+</pre>
+
+<h4>Pitfall 2: Unexpected Sharing</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    original := []int{1, 2, 3, 4, 5}
+    sliceA := original[1:3] // [2, 3]
+    sliceB := original[1:3] // [2, 3]
+
+    sliceA[0] = 99
+
+    fmt.Println("sliceA:", sliceA)       // [99 3]
+    fmt.Println("sliceB:", sliceB)       // [99 3] — surprise!
+    fmt.Println("original:", original)   // [1 99 3 4 5]
+}
+</pre>
+
+<div class="output">
+sliceA: [99 3]
+sliceB: [99 3]
+original: [1 99 3 4 5]
+</div>
+
+<p>Both <code>sliceA</code> and <code>sliceB</code> are windows into the same underlying array. Changing one changes the other. This is perfectly logical once you understand the internals, but it can create nasty bugs if you're not careful.</p>
+
+<h4>Pitfall 3: Append Gotchas with Shared Slices</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := make([]int, 3, 5) // len=3, cap=5
+    s[0], s[1], s[2] = 1, 2, 3
+
+    a := s[0:3] // Shares backing array with s, also has cap 5
+    b := s[0:3] // Same
+
+    a = append(a, 4) // Doesn't exceed capacity — writes into shared array!
+    fmt.Println("a:", a)  // [1 2 3 4]
+    fmt.Println("b:", b)  // [1 2 3] — looks fine, but...
+    fmt.Println("s:", s)  // [1 2 3] — looks fine, but...
+
+    // The underlying array is now [1, 2, 3, 4, _]
+    // If we extend b...
+    b = append(b, 99)     // Writes to the SAME position as a's '4'!
+    fmt.Println("a:", a)  // [1 2 3 99] — 4 was overwritten!
+    fmt.Println("b:", b)  // [1 2 3 99]
+}
+</pre>
+
+<div class="output">
+a: [1 2 3 4]
+b: [1 2 3]
+s: [1 2 3]
+a: [1 2 3 99]
+b: [1 2 3 99]
+</div>
+
+<p>This is genuinely evil. When <code>a</code> appended 4, it wrote to position 3 of the underlying array. When <code>b</code> appended 99, it also wrote to position 3, overwriting <code>a</code>'s value. This happened because both slices had leftover capacity in the same underlying array.</p>
+
+<div class="trap">
+    When multiple slices share the same underlying array and have leftover capacity, <code>append()</code> on one can silently overwrite data visible to another. To prevent this, use a <strong>full slice expression</strong>: <code>s[low:high:max]</code>, where <code>max</code> limits the capacity.
+</div>
+
+<p>The full slice expression is your safety net:</p>
+
+<pre>
+a := s[0:3:3] // len=3, cap=3 — no extra capacity to clobber
+b := s[0:3:3] // len=3, cap=3
+
+a = append(a, 4) // Exceeds capacity → new array allocated!
+// Now a and b have separate backing arrays. Safe!
+</pre>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>A <strong>slice</strong> is a flexible, dynamic view into an underlying array. It has three components: <strong>pointer</strong>, <strong>length</strong>, and <strong>capacity</strong>.</li>
+        <li>Create slices from arrays (<code>arr[1:4]</code>), with slice literals (<code>[]int{1,2,3}</code>), or with <code>make([]T, len, cap)</code>.</li>
+        <li><code>len(s)</code> returns the number of elements; <code>cap(s)</code> returns the total capacity.</li>
+        <li>Re-slicing (<code>s[1:3]</code>) creates a new slice that <strong>shares</strong> the same underlying array. Mutations are shared.</li>
+        <li><code>make([]T, length, capacity)</code> pre-allocates space. Use it to avoid repeated allocations during <code>append()</code>.</li>
+        <li>A <strong>nil slice</strong> (<code>var s []int</code>) has a nil pointer. An <strong>empty slice</strong> (<code>[]int{}</code>) has a non-nil pointer. Both have <code>len</code> and <code>cap</code> of 0.</li>
+        <li><code>append(s, elem)</code> adds elements and returns a new slice. <strong>Always capture the return value.</strong></li>
+        <li>When <code>append()</code> exceeds capacity, a new, larger array is allocated and data is copied. The old array may be garbage collected.</li>
+        <li><code>copy(dst, src)</code> copies elements between slices. It does <strong>not</strong> auto-resize the destination.</li>
+        <li>Remove elements with <code>append(s[:i], s[i+1:]...)</code> (order-preserving) or the swap-and-truncate trick (faster).</li>
+        <li>2D slices are slices of slices. They can be <strong>jagged</strong> (different row lengths).</li>
+        <li>Slices passed to functions share the underlying array. Element modifications are visible. But <code>append()</code> changes may not be — always return the modified slice.</li>
+        <li>Common pitfalls: memory leaks from subslicing large arrays, unexpected sharing of backing arrays, and <code>append()</code> overwriting shared data.</li>
+        <li>Use the <strong>full slice expression</strong> <code>s[low:high:max]</code> to limit capacity and prevent append collisions.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                      -->
+<!-- ============================== -->
+
+<div class="exercise">
+
+<h3>Exercise</h3>
+
+<!-- Section A: Theory Questions -->
+<h4>[A] Theory Questions</h4>
+<ol>
+    <li>What is a slice in Go? How does it differ from an array?</li>
+    <li>Explain the three components of a slice header. What role does each play?</li>
+    <li>What is the difference between <code>len(s)</code> and <code>cap(s)</code>? Give an example where they have different values.</li>
+    <li>When you create a slice from an array using <code>arr[2:5]</code>, does Go copy the elements? What are the implications?</li>
+    <li>Explain why <code>append()</code> returns a new slice. Why can't it just modify the original slice in place?</li>
+    <li>What happens internally when <code>append()</code> is called and the slice's capacity is exceeded?</li>
+    <li>What is the difference between a nil slice and an empty slice? When does the distinction matter?</li>
+    <li>Why is <code>copy()</code> sometimes preferred over simple assignment when you want an independent slice?</li>
+    <li>Explain the full slice expression <code>s[low:high:max]</code>. When would you use it?</li>
+    <li>Why can't you use <code>==</code> to compare two slices in Go? How would you compare them?</li>
+    <li>What does Go's <code>make([]int, 5)</code> do differently from <code>make([]int, 0, 5)</code>? When would you prefer one over the other?</li>
+    <li>How does passing a slice to a function differ from passing an array to a function? What are the performance implications?</li>
+</ol>
+
+<!-- Section B: Find the Errors -->
+<h4>[B] Find the Errors</h4>
+
+<p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var s []int
+    s[0] = 42
+    fmt.Println(s)
+}
+</pre>
+
+<p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 3}
+    append(s, 4)
+    fmt.Println(s)
+}
+</pre>
+
+<p><strong>3.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := make([]int, 0)
+    s[0] = 10
+    fmt.Println(s)
+}
+</pre>
+
+<p><strong>4.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s1 := []int{1, 2, 3}
+    s2 := []int{4, 5}
+    if s1 == s2 {
+        fmt.Println("Equal")
+    }
+}
+</pre>
+
+<p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := make([]int, 5)
+    s = append(s, 1, 2, 3)
+    fmt.Println(s) // Expects [1 2 3]
+}
+</pre>
+
+<p><strong>6.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func addItem(s []int, item int) {
+    s = append(s, item)
+}
+
+func main() {
+    nums := []int{1, 2, 3}
+    addItem(nums, 4)
+    fmt.Println(nums) // Expects [1 2 3 4]
+}
+</pre>
+
+<p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var src = []int{1, 2, 3, 4, 5}
+    var dst []int
+    copy(dst, src)
+    fmt.Println(dst) // Expects [1 2 3 4 5]
+}
+</pre>
+
+<p><strong>8.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{10, 20, 30, 40, 50}
+    s = append(s[:2], s[4:]...)
+    fmt.Println(s)
+    fmt.Println(len(s), cap(s))
+    fmt.Println(s[:5]) // Expects original-like slice
+}
+</pre>
+
+<!-- Section C: Predict the Output -->
+<h4>[C] Predict the Output</h4>
+
+<p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 3, 4, 5}
+    s2 := s[1:3]
+    fmt.Println(len(s2), cap(s2))
+}
+</pre>
+
+<p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    a := []int{1, 2, 3, 4, 5}
+    b := a[1:4]
+    b[0] = 99
+    fmt.Println(a)
+    fmt.Println(b)
+}
+</pre>
+
+<p><strong>3.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := make([]int, 3, 5)
+    s[0], s[1], s[2] = 10, 20, 30
+    s = append(s, 40, 50)
+    fmt.Println(s)
+    fmt.Println(len(s), cap(s))
+}
+</pre>
+
+<p><strong>4.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var s []int
+    fmt.Println(s == nil)
+    fmt.Println(len(s))
+    s = append(s, 1, 2, 3)
+    fmt.Println(s)
+    fmt.Println(s == nil)
+}
+</pre>
+
+<p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := []int{1, 2, 3, 4, 5}
+    s = append(s[:2], s[3:]...)
+    fmt.Println(s)
+    fmt.Println(len(s))
+}
+</pre>
+
+<p><strong>6.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func modify(s []int) {
+    s[0] = 100
+    s = append(s, 999)
+    s[1] = 200
+}
+
+func main() {
+    data := []int{1, 2, 3}
+    modify(data)
+    fmt.Println(data)
+}
+</pre>
+
+<p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    src := []int{1, 2, 3, 4, 5}
+    dst := make([]int, 3)
+    n := copy(dst, src)
+    fmt.Println(n)
+    fmt.Println(dst)
+
+    dst[0] = 99
+    fmt.Println(src[0])
+}
+</pre>
+
+<p><strong>8.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := make([]int, 0, 5)
+    s = append(s, 1, 2, 3)
+    a := s[0:3]
+    b := s[0:3]
+
+    a = append(a, 4)
+    b = append(b, 5)
+
+    fmt.Println(a)
+    fmt.Println(b)
+}
+</pre>
+
+<!-- Section D: Programming Exercises -->
+<h4>[D] Programming Exercises</h4>
+<ol>
+    <li>Write a program that implements a <strong>stack</strong> (push, pop, peek, isEmpty) using a slice. Demonstrate its usage by pushing 5 values, peeking, and popping all values.</li>
+    <li>Write a function <code>removeDuplicates(s []int) []int</code> that takes a sorted slice of integers and returns a new slice with all duplicates removed. Do not use a map.</li>
+    <li>Write a function <code>rotateLeft(s []int, k int) []int</code> that rotates a slice to the left by <code>k</code> positions. For example, rotating <code>[1, 2, 3, 4, 5]</code> left by 2 gives <code>[3, 4, 5, 1, 2]</code>.</li>
+    <li>Write a function <code>mergeSorted(a, b []int) []int</code> that merges two sorted slices into a single sorted slice without using <code>sort.Ints()</code>.</li>
+    <li>Write a program that reads <code>n</code> integers from the user (using <code>fmt.Scan</code>), stores them in a slice, and then prints the slice in reverse order, the sum, and the average.</li>
+    <li>Write a function <code>flatten(s [][]int) []int</code> that takes a 2D slice and returns a 1D slice containing all elements in row-major order.</li>
+    <li>Write a function <code>filterFunc(s []int, predicate func(int) bool) []int</code> that returns a new slice containing only the elements for which <code>predicate</code> returns true. Test it by filtering even numbers from a slice.</li>
+    <li>Write a function <code>chunk(s []int, size int) [][]int</code> that splits a slice into chunks of the given size. The last chunk may be smaller. For example, <code>chunk([]int{1,2,3,4,5}, 2)</code> returns <code>[[1,2], [3,4], [5]]</code>.</li>
+    <li>Write a program to find the <strong>intersection</strong> of two integer slices (elements common to both). The result should contain no duplicates.</li>
+    <li>Write a function <code>insertAt(s []int, index int, value int) []int</code> that inserts a value at a given index and shifts the remaining elements. Handle edge cases (index 0, index = len).</li>
+    <li>Write a program that creates a <strong>dynamic matrix</strong> where the user specifies the number of rows and the number of columns for each row. Fill it with consecutive integers and print it.</li>
+    <li>Write a function <code>compact(s []int) []int</code> that removes all zeros from a slice while maintaining the relative order of non-zero elements. Do it in-place (without allocating a new backing array).</li>
+    <li>Write a program that simulates a simple <strong>queue</strong> (enqueue, dequeue, front, isEmpty) using a slice. Demonstrate with 5 enqueue and 5 dequeue operations. (<em>Hint: think about the efficiency trade-offs.</em>)</li>
+    <li>Write a function that takes a slice of strings and returns a new slice with all strings <strong>longer than 5 characters</strong> converted to uppercase. Use <code>strings.ToUpper()</code>.</li>
+</ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter8.html">← Chapter 8: Arrays</a>
+    <a href="chapter10.html">Chapter 10 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 9: Slices — The Real Star</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 5: Functions - no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 5</span>
+    <h2>Functions</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What is a Function</li>
+        <li>Why Use Functions</li>
+        <li>Function Syntax in Go</li>
+        <li>Passing Values to Functions</li>
+        <li>Multiple Return Values</li>
+        <li>Named Return Values</li>
+        <li>Variadic Functions</li>
+        <li>Anonymous Functions</li>
+        <li>Closures</li>
+        <li>The <code>defer</code> Keyword</li>
+        <li>Recursion</li>
+        <li>The <code>init()</code> Function</li>
+        <li>Functions as First-Class Citizens</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ==================== INTRO ==================== -->
+
+<p class="drop-cap">Imagine you're running a household. You don't personally cook, clean, fix the plumbing, mow the lawn, and do the laundry all by yourself — unless you're a superhuman with a 48-hour day. Instead, you hire people: a cook to handle the kitchen, a gardener for the lawn, a plumber when the tap starts its monsoon impression, and so on. Each person has a well-defined job. You tell them what to do, they do it, and (hopefully) report back. Your life is organized, manageable, and you don't go insane trying to do everything at once. That, dear reader, is exactly what functions do in a program. They break a massive, overwhelming chunk of work into smaller, manageable, specialized tasks.</p>
+
+<p>In the previous chapters, we've been writing all our code inside the <code>main()</code> function — like a one-person army trying to fight a war. That works for small programs, but the moment your program grows beyond a few dozen lines, you'll find yourself drowning in a sea of code with no life jacket. Functions are that life jacket. They let you organize, reuse, and debug your code like a professional. And Go, being the modern, opinionated language it is, has some absolutely delightful tricks up its sleeve when it comes to functions. So buckle up — this is going to be a fun ride!</p>
+
+<!-- ==================== WHAT IS A FUNCTION ==================== -->
+
+<h3>What is a Function</h3>
+
+<p>A function is a self-contained block of code that performs a specific task. Think of it as a machine in a factory: you feed it some raw materials (inputs), it processes them, and out comes the finished product (output). Or, going back to our household analogy — when you tell your cook "make me a cup of tea," you don't explain how to boil water, how much sugar to add, or which brand of tea leaves to use. The cook <em>knows</em> all that. You just call the cook, and tea appears. Magical.</p>
+
+<p>In Go, every program must have at least one function: <code>main()</code>. It's the entry point — the boss who starts the whole show. But you can (and should) create your own functions to break your program into logical pieces.</p>
+
+<p>Let's write our very first custom function:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func message() {
+    fmt.Println("Hello! I'm inside the message function.")
+    fmt.Println("I was called from main. How exciting!")
+}
+
+func main() {
+    fmt.Println("Starting in main...")
+    message()
+    fmt.Println("Back in main. That was a nice trip!")
+}
+</pre>
+
+<div class="output">
+Starting in main...
+Hello! I'm inside the message function.
+I was called from main. How exciting!
+Back in main. That was a nice trip!
+</div>
+
+<p>Here's what happens step by step:</p>
+<ol>
+    <li>Execution begins in <code>main()</code> — always.</li>
+    <li><code>main()</code> prints "Starting in main..."</li>
+    <li><code>main()</code> encounters <code>message()</code> — a function call. Control jumps to <code>message()</code>.</li>
+    <li><code>message()</code> runs its two print statements.</li>
+    <li>When <code>message()</code> finishes, control returns to <code>main()</code>, right after the function call.</li>
+    <li><code>main()</code> prints its final line.</li>
+</ol>
+
+<p>That's it. You've just hired your first employee (the <code>message</code> function) and delegated work to it. Welcome to management!</p>
+
+<div class="note">
+    <strong>Order doesn't matter.</strong> In Go, you can define <code>message()</code> before or after <code>main()</code>. The compiler doesn't care about the order of function definitions within the same package. This is unlike C, where you need forward declarations or must define functions before they're called.
+</div>
+
+<!-- ==================== WHY USE FUNCTIONS ==================== -->
+
+<h3>Why Use Functions</h3>
+
+<p>You might wonder, "Why not just write everything in <code>main()</code>? It works, doesn't it?" Sure, and you <em>could</em> also eat soup with a fork. It works... eventually. But here's why functions are essential:</p>
+
+<p><strong>1. Code Reuse:</strong> Imagine you need to calculate the area of a circle in five different places in your program. Without functions, you'd copy-paste the formula five times. Now imagine the formula has a bug. You'd fix it in five places. Miss one? Bug city. With a function, you write the logic once and call it five times. Fix the bug once, and it's fixed everywhere.</p>
+
+<p><strong>2. Readability:</strong> A 500-line <code>main()</code> function is about as readable as a doctor's handwriting. But a <code>main()</code> that calls <code>readInput()</code>, <code>processData()</code>, and <code>displayResults()</code>? That reads like English. Even your non-programmer friend could guess what the program does.</p>
+
+<p><strong>3. Debugging:</strong> When something breaks (and it <em>will</em> break — this is programming, after all), functions help you isolate the problem. If the output looks wrong, you check <code>processData()</code>. If the file isn't loading, you check <code>readInput()</code>. It's like knowing which department in a company is causing trouble instead of blaming the entire organization.</p>
+
+<p><strong>4. Team Development:</strong> In a real project, multiple people work on the same codebase. Alice writes the authentication logic, Bob handles the database, and Charlie builds the UI. Each person works on their own set of functions, and as long as they agree on the function signatures (inputs and outputs), they can work independently. Try doing that with a single <code>main()</code>. Chaos.</p>
+
+<p><strong>5. Testing:</strong> Small, focused functions are easy to test. You can write a test for <code>calculateTax(income)</code> without worrying about the rest of the program. We'll explore testing in a later chapter, but for now, just know that functions make testing possible and pleasant.</p>
+
+<!-- ==================== FUNCTION SYNTAX ==================== -->
+
+<h3>Function Syntax in Go</h3>
+
+<p>Every Go function follows this basic blueprint:</p>
+
+<pre>
+func functionName(param1 type1, param2 type2) returnType {
+    // function body
+    return value
+}
+</pre>
+
+<p>Let's break this down:</p>
+<ul>
+    <li><code>func</code> — the keyword that tells Go "here comes a function"</li>
+    <li><code>functionName</code> — the name you give your function (follows the same naming rules as variables)</li>
+    <li><code>(param1 type1, param2 type2)</code> — the parameters (inputs) the function accepts</li>
+    <li><code>returnType</code> — the type of value the function sends back</li>
+    <li><code>return value</code> — the actual value being sent back to the caller</li>
+</ul>
+
+<p>Let's see some real examples:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Function to add two integers
+func add(a int, b int) int {
+    return a + b
+}
+
+// When consecutive parameters share a type, you can shorten it
+func multiply(a, b int) int {
+    return a * b
+}
+
+// Function that takes a string parameter
+func greet(name string) string {
+    return "Hello, " + name + "! Welcome to Go."
+}
+
+// Function with no return value
+func printStars(n int) {
+    for i := 0; i < n; i++ {
+        fmt.Print("* ")
+    }
+    fmt.Println()
+}
+
+// Function to calculate area of a circle
+func circleArea(radius float64) float64 {
+    return 3.14159 * radius * radius
+}
+
+func main() {
+    sum := add(10, 20)
+    fmt.Println("Sum:", sum)
+
+    product := multiply(5, 6)
+    fmt.Println("Product:", product)
+
+    greeting := greet("Saurabh")
+    fmt.Println(greeting)
+
+    fmt.Print("Stars: ")
+    printStars(5)
+
+    area := circleArea(7.0)
+    fmt.Printf("Area of circle with radius 7: %.2f\n", area)
+}
+</pre>
+
+<div class="output">
+Sum: 30
+Product: 30
+Hello, Saurabh! Welcome to Go.
+Stars: * * * * *
+Area of circle with radius 7: 153.94
+</div>
+
+<div class="tip">
+    <strong>Shorthand for same-type parameters:</strong> If two or more consecutive parameters have the same type, you can declare the type just once at the end: <code>func add(a, b int)</code> instead of <code>func add(a int, b int)</code>. This works for any number of consecutive same-type parameters: <code>func f(a, b, c int, x, y float64)</code>.
+</div>
+
+<div class="note">
+    <strong>Exported vs Unexported:</strong> In Go, a function whose name starts with an uppercase letter (e.g., <code>Add</code>) is <em>exported</em> — it can be used by other packages. A function starting with a lowercase letter (e.g., <code>add</code>) is <em>unexported</em> — it's private to the package. Think of it like the difference between your company's public website and the internal wiki.
+</div>
+
+<!-- ==================== PASSING VALUES ==================== -->
+
+<h3>Passing Values to Functions</h3>
+
+<p>When you pass a value to a function in Go, the function gets its own <em>copy</em> of that value. It's like giving someone a photocopy of a document — they can scribble all over their copy, but your original stays untouched. This is called <strong>pass by value</strong>, and it's how Go works. Always. No exceptions (well, unless you use pointers — but that's a story for another chapter).</p>
+
+<p>Let's see this in action:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func tryToChange(x int) {
+    x = 999
+    fmt.Println("Inside function, x =", x)
+}
+
+func main() {
+    num := 42
+    fmt.Println("Before function call, num =", num)
+    tryToChange(num)
+    fmt.Println("After function call, num =", num)
+}
+</pre>
+
+<div class="output">
+Before function call, num = 42
+Inside function, x = 999
+After function call, num = 42
+</div>
+
+<p>See? The function changed <code>x</code> to 999 inside its own little world, but <code>num</code> in <code>main()</code> didn't budge. It's still 42 — the answer to life, the universe, and this example.</p>
+
+<p>This applies to strings too:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func tryToChangeString(s string) {
+    s = "CHANGED!"
+    fmt.Println("Inside function:", s)
+}
+
+func main() {
+    msg := "original"
+    tryToChangeString(msg)
+    fmt.Println("In main:", msg)
+}
+</pre>
+
+<div class="output">
+Inside function: CHANGED!
+In main: original
+</div>
+
+<p>And it even applies to structs:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+type Point struct {
+    X, Y int
+}
+
+func movePoint(p Point) {
+    p.X = 100
+    p.Y = 200
+    fmt.Println("Inside function:", p)
+}
+
+func main() {
+    pt := Point{X: 10, Y: 20}
+    movePoint(pt)
+    fmt.Println("In main:", pt)
+}
+</pre>
+
+<div class="output">
+Inside function: {100 200}
+In main: {10 20}
+</div>
+
+<div class="trap">
+    <strong>Slices and maps are different!</strong> While Go is always pass-by-value, slices and maps contain internal pointers to underlying data. So when you pass a slice or map to a function, the <em>header</em> is copied, but both the copy and the original still point to the same underlying data. Modifying elements of a slice inside a function <em>will</em> affect the original. We'll explore this thoroughly in the chapters on slices and maps.
+</div>
+
+<!-- ==================== MULTIPLE RETURN VALUES ==================== -->
+
+<h3>Multiple Return Values</h3>
+
+<p>Here's one of Go's killer features that makes programmers from other languages turn green with envy. In most languages, a function can return only one value. Want to return two things? You'd have to create a struct, use output parameters, or do some other gymnastics. In Go? Just return multiple values. It's that simple.</p>
+
+<p>The classic example — a division function that returns both the quotient and the remainder:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func divide(a, b int) (int, int) {
+    quotient := a / b
+    remainder := a % b
+    return quotient, remainder
+}
+
+func main() {
+    q, r := divide(17, 5)
+    fmt.Printf("17 ÷ 5 = %d remainder %d\n", q, r)
+}
+</pre>
+
+<div class="output">
+17 ÷ 5 = 3 remainder 2
+</div>
+
+<p>The return type <code>(int, int)</code> tells Go this function returns two integers. The caller uses <code>q, r := divide(17, 5)</code> to capture both values. Clean. Elegant. No gymnastics required.</p>
+
+<p>The most common use of multiple return values is Go's error handling pattern — returning a result and an error:</p>
+
+<pre>
+package main
+
+import (
+    "errors"
+    "fmt"
+)
+
+func safeDivide(a, b float64) (float64, error) {
+    if b == 0 {
+        return 0, errors.New("division by zero")
+    }
+    return a / b, nil
+}
+
+func main() {
+    result, err := safeDivide(10, 3)
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Printf("10 / 3 = %.4f\n", result)
+    }
+
+    result, err = safeDivide(10, 0)
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Printf("Result: %.4f\n", result)
+    }
+}
+</pre>
+
+<div class="output">
+10 / 3 = 3.3333
+Error: division by zero
+</div>
+
+<p>This <code>(value, error)</code> pattern is absolutely everywhere in Go. You'll see it when opening files, making HTTP requests, parsing data — basically any operation that could fail. Get comfortable with it; it's going to be your constant companion.</p>
+
+<h4>The Blank Identifier <code>_</code></h4>
+
+<p>Sometimes you don't need all the return values. Maybe you want the quotient but couldn't care less about the remainder. In Go, you can't just ignore a return value — the compiler will complain about unused variables. Enter the blank identifier <code>_</code> (underscore):</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func divide(a, b int) (int, int) {
+    return a / b, a % b
+}
+
+func main() {
+    q, _ := divide(17, 5)   // ignore the remainder
+    fmt.Println("Quotient:", q)
+
+    _, r := divide(17, 5)   // ignore the quotient
+    fmt.Println("Remainder:", r)
+}
+</pre>
+
+<div class="output">
+Quotient: 3
+Remainder: 2
+</div>
+
+<p>The blank identifier <code>_</code> tells Go "I know there's a value here, but I'm intentionally throwing it away." It's like signing for a package and immediately tossing the receipt.</p>
+
+<div class="trap">
+    <strong>Never ignore errors!</strong> While <code>_</code> is handy, using it to ignore errors (<code>result, _ := riskyOperation()</code>) is a recipe for disaster. If that operation fails, you'll have no idea, and your program will merrily continue with garbage data. Always check your errors. Your future self (debugging at 3 AM) will thank you.
+</div>
+
+<!-- ==================== NAMED RETURN VALUES ==================== -->
+
+<h3>Named Return Values</h3>
+
+<p>Go lets you give names to your return values, right in the function signature. When you do this, they behave like variables declared at the top of the function, initialized to their zero values. You can then use a "naked" <code>return</code> (a <code>return</code> with no values) to return whatever those variables currently hold.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func rectangleProps(length, width float64) (area float64, perimeter float64) {
+    area = length * width
+    perimeter = 2 * (length + width)
+    return // naked return — returns area and perimeter
+}
+
+func main() {
+    a, p := rectangleProps(5.0, 3.0)
+    fmt.Printf("Area: %.2f, Perimeter: %.2f\n", a, p)
+}
+</pre>
+
+<div class="output">
+Area: 15.00, Perimeter: 16.00
+</div>
+
+<p>Notice the function signature: <code>(area float64, perimeter float64)</code>. These aren't just type declarations — <code>area</code> and <code>perimeter</code> are actual variables inside the function. The naked <code>return</code> at the end returns whatever they hold at that point.</p>
+
+<p>Another example — a function that splits a full name:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func splitName(fullName string) (firstName string, lastName string) {
+    parts := strings.SplitN(fullName, " ", 2)
+    firstName = parts[0]
+    if len(parts) > 1 {
+        lastName = parts[1]
+    }
+    return
+}
+
+func main() {
+    first, last := splitName("Dennis Ritchie")
+    fmt.Printf("First: %s, Last: %s\n", first, last)
+
+    first, last = splitName("Cher")
+    fmt.Printf("First: %s, Last: '%s'\n", first, last)
+}
+</pre>
+
+<div class="output">
+First: Dennis, Last: Ritchie
+First: Cher, Last: ''
+</div>
+
+<p>Notice how <code>lastName</code> defaults to an empty string (the zero value for <code>string</code>) when there's no last name. Named return values are initialized to zero values automatically.</p>
+
+<div class="tip">
+    <strong>When to use named returns:</strong> Named return values are great for short functions where the names add documentation value. They're especially useful when a function returns multiple values of the same type — <code>(width, height float64)</code> is much clearer than <code>(float64, float64)</code>.
+</div>
+
+<div class="trap">
+    <strong>When to avoid naked returns:</strong> In long functions, naked returns hurt readability. If your function is 40 lines long and ends with just <code>return</code>, the reader has to scroll up to the signature to figure out what's being returned. Use explicit returns in longer functions — <code>return area, perimeter</code> — even if the return values are named.
+</div>
+
+<!-- ==================== VARIADIC FUNCTIONS ==================== -->
+
+<h3>Variadic Functions</h3>
+
+<p>What if you want a function that can accept <em>any</em> number of arguments? In a restaurant, you don't say "I want exactly 3 items." You say "I'll have the soup, naan, paneer, dal, rice, and gulab jamun." The waiter (function) handles however many items you throw at them. That's a variadic function.</p>
+
+<p>In Go, you create variadic functions using the <code>...</code> (ellipsis) syntax before the type of the last parameter:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func sum(numbers ...int) int {
+    total := 0
+    for _, n := range numbers {
+        total += n
+    }
+    return total
+}
+
+func main() {
+    fmt.Println(sum(1, 2, 3))
+    fmt.Println(sum(10, 20, 30, 40, 50))
+    fmt.Println(sum(42))
+    fmt.Println(sum()) // zero arguments — totally legal!
+}
+</pre>
+
+<div class="output">
+6
+150
+42
+0
+</div>
+
+<p>Inside the function, <code>numbers</code> is just a slice of <code>int</code> (<code>[]int</code>). You can range over it, check its length, index into it — all the usual slice operations.</p>
+
+<p>You've actually been using a variadic function all along! <code>fmt.Println</code> is variadic — it accepts any number of arguments of any type. That's why you can write <code>fmt.Println("age:", 25, "name:", "Gopher")</code> without the compiler complaining.</p>
+
+<p>You can mix regular parameters with the variadic parameter, but the variadic parameter <strong>must be the last one</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func printInfo(name string, scores ...int) {
+    fmt.Printf("%s's scores: ", name)
+    total := 0
+    for _, s := range scores {
+        fmt.Printf("%d ", s)
+        total += s
+    }
+    fmt.Printf("(total: %d)\n", total)
+}
+
+func main() {
+    printInfo("Alice", 90, 85, 92)
+    printInfo("Bob", 78, 88)
+    printInfo("Charlie") // no scores — that's fine
+}
+</pre>
+
+<div class="output">
+Alice's scores: 90 85 92 (total: 267)
+Bob's scores: 78 88 (total: 166)
+Charlie's scores: (total: 0)
+</div>
+
+<h4>Passing a Slice to a Variadic Function</h4>
+
+<p>If you already have a slice and want to pass it to a variadic function, use the <code>...</code> suffix:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func sum(numbers ...int) int {
+    total := 0
+    for _, n := range numbers {
+        total += n
+    }
+    return total
+}
+
+func main() {
+    nums := []int{1, 2, 3, 4, 5}
+    fmt.Println(sum(nums...)) // unpack the slice
+}
+</pre>
+
+<div class="output">
+15
+</div>
+
+<div class="trap">
+    <strong>You cannot do <code>sum(nums)</code></strong> when <code>nums</code> is a slice. You <em>must</em> use <code>sum(nums...)</code> to unpack the slice. Without the <code>...</code>, Go thinks you're trying to pass a <code>[]int</code> as an <code>int</code>, and the compiler will politely refuse.
+</div>
+
+<!-- ==================== ANONYMOUS FUNCTIONS ==================== -->
+
+<h3>Anonymous Functions</h3>
+
+<p>So far, every function we've written has had a name. But Go also supports <em>anonymous functions</em> — functions without names. They're like that mysterious stranger at a party who shows up, does something impressive, and disappears without introducing themselves.</p>
+
+<p>You can define and call an anonymous function immediately:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Define and immediately invoke
+    func() {
+        fmt.Println("I'm an anonymous function! I have no name!")
+    }()
+
+    // With parameters
+    func(name string) {
+        fmt.Println("Hello,", name, "from an anonymous function!")
+    }("Gopher")
+
+    // Anonymous function with return value
+    result := func(a, b int) int {
+        return a + b
+    }(3, 4)
+    fmt.Println("3 + 4 =", result)
+}
+</pre>
+
+<div class="output">
+I'm an anonymous function! I have no name!
+Hello, Gopher from an anonymous function!
+3 + 4 = 7
+</div>
+
+<p>Notice the <code>()</code> at the end of each anonymous function definition — that's what actually <em>calls</em> the function. Without it, you've just defined the function but haven't run it. It's like writing a recipe but never cooking the dish.</p>
+
+<p>You can also assign anonymous functions to variables and call them later:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    greet := func(name string) string {
+        return "Hey there, " + name + "!"
+    }
+
+    fmt.Println(greet("Alice"))
+    fmt.Println(greet("Bob"))
+
+    // You can even reassign the variable to a different function
+    greet = func(name string) string {
+        return "Yo, " + name + "! What's up?"
+    }
+
+    fmt.Println(greet("Charlie"))
+}
+</pre>
+
+<div class="output">
+Hey there, Alice!
+Hey there, Bob!
+Yo, Charlie! What's up?
+</div>
+
+<p>When you assign a function to a variable, the variable's type is the function's signature. In this case, <code>greet</code> is of type <code>func(string) string</code>. You can reassign it to any function with the same signature.</p>
+
+<div class="note">
+    <strong>When are anonymous functions useful?</strong> They're perfect for short, one-off operations — callbacks, goroutine bodies, and situations where naming a function would be overkill. You'll see them everywhere in Go's concurrency patterns (goroutines) and in functions like <code>sort.Slice()</code>.
+</div>
+
+<!-- ==================== CLOSURES ==================== -->
+
+<h3>Closures</h3>
+
+<p>A closure is a function that "remembers" the variables from the scope where it was created, even after that scope has finished executing. It's like a spy who leaves the office but still has access to all the classified files. The function "closes over" its surrounding variables — hence the name <em>closure</em>.</p>
+
+<p>Let's see a simple example:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    count := 0
+
+    increment := func() int {
+        count++
+        return count
+    }
+
+    fmt.Println(increment()) // 1
+    fmt.Println(increment()) // 2
+    fmt.Println(increment()) // 3
+    fmt.Println("count is:", count) // 3
+}
+</pre>
+
+<div class="output">
+1
+2
+3
+count is: 3
+</div>
+
+<p>The anonymous function assigned to <code>increment</code> captures the variable <code>count</code> from its enclosing scope. Every time you call <code>increment()</code>, it modifies the <em>same</em> <code>count</code> variable. It doesn't get a copy — it gets a <strong>reference</strong> to the original. That's the magic of closures.</p>
+
+<p>Now let's see a more powerful pattern — a function that <em>returns</em> a closure. This is called a "factory" pattern:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func makeCounter(start int) func() int {
+    count := start
+    return func() int {
+        count++
+        return count
+    }
+}
+
+func main() {
+    counter1 := makeCounter(0)
+    counter2 := makeCounter(100)
+
+    fmt.Println(counter1()) // 1
+    fmt.Println(counter1()) // 2
+    fmt.Println(counter1()) // 3
+
+    fmt.Println(counter2()) // 101
+    fmt.Println(counter2()) // 102
+}
+</pre>
+
+<div class="output">
+1
+2
+3
+101
+102
+</div>
+
+<p>Each call to <code>makeCounter()</code> creates a <em>new</em> <code>count</code> variable and returns a closure that captures it. So <code>counter1</code> and <code>counter2</code> each have their own private <code>count</code>. They don't interfere with each other. It's like two people each having their own secret diary — writing in one doesn't affect the other.</p>
+
+<p>Here's another practical example — an adder factory:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func makeAdder(x int) func(int) int {
+    return func(y int) int {
+        return x + y
+    }
+}
+
+func main() {
+    addFive := makeAdder(5)
+    addTen := makeAdder(10)
+
+    fmt.Println(addFive(3))   // 8
+    fmt.Println(addFive(12))  // 17
+    fmt.Println(addTen(3))    // 13
+    fmt.Println(addTen(12))   // 22
+}
+</pre>
+
+<div class="output">
+8
+17
+13
+22
+</div>
+
+<div class="tip">
+    <strong>Closures are the foundation</strong> of many advanced Go patterns. You'll see them in middleware chains for web servers, in goroutine patterns, in option functions, and much more. Understanding closures is not optional — it's essential for writing idiomatic Go.
+</div>
+
+<div class="trap">
+    <strong>Closure gotcha with loops:</strong> A classic bug occurs when creating closures inside a loop. The closure captures the <em>variable</em>, not its value at that moment. By the time the closure runs, the loop variable may have changed:
+    <pre>
+funcs := make([]func(), 3)
+for i := 0; i < 3; i++ {
+    funcs[i] = func() {
+        fmt.Println(i) // captures variable i, not value
+    }
+}
+for _, f := range funcs {
+    f() // prints 3, 3, 3 — not 0, 1, 2!
+}
+// Fix: create a new variable inside the loop
+for i := 0; i < 3; i++ {
+    i := i // shadowing — creates a new 'i' for each iteration
+    funcs[i] = func() {
+        fmt.Println(i) // now captures the loop-local i
+    }
+}</pre>
+    Note: Starting from Go 1.22, the loop variable is redefined per iteration, fixing this classic gotcha. But it's still good to understand why it happens.
+</div>
+
+<!-- ==================== DEFER ==================== -->
+
+<h3>The <code>defer</code> Keyword</h3>
+
+<p>The <code>defer</code> keyword is Go's way of saying "I'll do this later — right before I leave." When you <code>defer</code> a function call, Go doesn't execute it immediately. Instead, it saves it and executes it just before the surrounding function returns. It's like leaving a sticky note on your desk that says "lock the door before you leave." No matter how you leave (normal exit, early return, or even a panic), the deferred call will execute.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Start")
+    defer fmt.Println("This is deferred")
+    fmt.Println("End")
+}
+</pre>
+
+<div class="output">
+Start
+End
+This is deferred
+</div>
+
+<p>"This is deferred" prints <em>last</em>, even though it appears second in the code. The <code>defer</code> keyword pushed it to the end of <code>main()</code>'s execution.</p>
+
+<h4>Multiple Defers — LIFO Order</h4>
+
+<p>When you have multiple <code>defer</code> statements, they execute in <strong>Last In, First Out (LIFO)</strong> order — like a stack of plates. The last one deferred is the first one executed:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Counting:")
+    for i := 1; i <= 5; i++ {
+        defer fmt.Println(i)
+    }
+    fmt.Println("Done counting, now unwinding defers:")
+}
+</pre>
+
+<div class="output">
+Counting:
+Done counting, now unwinding defers:
+5
+4
+3
+2
+1
+</div>
+
+<p>The defers unwind in reverse order: 5, 4, 3, 2, 1. Think of stacking books — the last book placed on top is the first one you pick up.</p>
+
+<h4>Common Uses of Defer</h4>
+
+<p>The most common use of <code>defer</code> is for cleanup operations — closing files, releasing resources, and the like:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func readFile(filename string) {
+    file, err := os.Open(filename)
+    if err != nil {
+        fmt.Println("Error opening file:", err)
+        return
+    }
+    defer file.Close() // will run when readFile returns
+
+    // ... read from file ...
+    fmt.Println("Reading from", filename)
+    // No matter how we exit this function, the file gets closed!
+}
+
+func main() {
+    readFile("test.txt")
+}
+</pre>
+
+<p>By placing <code>defer file.Close()</code> immediately after opening the file, you guarantee the file will be closed no matter what happens next — whether you return normally, hit an error, or even if a panic occurs. It pairs the open and close operations visually in the code, making it obvious that the resource is managed correctly.</p>
+
+<div class="note">
+    <strong>Defer arguments are evaluated immediately.</strong> The arguments to a deferred function are evaluated when the <code>defer</code> statement is reached, not when the deferred function actually runs:
+    <pre>
+x := 10
+defer fmt.Println("Deferred x:", x) // x is evaluated NOW as 10
+x = 20
+fmt.Println("Current x:", x)
+// Output:
+// Current x: 20
+// Deferred x: 10</pre>
+    The deferred call captured <code>x</code> as 10 — the value at the time <code>defer</code> was called.
+</div>
+
+<div class="trap">
+    <strong>Defer inside loops — be careful!</strong> Deferring inside a loop can lead to resource leaks because the deferred calls don't execute until the <em>enclosing function</em> returns, not when the loop iteration ends:
+    <pre>
+// BAD: All files stay open until the function returns
+for _, filename := range files {
+    f, err := os.Open(filename)
+    if err != nil { continue }
+    defer f.Close() // won't close until function exits!
+    // process file...
+}
+
+// GOOD: Wrap in a function so defer runs each iteration
+for _, filename := range files {
+    func() {
+        f, err := os.Open(filename)
+        if err != nil { return }
+        defer f.Close() // closes when this anonymous func returns
+        // process file...
+    }()
+}</pre>
+    If you're processing 10,000 files in a loop with <code>defer</code>, all 10,000 files stay open until the function ends. That's a guaranteed "too many open files" error. The fix: wrap the body in an anonymous function so <code>defer</code> executes per iteration.
+</div>
+
+<!-- ==================== RECURSION ==================== -->
+
+<h3>Recursion</h3>
+
+<p>A function that calls itself is called a <strong>recursive function</strong>. It's like standing between two mirrors — the reflection goes on and on and on. Except in programming, we need it to stop at some point (otherwise your program crashes). That stopping point is called the <strong>base case</strong>.</p>
+
+<p>Every recursive function has two essential parts:</p>
+<ol>
+    <li><strong>Base case:</strong> The condition that stops the recursion. Without it, your function calls itself forever, the call stack overflows, and Go panics with a "stack overflow" (the error, not the website).</li>
+    <li><strong>Recursive case:</strong> The function calls itself with a "smaller" version of the problem, inching closer to the base case.</li>
+</ol>
+
+<h4>Factorial</h4>
+
+<p>The classic example — calculating n! (n factorial):</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func factorial(n int) int {
+    if n == 0 || n == 1 { // base case
+        return 1
+    }
+    return n * factorial(n-1) // recursive case
+}
+
+func main() {
+    for i := 0; i <= 10; i++ {
+        fmt.Printf("%2d! = %d\n", i, factorial(i))
+    }
+}
+</pre>
+
+<div class="output">
+ 0! = 1
+ 1! = 1
+ 2! = 2
+ 3! = 6
+ 4! = 24
+ 5! = 120
+ 6! = 720
+ 7! = 5040
+ 8! = 40320
+ 9! = 362880
+10! = 3628800
+</div>
+
+<p>Here's how <code>factorial(4)</code> unfolds — the call stack in action:</p>
+
+<pre>
+factorial(4)
+  → 4 * factorial(3)
+       → 3 * factorial(2)
+            → 2 * factorial(1)
+                 → returns 1        (base case!)
+            → returns 2 * 1 = 2
+       → returns 3 * 2 = 6
+  → returns 4 * 6 = 24
+</pre>
+
+<h4>Fibonacci</h4>
+
+<pre>
+package main
+
+import "fmt"
+
+func fibonacci(n int) int {
+    if n <= 0 {
+        return 0
+    }
+    if n == 1 {
+        return 1
+    }
+    return fibonacci(n-1) + fibonacci(n-2)
+}
+
+func main() {
+    fmt.Print("Fibonacci sequence: ")
+    for i := 0; i < 12; i++ {
+        fmt.Print(fibonacci(i), " ")
+    }
+    fmt.Println()
+}
+</pre>
+
+<div class="output">
+Fibonacci sequence: 0 1 1 2 3 5 8 13 21 34 55 89
+</div>
+
+<div class="trap">
+    <strong>Naive Fibonacci is terribly slow!</strong> The recursive Fibonacci above has exponential time complexity — O(2ⁿ). <code>fibonacci(40)</code> makes over a <em>billion</em> function calls! For real use, you'd employ memoization or just use an iterative approach. The recursive version above is for learning purposes only.
+</div>
+
+<h4>Tower of Hanoi</h4>
+
+<p>The Tower of Hanoi is a classic recursion puzzle. You have three pegs and n disks of decreasing size. Move all disks from peg A to peg C, one at a time, never placing a larger disk on a smaller one:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func hanoi(n int, from, to, aux string) {
+    if n == 1 {
+        fmt.Printf("Move disk 1 from %s to %s\n", from, to)
+        return
+    }
+    hanoi(n-1, from, aux, to)
+    fmt.Printf("Move disk %d from %s to %s\n", n, from, to)
+    hanoi(n-1, aux, to, from)
+}
+
+func main() {
+    fmt.Println("Tower of Hanoi with 3 disks:")
+    hanoi(3, "A", "C", "B")
+}
+</pre>
+
+<div class="output">
+Tower of Hanoi with 3 disks:
+Move disk 1 from A to C
+Move disk 2 from A to B
+Move disk 1 from C to B
+Move disk 3 from A to C
+Move disk 1 from B to A
+Move disk 2 from B to C
+Move disk 1 from A to C
+</div>
+
+<h4>Recursion vs Iteration</h4>
+
+<p>Every recursive solution can be rewritten as an iterative one (using loops). So when should you use recursion?</p>
+
+<ul>
+    <li><strong>Use recursion</strong> when the problem is naturally recursive (tree traversal, divide-and-conquer algorithms, Tower of Hanoi). The recursive solution is often much cleaner and easier to understand.</li>
+    <li><strong>Use iteration</strong> when performance matters or the recursive depth could be very large. Go does not have tail-call optimization, so deep recursion will cause stack overflow. An iterative Fibonacci with a loop is vastly faster than the recursive one.</li>
+</ul>
+
+<div class="note">
+    <strong>Go doesn't optimize tail calls.</strong> In some languages (like Scheme), a function that calls itself as its very last operation can be optimized by the compiler to use constant stack space. Go does <em>not</em> do this. Every recursive call in Go adds a new frame to the call stack, so very deep recursion (millions of levels) will crash your program.
+</div>
+
+<!-- ==================== THE INIT FUNCTION ==================== -->
+
+<h3>The <code>init()</code> Function</h3>
+
+<p>Go has a special function called <code>init()</code> that runs automatically before <code>main()</code>. You don't call it — Go calls it for you. It's like the crew that sets up the stage before the main actor (main function) walks on. Think of it as the "get everything ready" function.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+var appName string
+
+func init() {
+    fmt.Println("init() is running... setting things up!")
+    appName = "no-mind"
+}
+
+func main() {
+    fmt.Println("main() is running!")
+    fmt.Println("App name:", appName)
+}
+</pre>
+
+<div class="output">
+init() is running... setting things up!
+main() is running!
+App name: no-mind
+</div>
+
+<p><code>init()</code> ran first, set up <code>appName</code>, and then <code>main()</code> took over. You never called <code>init()</code> explicitly — Go did it automatically.</p>
+
+<h4>Multiple <code>init()</code> Functions</h4>
+
+<p>Here's something wild: you can have <strong>multiple <code>init()</code> functions in the same file</strong>, and even across multiple files in the same package! They all run, in the order they appear in the source file:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func init() {
+    fmt.Println("First init()")
+}
+
+func init() {
+    fmt.Println("Second init()")
+}
+
+func init() {
+    fmt.Println("Third init()")
+}
+
+func main() {
+    fmt.Println("main()")
+}
+</pre>
+
+<div class="output">
+First init()
+Second init()
+Third init()
+main()
+</div>
+
+<p>The execution order in a Go program is:</p>
+<ol>
+    <li>Package-level variables are initialized</li>
+    <li>All <code>init()</code> functions in the package run (in source file order)</li>
+    <li><code>main()</code> runs</li>
+</ol>
+
+<div class="tip">
+    <strong>Good uses for <code>init()</code>:</strong> Setting up database connections, loading configuration, registering drivers (like <code>database/sql</code> drivers), validating configuration, initializing package-level data structures that can't be set with simple declarations.
+</div>
+
+<div class="trap">
+    <strong>Don't overuse <code>init()</code>.</strong> Because <code>init()</code> runs implicitly, it makes your code harder to test and reason about. If <code>init()</code> fails, your program crashes before <code>main()</code> even starts, often with cryptic errors. Prefer explicit initialization functions that can return errors. Use <code>init()</code> sparingly and only for truly essential setup.
+</div>
+
+<!-- ==================== FIRST CLASS CITIZENS ==================== -->
+
+<h3>Functions as First-Class Citizens</h3>
+
+<p>In Go, functions are <em>first-class citizens</em>. That means you can treat them like any other value — assign them to variables, pass them as arguments to other functions, and return them from functions. It's like functions have the same rights as integers and strings. No discrimination!</p>
+
+<p>We already saw functions assigned to variables (in the anonymous functions section). Let's explore passing functions as arguments:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func applyOperation(a, b int, op func(int, int) int) int {
+    return op(a, b)
+}
+
+func main() {
+    add := func(a, b int) int { return a + b }
+    subtract := func(a, b int) int { return a - b }
+    multiply := func(a, b int) int { return a * b }
+
+    fmt.Println("10 + 3 =", applyOperation(10, 3, add))
+    fmt.Println("10 - 3 =", applyOperation(10, 3, subtract))
+    fmt.Println("10 * 3 =", applyOperation(10, 3, multiply))
+}
+</pre>
+
+<div class="output">
+10 + 3 = 13
+10 - 3 = 7
+10 * 3 = 30
+</div>
+
+<p><code>applyOperation</code> takes a function as its third argument. It doesn't know or care <em>what</em> the function does — it just calls it. This is incredibly powerful for writing generic, reusable code.</p>
+
+<h4>Function Types</h4>
+
+<p>You can define a named type for a function signature to make your code cleaner:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+// Define a function type
+type transformer func(string) string
+
+func apply(s string, transforms ...transformer) string {
+    result := s
+    for _, t := range transforms {
+        result = t(result)
+    }
+    return result
+}
+
+func main() {
+    shout := func(s string) string { return strings.ToUpper(s) }
+    addExclaim := func(s string) string { return s + "!!!" }
+    addEmoji := func(s string) string { return "🚀 " + s }
+
+    result := apply("hello world", shout, addExclaim, addEmoji)
+    fmt.Println(result)
+}
+</pre>
+
+<div class="output">
+🚀 HELLO WORLD!!!
+</div>
+
+<h4>Returning Functions</h4>
+
+<p>Functions can also return other functions (we saw this with closures, but let's make it explicit):</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func makeGreeter(language string) func(string) string {
+    switch language {
+    case "english":
+        return func(name string) string {
+            return "Hello, " + name + "!"
+        }
+    case "spanish":
+        return func(name string) string {
+            return "¡Hola, " + name + "!"
+        }
+    case "hindi":
+        return func(name string) string {
+            return "Namaste, " + name + "!"
+        }
+    default:
+        return func(name string) string {
+            return "Hey, " + name + "!"
+        }
+    }
+}
+
+func main() {
+    greetEnglish := makeGreeter("english")
+    greetSpanish := makeGreeter("spanish")
+    greetHindi := makeGreeter("hindi")
+
+    fmt.Println(greetEnglish("Alice"))
+    fmt.Println(greetSpanish("Carlos"))
+    fmt.Println(greetHindi("Arjun"))
+}
+</pre>
+
+<div class="output">
+Hello, Alice!
+¡Hola, Carlos!
+Namaste, Arjun!
+</div>
+
+<div class="tip">
+    <strong>This pattern is everywhere in Go.</strong> HTTP middleware, sort comparators, option functions, event handlers — Go's standard library and ecosystem heavily use functions as first-class citizens. Master this concept and you'll feel right at home in any Go codebase.
+</div>
+
+<!-- ==================== SUMMARY ==================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>A <strong>function</strong> is a self-contained block of code that performs a specific task. Every Go program starts with <code>main()</code>.</li>
+        <li>Functions promote <strong>code reuse</strong>, readability, easier debugging, and team collaboration.</li>
+        <li>Go function syntax: <code>func name(params) returnType { body }</code>. Consecutive same-type parameters can share the type declaration.</li>
+        <li>Go uses <strong>pass by value</strong> — functions receive copies of arguments. Modifications inside a function don't affect the original (except for slices, maps, and channels which contain internal pointers).</li>
+        <li>Functions can return <strong>multiple values</strong>, enabling Go's idiomatic <code>(result, error)</code> pattern. Use the blank identifier <code>_</code> to discard unwanted return values.</li>
+        <li><strong>Named return values</strong> act as pre-declared variables and enable naked returns. Best for short functions; avoid naked returns in long functions.</li>
+        <li><strong>Variadic functions</strong> accept any number of arguments using <code>...type</code>. The variadic parameter must be last. Pass slices with <code>slice...</code>.</li>
+        <li><strong>Anonymous functions</strong> have no name and can be immediately invoked or assigned to variables. Perfect for short, one-off operations.</li>
+        <li><strong>Closures</strong> capture variables from their enclosing scope. Each closure instance gets its own copy of the captured environment.</li>
+        <li><strong><code>defer</code></strong> schedules a function call to run when the surrounding function returns. Multiple defers execute in LIFO (last-in, first-out) order. Ideal for cleanup operations like closing files.</li>
+        <li><strong>Recursion</strong> is when a function calls itself. Every recursive function needs a base case to prevent infinite recursion. Go does not optimize tail calls.</li>
+        <li>The <strong><code>init()</code></strong> function runs automatically before <code>main()</code>. Multiple <code>init()</code> functions are allowed per file and per package. Use sparingly.</li>
+        <li>Functions in Go are <strong>first-class citizens</strong> — they can be assigned to variables, passed as arguments, and returned from other functions.</li>
+    </ul>
+</div>
+
+<!-- ==================== EXERCISES ==================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is the difference between a parameter and an argument? Illustrate with an example.</li>
+        <li>Explain pass-by-value in Go. Does Go support pass-by-reference? How can you achieve the effect of pass-by-reference?</li>
+        <li>What is the purpose of the blank identifier <code>_</code> in the context of multiple return values? Give two examples.</li>
+        <li>What are named return values? What is a "naked return"? When should you use named returns and when should you avoid them?</li>
+        <li>Explain how variadic functions work in Go. Can you have more than one variadic parameter in a function? Why or why not?</li>
+        <li>What is a closure? How does it differ from a regular anonymous function? Explain with a code example.</li>
+        <li>In what order do multiple <code>defer</code> statements execute? Why is this order important for resource cleanup?</li>
+        <li>What is the <code>init()</code> function? Can a single file have more than one <code>init()</code> function? In what order are <code>init()</code> functions executed relative to <code>main()</code>?</li>
+        <li>Explain what it means for functions to be "first-class citizens" in Go. List three things you can do with functions that demonstrate this property.</li>
+        <li>What is the difference between recursion and iteration? Give one advantage and one disadvantage of each approach.</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+    <p>Each of the following Go programs has one or more errors. Identify them and explain how to fix them.</p>
+
+    <p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func greet(name string, age int) {
+    fmt.Printf("%s is %d years old\n", name, age)
+}
+
+func main() {
+    greet("Alice")
+}
+</pre>
+
+    <p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func add(a, b int) int {
+    return a + b
+}
+
+func main() {
+    result := add(3, 4, 5)
+    fmt.Println(result)
+}
+</pre>
+
+    <p><strong>3.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func swap(a, b int) {
+    a, b = b, a
+}
+
+func main() {
+    x, y := 10, 20
+    swap(x, y)
+    fmt.Println(x, y) // expects 20 10
+}
+</pre>
+
+    <p><strong>4.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func divide(a, b int) (int, error) {
+    if b == 0 {
+        return fmt.Errorf("cannot divide by zero")
+    }
+    return a / b, nil
+}
+
+func main() {
+    result, err := divide(10, 0)
+    fmt.Println(result, err)
+}
+</pre>
+
+    <p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func sum(nums ...int) int {
+    total := 0
+    for _, n := range nums {
+        total += n
+    }
+    return total
+}
+
+func main() {
+    numbers := []int{1, 2, 3}
+    fmt.Println(sum(numbers))
+}
+</pre>
+
+    <p><strong>6.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    defer fmt.Println("world")
+    defer fmt.Println("beautiful")
+    defer fmt.Println("hello")
+}
+// Expected output: hello beautiful world
+// What actually happens?
+</pre>
+
+    <p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func factorial(n int) int {
+    return n * factorial(n-1)
+}
+
+func main() {
+    fmt.Println(factorial(5))
+}
+</pre>
+
+    <p><strong>8.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func init(message string) {
+    fmt.Println(message)
+}
+
+func main() {
+    init("Hello!")
+}
+</pre>
+
+    <h4>[C] Predict the Output</h4>
+    <p>What will each of the following programs print? Work through them by hand before running them.</p>
+
+    <p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func modify(s string) string {
+    s = "changed"
+    return s
+}
+
+func main() {
+    msg := "original"
+    modify(msg)
+    fmt.Println(msg)
+}
+</pre>
+
+    <p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 10
+    defer fmt.Println("deferred:", x)
+    x = 20
+    fmt.Println("current:", x)
+}
+</pre>
+
+    <p><strong>3.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    for i := 0; i < 3; i++ {
+        defer fmt.Print(i, " ")
+    }
+}
+</pre>
+
+    <p><strong>4.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func outer() func() int {
+    count := 0
+    return func() int {
+        count++
+        return count
+    }
+}
+
+func main() {
+    a := outer()
+    b := outer()
+    fmt.Println(a(), a(), a())
+    fmt.Println(b(), b())
+}
+</pre>
+
+    <p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func foo() (result int) {
+    defer func() {
+        result++
+    }()
+    return 10
+}
+
+func main() {
+    fmt.Println(foo())
+}
+</pre>
+
+    <p><strong>6.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+var x int
+
+func init() {
+    x = 10
+    fmt.Println("init:", x)
+}
+
+func main() {
+    x = x + 5
+    fmt.Println("main:", x)
+}
+</pre>
+
+    <p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func double(n int) int {
+    return n * 2
+}
+
+func triple(n int) int {
+    return n * 3
+}
+
+func apply(f func(int) int, val int) int {
+    return f(val)
+}
+
+func main() {
+    fmt.Println(apply(double, 5))
+    fmt.Println(apply(triple, 5))
+}
+</pre>
+
+    <p><strong>8.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    funcs := []func(){}
+    for i := 0; i < 4; i++ {
+        i := i
+        funcs = append(funcs, func() {
+            fmt.Print(i, " ")
+        })
+    }
+    for _, f := range funcs {
+        f()
+    }
+}
+</pre>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Write a function <code>power(base, exp int) int</code> that calculates <code>base</code> raised to the power <code>exp</code> using a loop (not <code>math.Pow</code>).</li>
+        <li>Write a function <code>isPrime(n int) bool</code> that returns <code>true</code> if <code>n</code> is a prime number. Use it to print all primes between 1 and 100.</li>
+        <li>Write a recursive function <code>gcd(a, b int) int</code> that computes the Greatest Common Divisor of two integers using Euclid's algorithm.</li>
+        <li>Write a function <code>reverse(s string) string</code> that reverses a string. Handle Unicode correctly using <code>[]rune</code>.</li>
+        <li>Write a function <code>minMax(numbers ...int) (int, int)</code> that takes a variadic list of integers and returns the minimum and maximum values.</li>
+        <li>Write a calculator program that uses a <code>map[string]func(float64, float64) float64</code> to map operators (<code>"+", "-", "*", "/"</code>) to functions. The user enters an expression like <code>10 + 5</code>, and the program computes the result.</li>
+        <li>Write a function <code>makeMultiplier(factor int) func(int) int</code> that returns a closure. The closure should multiply its argument by <code>factor</code>. Create <code>double</code> and <code>triple</code> multipliers and demonstrate them.</li>
+        <li>Write a function <code>fibonacci(n int) int</code> using memoization (store previously computed results in a map) to avoid redundant calculations. Compare performance with the naive recursive version for n=40.</li>
+        <li>Write a program that uses <code>defer</code> to measure the execution time of a function. Create a function <code>timer(name string) func()</code> that records the start time and returns a function that prints the elapsed time. Use it as <code>defer timer("myFunc")()</code>.</li>
+        <li>Write a function <code>compose(f, g func(int) int) func(int) int</code> that returns a new function which applies <code>f</code> after <code>g</code>: <code>compose(f, g)(x) = f(g(x))</code>. Test it by composing a doubler and an incrementer.</li>
+        <li>Write a recursive function to calculate the sum of digits of a positive integer. For example, <code>sumDigits(1234)</code> should return <code>10</code>.</li>
+        <li>Write a function <code>filter(nums []int, predicate func(int) bool) []int</code> that returns a new slice containing only elements for which <code>predicate</code> returns <code>true</code>. Use it to filter even numbers, numbers greater than 10, and prime numbers from a slice.</li>
+        <li>Write a program that demonstrates the <strong>decorator pattern</strong> using functions: create a <code>withLogging</code> wrapper that takes a <code>func(int, int) int</code> and returns a new function that prints the inputs and output every time it's called.</li>
+        <li>Write a program with three <code>init()</code> functions in the same file. Each <code>init()</code> should append a message to a package-level string slice. In <code>main()</code>, print the slice to verify the order of execution.</li>
+    </ol>
+</div>
+
+<div class="chapter-nav">
+    <a href="chapter4.html">← Chapter 4: The Case Control Structure</a>
+    <a href="chapter6.html">Chapter 6 →</a>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

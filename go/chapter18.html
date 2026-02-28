@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 18: Concurrency Patterns — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 18</span>
+    <h2>Concurrency Patterns</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Race Conditions</li>
+        <li>sync.Mutex</li>
+        <li>sync.RWMutex</li>
+        <li>sync.Once</li>
+        <li>sync.Pool</li>
+        <li>Atomic Operations</li>
+        <li>Worker Pool Pattern</li>
+        <li>Pipeline Pattern</li>
+        <li>Fan-Out, Fan-In</li>
+        <li>The context Package</li>
+        <li>Rate Limiting</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- RACE CONDITIONS                -->
+<!-- ============================== -->
+
+<h3>Race Conditions</h3>
+
+<p><span class="drop-cap">I</span>magine you and your spouse both walk up to different ATMs at the same bank, at the exact same time, and both try to withdraw ₹5,000 from a joint account that has ₹7,000. You check the balance — ₹7,000, plenty! Your spouse checks the balance — ₹7,000, plenty! You both withdraw. The bank just handed out ₹10,000 from a ₹7,000 account. Congratulations, you've discovered a <strong>race condition</strong> — and the bank's software engineer just discovered unemployment.</p>
+
+<p>A <strong>data race</strong> occurs when two or more goroutines access the same variable concurrently, and at least one of them writes to it. The result is unpredictable — it depends on which goroutine runs first, how the OS schedules them, the phase of the moon, and whether Mercury is in retrograde. In other words, your program becomes a game of roulette.</p>
+
+<p>Let's see this horror in action:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    counter := 0
+    var wg sync.WaitGroup
+
+    for i := 0; i < 1000; i++ {
+        wg.Add(1)
+        go func() {
+            defer wg.Done()
+            counter++  // DATA RACE! Multiple goroutines read-modify-write
+        }()
+    }
+
+    wg.Wait()
+    fmt.Println("Counter:", counter)
+}
+</pre>
+
+<div class="output">
+Counter: 947
+</div>
+
+<p>You expected 1000, didn't you? Run it again and you might get 963, or 981, or on a lucky day, 1000. The problem is that <code>counter++</code> is not atomic — it's actually three operations: read the value, add one, write it back. Two goroutines can read the same value, both add one, and both write back the same result. One increment is lost forever, like socks in a dryer.</p>
+
+<div class="tip">
+    Go has a built-in race detector. Run your program with <code>go run -race main.go</code> and it will scream at you if it detects a data race. Use it in your tests too: <code>go test -race ./...</code>. This is not optional — it's mandatory in any serious Go project. The race detector has saved more careers than LinkedIn.
+</div>
+
+<p>When you run the above program with <code>go run -race main.go</code>, you'll see something like:</p>
+
+<pre>
+==================
+WARNING: DATA RACE
+Read at 0x00c0000b4010 by goroutine 7:
+  main.main.func1()
+      /tmp/main.go:14 +0x3e
+
+Previous write at 0x00c0000b4010 by goroutine 6:
+  main.main.func1()
+      /tmp/main.go:14 +0x54
+
+Goroutine 7 (running) created at:
+  main.main()
+      /tmp/main.go:12 +0x6e
+==================
+</pre>
+
+<p>The race detector tells you exactly which goroutines are fighting, where they're fighting, and who started the fight (who created them). It's like having a security camera for your goroutines. Now let's learn how to stop the fighting.</p>
+
+<!-- ============================== -->
+<!-- SYNC.MUTEX                     -->
+<!-- ============================== -->
+
+<h3>sync.Mutex</h3>
+
+<p><span class="drop-cap">A</span> <code>sync.Mutex</code> is the bouncer at the nightclub of shared data. Only one goroutine gets in at a time. Everyone else waits in line. The word "mutex" stands for <strong>mut</strong>ual <strong>ex</strong>clusion — at any given moment, exactly one goroutine is allowed to execute the critical section of code.</p>
+
+<p>A Mutex has two methods: <code>Lock()</code> and <code>Unlock()</code>. When a goroutine calls <code>Lock()</code>, it acquires the lock. If another goroutine already holds the lock, the calling goroutine blocks — it just sits there patiently, like a polite Brit in a queue — until the lock is released.</p>
+
+<p>Let's fix our broken counter:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    counter := 0
+    var mu sync.Mutex
+    var wg sync.WaitGroup
+
+    for i := 0; i < 1000; i++ {
+        wg.Add(1)
+        go func() {
+            defer wg.Done()
+            mu.Lock()
+            counter++
+            mu.Unlock()
+        }()
+    }
+
+    wg.Wait()
+    fmt.Println("Counter:", counter)
+}
+</pre>
+
+<div class="output">
+Counter: 1000
+</div>
+
+<p>Every single time. No more lost increments. The mutex ensures that only one goroutine executes <code>counter++</code> at a time. Problem solved.</p>
+
+<div class="trap">
+    <strong>Always use <code>defer mu.Unlock()</code></strong> instead of calling <code>mu.Unlock()</code> manually. If the code between <code>Lock()</code> and <code>Unlock()</code> panics, a manual <code>Unlock()</code> call never executes — and your mutex stays locked forever. Every other goroutine waiting for that lock will hang until the heat death of the universe. With <code>defer</code>, the unlock happens no matter what.
+</div>
+
+<p>Here's the proper pattern:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+type SafeCounter struct {
+    mu    sync.Mutex
+    count map[string]int
+}
+
+func NewSafeCounter() *SafeCounter {
+    return &SafeCounter{count: make(map[string]int)}
+}
+
+func (c *SafeCounter) Increment(key string) {
+    c.mu.Lock()
+    defer c.mu.Unlock()  // ALWAYS defer the unlock
+    c.count[key]++
+}
+
+func (c *SafeCounter) Get(key string) int {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    return c.count[key]
+}
+
+func main() {
+    sc := NewSafeCounter()
+    var wg sync.WaitGroup
+
+    // 100 goroutines incrementing "hits" 100 times each
+    for i := 0; i < 100; i++ {
+        wg.Add(1)
+        go func() {
+            defer wg.Done()
+            for j := 0; j < 100; j++ {
+                sc.Increment("hits")
+            }
+        }()
+    }
+
+    wg.Wait()
+    fmt.Println("Total hits:", sc.Get("hits"))
+}
+</pre>
+
+<div class="output">
+Total hits: 10000
+</div>
+
+<p>Notice how the mutex is embedded right in the struct alongside the data it protects. This is idiomatic Go — keep the lock close to the data. The mutex and the map are roommates, not pen pals.</p>
+
+<div class="note">
+    A <code>sync.Mutex</code> must <strong>never</strong> be copied. If you pass a struct containing a mutex to a function, pass it by pointer. If you copy a locked mutex, both copies think they hold the lock, and chaos ensues. Go vet will warn you: <code>go vet ./...</code>
+</div>
+
+<!-- ============================== -->
+<!-- SYNC.RWMUTEX                   -->
+<!-- ============================== -->
+
+<h3>sync.RWMutex</h3>
+
+<p><span class="drop-cap">H</span>ere's the thing about a regular <code>Mutex</code> — it's a bit of a control freak. Whether you want to read or write, everyone has to wait in the same line. But in many real-world scenarios, you have lots of readers and very few writers. Think of a scoreboard at a cricket match: thousands of spectators reading the score, but only one person (the scorer) updating it. Making all the spectators wait in a single-file line just to <em>look</em> at the board would be absurd.</p>
+
+<p>Enter <code>sync.RWMutex</code> — the reader-writer lock. It has four methods:</p>
+
+<ul>
+    <li><code>RLock()</code> / <code>RUnlock()</code> — for readers. Multiple goroutines can hold a read lock simultaneously.</li>
+    <li><code>Lock()</code> / <code>Unlock()</code> — for writers. A write lock is exclusive — no readers or writers allowed while it's held.</li>
+</ul>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+    "time"
+)
+
+type ScoreBoard struct {
+    mu     sync.RWMutex
+    scores map[string]int
+}
+
+func NewScoreBoard() *ScoreBoard {
+    return &ScoreBoard{scores: make(map[string]int)}
+}
+
+func (sb *ScoreBoard) Read(team string) int {
+    sb.mu.RLock()          // Multiple readers allowed
+    defer sb.mu.RUnlock()
+    return sb.scores[team]
+}
+
+func (sb *ScoreBoard) Update(team string, score int) {
+    sb.mu.Lock()           // Exclusive write access
+    defer sb.mu.Unlock()
+    sb.scores[team] = score
+}
+
+func main() {
+    sb := NewScoreBoard()
+    sb.Update("India", 0)
+    sb.Update("Australia", 0)
+
+    var wg sync.WaitGroup
+
+    // One writer goroutine — the scorer
+    wg.Add(1)
+    go func() {
+        defer wg.Done()
+        for i := 1; i <= 5; i++ {
+            sb.Update("India", i*50)
+            time.Sleep(10 * time.Millisecond)
+        }
+    }()
+
+    // Ten reader goroutines — the spectators
+    for i := 0; i < 10; i++ {
+        wg.Add(1)
+        go func(id int) {
+            defer wg.Done()
+            for j := 0; j < 3; j++ {
+                score := sb.Read("India")
+                fmt.Printf("Spectator %d sees India: %d\n", id, score)
+                time.Sleep(5 * time.Millisecond)
+            }
+        }(i)
+    }
+
+    wg.Wait()
+    fmt.Println("Final score - India:", sb.Read("India"))
+}
+</pre>
+
+<div class="output">
+Spectator 0 sees India: 0
+Spectator 3 sees India: 50
+Spectator 7 sees India: 50
+Spectator 1 sees India: 50
+...
+Final score - India: 250
+</div>
+
+<p>All ten spectators can read simultaneously, only blocking when the scorer is actively updating. This gives dramatically better performance than a plain <code>Mutex</code> in read-heavy workloads. For a web application serving cached data, the difference can be night and day.</p>
+
+<div class="tip">
+    <strong>When to use <code>RWMutex</code> vs <code>Mutex</code>:</strong> Use <code>RWMutex</code> when reads vastly outnumber writes (e.g., configuration caches, lookup tables, leaderboards). If reads and writes are roughly equal, a plain <code>Mutex</code> is simpler and the overhead of <code>RWMutex</code> isn't worth it.
+</div>
+
+<!-- ============================== -->
+<!-- SYNC.ONCE                      -->
+<!-- ============================== -->
+
+<h3>sync.Once</h3>
+
+<p><span class="drop-cap">S</span>ome things in life should only happen once: your first kiss, the Big Bang, and initializing a database connection in a concurrent program. <code>sync.Once</code> guarantees that a function is executed exactly once, no matter how many goroutines call it. It's the universe's way of saying, "I already did that."</p>
+
+<p>This is the classic <strong>singleton pattern</strong> — you want one and only one instance of something, initialized lazily (on first use) and safely (even if fifty goroutines all try to initialize it at the same time).</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+type Database struct {
+    Name string
+}
+
+var (
+    dbInstance *Database
+    dbOnce     sync.Once
+)
+
+func GetDB() *Database {
+    dbOnce.Do(func() {
+        fmt.Println("Connecting to database... (this only prints once)")
+        dbInstance = &Database{Name: "ProductionDB"}
+    })
+    return dbInstance
+}
+
+func main() {
+    var wg sync.WaitGroup
+
+    // 10 goroutines all trying to get the database connection
+    for i := 0; i < 10; i++ {
+        wg.Add(1)
+        go func(id int) {
+            defer wg.Done()
+            db := GetDB()
+            fmt.Printf("Goroutine %d got: %s\n", id, db.Name)
+        }(i)
+    }
+
+    wg.Wait()
+}
+</pre>
+
+<div class="output">
+Connecting to database... (this only prints once)
+Goroutine 0 got: ProductionDB
+Goroutine 5 got: ProductionDB
+Goroutine 3 got: ProductionDB
+Goroutine 1 got: ProductionDB
+Goroutine 2 got: ProductionDB
+Goroutine 9 got: ProductionDB
+Goroutine 7 got: ProductionDB
+Goroutine 4 got: ProductionDB
+Goroutine 8 got: ProductionDB
+Goroutine 6 got: ProductionDB
+</div>
+
+<p>"Connecting to database..." prints exactly once, even though ten goroutines called <code>GetDB()</code>. The first goroutine to arrive does the initialization. All others wait for it to finish and then proceed. No races, no double initialization, no wasted connections. It's beautifully simple.</p>
+
+<div class="trap">
+    <strong>Warning:</strong> <code>sync.Once</code> remembers that the function <em>was called</em>, not that it <em>succeeded</em>. If the function inside <code>Do</code> panics or returns an error, <code>Once</code> still considers the job done. It will never call the function again. If you need retry-on-failure behavior, you'll need a different pattern (or use <code>sync.OnceFunc</code> in Go 1.21+, which handles panics).
+</div>
+
+<!-- ============================== -->
+<!-- SYNC.POOL                      -->
+<!-- ============================== -->
+
+<h3>sync.Pool</h3>
+
+<p><span class="drop-cap">E</span>very time you create an object with <code>new</code> or a literal, Go allocates memory on the heap. The garbage collector eventually reclaims it. For most programs, this is fine. But if you're creating and discarding thousands of temporary objects per second — say, byte buffers for handling HTTP requests — the garbage collector starts sweating profusely. Your program pauses, your latency spikes, and your users write angry tweets.</p>
+
+<p><code>sync.Pool</code> is an object recycling bin. Instead of throwing objects away and making new ones, you return them to the pool when you're done and grab them back when you need them again. The GC has less work, your allocations drop, and everyone is happy.</p>
+
+<pre>
+package main
+
+import (
+    "bytes"
+    "fmt"
+    "sync"
+)
+
+var bufPool = sync.Pool{
+    New: func() interface{} {
+        fmt.Println("  (allocating new buffer)")
+        return new(bytes.Buffer)
+    },
+}
+
+func processRequest(id int) {
+    // Get a buffer from the pool (or create a new one)
+    buf := bufPool.Get().(*bytes.Buffer)
+    buf.Reset()  // IMPORTANT: always reset before use!
+
+    // Use the buffer
+    fmt.Fprintf(buf, "Processing request #%d", id)
+    fmt.Println(buf.String())
+
+    // Return the buffer to the pool for reuse
+    bufPool.Put(buf)
+}
+
+func main() {
+    for i := 1; i <= 5; i++ {
+        processRequest(i)
+    }
+}
+</pre>
+
+<div class="output">
+  (allocating new buffer)
+Processing request #1
+Processing request #2
+Processing request #3
+Processing request #4
+Processing request #5
+</div>
+
+<p>Notice that "allocating new buffer" only prints once! The first call creates a buffer. After that, the buffer is returned to the pool and reused for every subsequent request. Five requests, one allocation. In a real server handling millions of requests, this saves an enormous amount of GC pressure.</p>
+
+<div class="note">
+    <strong>Important rules for <code>sync.Pool</code>:</strong>
+    <ul>
+        <li>Always <code>Reset()</code> or re-initialize objects retrieved from the pool — they may contain stale data from the previous user.</li>
+        <li>The pool can discard objects at any time (during GC). Don't rely on objects surviving — it's a cache, not storage.</li>
+        <li>The <code>New</code> function is called when the pool is empty. It must return the same type you <code>Get()</code> from the pool.</li>
+        <li>Don't pool tiny objects — the overhead of the pool itself exceeds the savings.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- ATOMIC OPERATIONS              -->
+<!-- ============================== -->
+
+<h3>Atomic Operations</h3>
+
+<p><span class="drop-cap">M</span>utexes are great, but they're like using a sledgehammer to hang a picture frame. For simple operations on single values — incrementing a counter, storing a flag, swapping a pointer — there's a much lighter tool: <strong>atomic operations</strong>.</p>
+
+<p>The <code>sync/atomic</code> package provides low-level atomic memory primitives. These operations are guaranteed to be indivisible — no other goroutine can see them half-done. There's no locking, no blocking, no queuing. The CPU handles atomicity at the hardware level using special instructions.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+    "sync/atomic"
+)
+
+func main() {
+    var counter int64
+    var wg sync.WaitGroup
+
+    for i := 0; i < 1000; i++ {
+        wg.Add(1)
+        go func() {
+            defer wg.Done()
+            atomic.AddInt64(&counter, 1)  // Atomic increment — no mutex needed
+        }()
+    }
+
+    wg.Wait()
+    fmt.Println("Counter:", atomic.LoadInt64(&counter))
+}
+</pre>
+
+<div class="output">
+Counter: 1000
+</div>
+
+<p>No mutex, no lock contention, and the counter is always exactly 1000. Here are the key atomic operations:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync/atomic"
+)
+
+func main() {
+    var val int64 = 10
+
+    // Add: atomically adds and returns new value
+    newVal := atomic.AddInt64(&val, 5)
+    fmt.Println("After Add(5):", newVal)  // 15
+
+    // Store: atomically sets a value
+    atomic.StoreInt64(&val, 42)
+    fmt.Println("After Store(42):", atomic.LoadInt64(&val))  // 42
+
+    // Load: atomically reads a value
+    current := atomic.LoadInt64(&val)
+    fmt.Println("Load:", current)  // 42
+
+    // CompareAndSwap: sets to new only if current equals old
+    // "If val is 42, change it to 100"
+    swapped := atomic.CompareAndSwapInt64(&val, 42, 100)
+    fmt.Println("CAS(42→100):", swapped, "val:", atomic.LoadInt64(&val))
+
+    // CAS fails if current value doesn't match
+    swapped = atomic.CompareAndSwapInt64(&val, 42, 200)
+    fmt.Println("CAS(42→200):", swapped, "val:", atomic.LoadInt64(&val))
+}
+</pre>
+
+<div class="output">
+After Add(5): 15
+After Store(42): 42
+Load: 42
+CAS(42→100): true val: 100
+CAS(42→200): false val: 100
+</div>
+
+<p><code>CompareAndSwap</code> (CAS) is the Swiss Army knife of lock-free programming. It says: "Only update if nobody else has changed the value since I last looked." This is the foundation of many concurrent data structures — lock-free queues, counters, and state machines all use CAS under the hood.</p>
+
+<div class="tip">
+    <strong>When to use atomic vs mutex:</strong>
+    <ul>
+        <li><strong>Use atomic</strong> for simple counters, flags, or single values where you need to do one operation (add, load, store, swap).</li>
+        <li><strong>Use mutex</strong> when you need to protect a group of operations (check-then-act, read-modify-write on complex structures, multiple related fields).</li>
+    </ul>
+    Rule of thumb: if you can't express the operation as a single atomic call, use a mutex.
+</div>
+
+<!-- ============================== -->
+<!-- WORKER POOL PATTERN            -->
+<!-- ============================== -->
+
+<h3>Worker Pool Pattern</h3>
+
+<p><span class="drop-cap">P</span>icture a restaurant kitchen. You don't hire one chef per order — that's insanity. You hire, say, five chefs, and they process orders as they come in from a shared queue. When one chef finishes a dish, they grab the next order. If all chefs are busy, new orders wait in the queue. This is the <strong>worker pool</strong> pattern, and it's one of the most useful concurrency patterns in all of programming.</p>
+
+<p>In Go, the "queue" is a channel, and each "chef" is a goroutine. You spin up a fixed number of workers, feed them jobs through a channel, and collect results from another channel.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "math/rand"
+    "sync"
+    "time"
+)
+
+type Job struct {
+    ID    int
+    Input int
+}
+
+type Result struct {
+    Job    Job
+    Output int
+}
+
+func worker(id int, jobs <-chan Job, results chan<- Result, wg *sync.WaitGroup) {
+    defer wg.Done()
+    for job := range jobs {
+        // Simulate work
+        duration := time.Duration(rand.Intn(100)) * time.Millisecond
+        time.Sleep(duration)
+        output := job.Input * job.Input  // compute square
+        fmt.Printf("Worker %d processed job %d (%dms)\n", id, job.ID, duration.Milliseconds())
+        results <- Result{Job: job, Output: output}
+    }
+}
+
+func main() {
+    const numWorkers = 3
+    const numJobs = 10
+
+    jobs := make(chan Job, numJobs)
+    results := make(chan Result, numJobs)
+
+    // Start workers
+    var wg sync.WaitGroup
+    for w := 1; w <= numWorkers; w++ {
+        wg.Add(1)
+        go worker(w, jobs, results, &wg)
+    }
+
+    // Send jobs
+    for j := 1; j <= numJobs; j++ {
+        jobs <- Job{ID: j, Input: j}
+    }
+    close(jobs)  // Signal no more jobs
+
+    // Close results channel after all workers finish
+    go func() {
+        wg.Wait()
+        close(results)
+    }()
+
+    // Collect results
+    for result := range results {
+        fmt.Printf("Job %d: %d² = %d\n", result.Job.ID, result.Job.Input, result.Output)
+    }
+}
+</pre>
+
+<div class="output">
+Worker 1 processed job 1 (23ms)
+Worker 3 processed job 3 (45ms)
+Worker 2 processed job 2 (67ms)
+Worker 1 processed job 4 (12ms)
+...
+Job 1: 1² = 1
+Job 3: 3² = 9
+Job 2: 2² = 4
+...
+</div>
+
+<p>Three workers process ten jobs. Each worker picks up the next available job when it finishes its current one. The work distributes automatically — fast jobs finish quickly, slow jobs take longer, but no worker sits idle while there's work to do.</p>
+
+<div class="note">
+    <strong>When to use a worker pool:</strong>
+    <ul>
+        <li>Processing items from a queue (messages, files, database rows)</li>
+        <li>Making API calls with bounded concurrency (don't DDoS your own service)</li>
+        <li>CPU-bound tasks where you want to limit parallelism to the number of CPU cores</li>
+        <li>I/O-bound tasks where you want more concurrency than CPUs but not unlimited</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- PIPELINE PATTERN               -->
+<!-- ============================== -->
+
+<h3>Pipeline Pattern</h3>
+
+<p><span class="drop-cap">T</span>hink of an assembly line in a car factory. Station 1 welds the chassis. Station 2 installs the engine. Station 3 paints the body. Each station does one thing, passes its output to the next station, and immediately starts working on the next car. No station waits for the entire car to be finished — they all work in parallel on different cars.</p>
+
+<p>In Go, a <strong>pipeline</strong> is a series of stages connected by channels. Each stage is a goroutine (or a group of goroutines) that receives values from an input channel, performs some operation, and sends the results to an output channel. The beauty is that all stages run concurrently — stage 2 processes item 1 while stage 1 is already working on item 2.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+// Stage 1: Generate numbers
+func generate(nums ...int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for _, n := range nums {
+            out <- n
+        }
+        close(out)
+    }()
+    return out
+}
+
+// Stage 2: Square each number
+func square(in <-chan int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for n := range in {
+            out <- n * n
+        }
+        close(out)
+    }()
+    return out
+}
+
+// Stage 3: Double each number
+func double(in <-chan int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for n := range in {
+            out <- n * 2
+        }
+        close(out)
+    }()
+    return out
+}
+
+func main() {
+    // Build the pipeline: generate → square → double → print
+    nums := generate(2, 3, 4, 5)
+    squared := square(nums)
+    doubled := double(squared)
+
+    // Consume the final output
+    for result := range doubled {
+        fmt.Println(result)
+    }
+}
+</pre>
+
+<div class="output">
+8
+18
+32
+50
+</div>
+
+<p>The numbers flow through the pipeline: 2 → 4 → 8, 3 → 9 → 18, 4 → 16 → 32, 5 → 25 → 50. Each stage is independent, testable, and composable. Want to add a filtering stage? Just plug it in. Want to remove doubling? Just take it out. Pipelines are like LEGO blocks for concurrency.</p>
+
+<p>Now let's add <strong>error handling</strong> to our pipeline, because in the real world, things break:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "math"
+)
+
+type Result struct {
+    Value int
+    Err   error
+}
+
+// Stage 1: Generate
+func generate(nums ...int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for _, n := range nums {
+            out <- n
+        }
+        close(out)
+    }()
+    return out
+}
+
+// Stage 2: Square root (can fail for negative numbers)
+func sqrtStage(in <-chan int) <-chan Result {
+    out := make(chan Result)
+    go func() {
+        for n := range in {
+            if n < 0 {
+                out <- Result{Err: fmt.Errorf("cannot sqrt negative: %d", n)}
+            } else {
+                out <- Result{Value: int(math.Sqrt(float64(n)))}
+            }
+        }
+        close(out)
+    }()
+    return out
+}
+
+func main() {
+    nums := generate(16, 25, -4, 49, 100)
+    results := sqrtStage(nums)
+
+    for r := range results {
+        if r.Err != nil {
+            fmt.Println("Error:", r.Err)
+        } else {
+            fmt.Println("Result:", r.Value)
+        }
+    }
+}
+</pre>
+
+<div class="output">
+Result: 4
+Result: 5
+Error: cannot sqrt negative: -4
+Result: 7
+Result: 10
+</div>
+
+<div class="tip">
+    The key pipeline rules: (1) each stage closes its output channel when done, (2) each stage keeps receiving from its input channel until it's closed, (3) errors flow through the pipeline as data, not panics. This makes pipelines robust, composable, and easy to reason about.
+</div>
+
+<!-- ============================== -->
+<!-- FAN-OUT, FAN-IN                -->
+<!-- ============================== -->
+
+<h3>Fan-Out, Fan-In</h3>
+
+<p><span class="drop-cap">S</span>ometimes one pipeline stage is a bottleneck. Imagine a pizza place where one person makes dough, one person adds toppings, and one person bakes. If adding toppings is slow, you hire two more topping-adders. Now three workers read orders from the same "needs toppings" queue, and all their finished pizzas go into the same oven queue. That's <strong>fan-out</strong> (multiple readers on one channel) and <strong>fan-in</strong> (merging multiple channels into one).</p>
+
+<p><strong>Fan-out:</strong> Multiple goroutines read from the same channel. Go channels are safe for concurrent reads — each value is received by exactly one goroutine.</p>
+
+<p><strong>Fan-in:</strong> A function reads from multiple input channels and merges them into a single output channel.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+    "time"
+)
+
+// Source: generates work items
+func generateWork(items ...string) <-chan string {
+    out := make(chan string)
+    go func() {
+        for _, item := range items {
+            out <- item
+        }
+        close(out)
+    }()
+    return out
+}
+
+// Worker: processes items (fan-out — multiple workers read from same channel)
+func process(id int, in <-chan string) <-chan string {
+    out := make(chan string)
+    go func() {
+        for item := range in {
+            time.Sleep(50 * time.Millisecond) // simulate work
+            out <- fmt.Sprintf("Worker %d processed: %s", id, item)
+        }
+        close(out)
+    }()
+    return out
+}
+
+// Fan-in: merge multiple channels into one
+func merge(channels ...<-chan string) <-chan string {
+    out := make(chan string)
+    var wg sync.WaitGroup
+
+    for _, ch := range channels {
+        wg.Add(1)
+        go func(c <-chan string) {
+            defer wg.Done()
+            for val := range c {
+                out <- val
+            }
+        }(ch)
+    }
+
+    go func() {
+        wg.Wait()
+        close(out)
+    }()
+
+    return out
+}
+
+func main() {
+    // Generate work
+    work := generateWork("A", "B", "C", "D", "E", "F", "G", "H")
+
+    // Fan-out: 3 workers reading from the same channel
+    w1 := process(1, work)
+    w2 := process(2, work)
+    w3 := process(3, work)
+
+    // Fan-in: merge all worker outputs
+    results := merge(w1, w2, w3)
+
+    // Collect results
+    for r := range results {
+        fmt.Println(r)
+    }
+}
+</pre>
+
+<div class="output">
+Worker 1 processed: A
+Worker 2 processed: B
+Worker 3 processed: C
+Worker 1 processed: D
+Worker 2 processed: E
+Worker 3 processed: F
+Worker 1 processed: G
+Worker 2 processed: H
+</div>
+
+<p>Eight items, three workers, all running concurrently. The work distributes automatically across the workers, and the <code>merge</code> function funnels all results back into a single stream. This pattern is incredibly powerful for parallelizing expensive stages of a pipeline — image processing, API calls, database queries, or any stage where latency is the bottleneck.</p>
+
+<div class="note">
+    The <code>merge</code> function is a general-purpose utility. It takes any number of channels and combines them. You'll use this pattern so often that it's worth keeping in a utility package. Note how it uses a <code>WaitGroup</code> internally to know when all input channels are drained before closing the output.
+</div>
+
+<!-- ============================== -->
+<!-- THE CONTEXT PACKAGE            -->
+<!-- ============================== -->
+
+<h3>The context Package</h3>
+
+<p><span class="drop-cap">Y</span>ou send a goroutine off to fetch data from an API. Ten seconds later, the user navigates away and no longer needs the result. But the goroutine is still running, still waiting for a response that nobody cares about, wasting memory, connections, and CPU. It's like sending someone to the store for milk after you've already left the house — they'll come back to an empty home, confused and holding milk that nobody wants.</p>
+
+<p>The <code>context</code> package solves this by providing a way to propagate <strong>cancellation signals</strong>, <strong>deadlines</strong>, and <strong>request-scoped values</strong> across goroutine boundaries. Every long-running operation in Go should accept a <code>context.Context</code> as its first parameter.</p>
+
+<h4>Context Basics</h4>
+
+<pre>
+package main
+
+import (
+    "context"
+    "fmt"
+)
+
+func main() {
+    // Background: the root of all contexts — never cancelled
+    ctx := context.Background()
+    fmt.Println("Background:", ctx)
+
+    // TODO: a placeholder when you're not sure which context to use yet
+    todo := context.TODO()
+    fmt.Println("TODO:", todo)
+}
+</pre>
+
+<div class="output">
+Background: context.Background
+TODO: context.TODO
+</div>
+
+<h4>context.WithCancel</h4>
+
+<pre>
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+)
+
+func worker(ctx context.Context, id int) {
+    for {
+        select {
+        case <-ctx.Done():
+            fmt.Printf("Worker %d: cancelled (%v)\n", id, ctx.Err())
+            return
+        default:
+            fmt.Printf("Worker %d: working...\n", id)
+            time.Sleep(200 * time.Millisecond)
+        }
+    }
+}
+
+func main() {
+    ctx, cancel := context.WithCancel(context.Background())
+
+    go worker(ctx, 1)
+    go worker(ctx, 2)
+
+    time.Sleep(600 * time.Millisecond)
+    fmt.Println("Main: cancelling all workers...")
+    cancel()  // Signal all workers to stop
+
+    time.Sleep(100 * time.Millisecond) // Let workers clean up
+    fmt.Println("Main: done")
+}
+</pre>
+
+<div class="output">
+Worker 1: working...
+Worker 2: working...
+Worker 1: working...
+Worker 2: working...
+Worker 1: working...
+Worker 2: working...
+Main: cancelling all workers...
+Worker 1: cancelled (context canceled)
+Worker 2: cancelled (context canceled)
+Main: done
+</div>
+
+<p>One call to <code>cancel()</code> stops all goroutines that are listening on that context. It cascades down — if you create child contexts from this one, they all get cancelled too. It's like pulling the fire alarm: everyone in the building evacuates.</p>
+
+<h4>context.WithTimeout</h4>
+
+<pre>
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+)
+
+func slowOperation(ctx context.Context) error {
+    select {
+    case <-time.After(5 * time.Second):  // Simulates 5-second work
+        fmt.Println("Operation completed")
+        return nil
+    case <-ctx.Done():
+        return ctx.Err()
+    }
+}
+
+func main() {
+    // Give the operation 2 seconds to complete
+    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+    defer cancel()  // Always defer cancel to release resources
+
+    fmt.Println("Starting slow operation...")
+    if err := slowOperation(ctx); err != nil {
+        fmt.Println("Operation failed:", err)
+    }
+}
+</pre>
+
+<div class="output">
+Starting slow operation...
+Operation failed: context deadline exceeded
+</div>
+
+<p>The operation needs 5 seconds, but we only gave it 2. After 2 seconds, the context automatically cancels and <code>ctx.Done()</code> fires. The goroutine gets the message and stops. No leaked resources, no zombie goroutines.</p>
+
+<h4>context.WithDeadline</h4>
+
+<p><code>WithTimeout</code> is actually syntactic sugar for <code>WithDeadline</code>. While <code>WithTimeout</code> takes a duration, <code>WithDeadline</code> takes an absolute time:</p>
+
+<pre>
+// These are equivalent:
+ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+ctx, cancel := context.WithDeadline(ctx, time.Now().Add(5*time.Second))
+</pre>
+
+<h4>context.WithValue</h4>
+
+<pre>
+package main
+
+import (
+    "context"
+    "fmt"
+)
+
+type contextKey string
+
+const (
+    userIDKey    contextKey = "userID"
+    requestIDKey contextKey = "requestID"
+)
+
+func handleRequest(ctx context.Context) {
+    userID := ctx.Value(userIDKey).(string)
+    reqID := ctx.Value(requestIDKey).(string)
+    fmt.Printf("Handling request %s for user %s\n", reqID, userID)
+}
+
+func main() {
+    ctx := context.Background()
+    ctx = context.WithValue(ctx, userIDKey, "user-42")
+    ctx = context.WithValue(ctx, requestIDKey, "req-abc-123")
+
+    handleRequest(ctx)
+}
+</pre>
+
+<div class="output">
+Handling request req-abc-123 for user user-42
+</div>
+
+<div class="trap">
+    <strong>Use <code>context.WithValue</code> sparingly!</strong> It's meant for request-scoped data like request IDs, authentication tokens, and trace IDs — not for passing function parameters. If you find yourself storing business logic data in context, you're doing it wrong. Pass those as regular function arguments. Context values are untyped, hard to discover, and easy to misuse. Use custom key types (like <code>contextKey</code> above) to avoid collisions.
+</div>
+
+<div class="note">
+    <strong>Context rules of thumb:</strong>
+    <ul>
+        <li><code>context.Context</code> should always be the <strong>first parameter</strong> of a function, named <code>ctx</code>.</li>
+        <li><strong>Always call <code>cancel()</code></strong> when you're done with a cancellable context — use <code>defer cancel()</code>.</li>
+        <li>Don't store contexts in structs. Pass them explicitly through function calls.</li>
+        <li>Context values should be request-scoped, not application configuration.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- RATE LIMITING                  -->
+<!-- ============================== -->
+
+<h3>Rate Limiting</h3>
+
+<p><span class="drop-cap">E</span>ver been to an amusement park where they only let a certain number of people onto a ride every few minutes? That's rate limiting. In software, it means controlling how often an operation can occur — to avoid hammering an API, flooding a database, or getting your IP banned by a service that really doesn't appreciate 10,000 requests per second.</p>
+
+<p>Go's <code>time.Ticker</code> makes basic rate limiting almost trivial:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    // Allow 1 request every 200ms (5 per second)
+    limiter := time.NewTicker(200 * time.Millisecond)
+    defer limiter.Stop()
+
+    requests := []int{1, 2, 3, 4, 5}
+
+    for _, req := range requests {
+        <-limiter.C  // Wait for the next tick
+        fmt.Printf("Request %d processed at %s\n", req, time.Now().Format("15:04:05.000"))
+    }
+}
+</pre>
+
+<div class="output">
+Request 1 processed at 14:30:00.200
+Request 2 processed at 14:30:00.400
+Request 3 processed at 14:30:00.600
+Request 4 processed at 14:30:00.800
+Request 5 processed at 14:30:01.000
+</div>
+
+<p>Each request is processed exactly 200ms apart. Simple and effective. But what about <strong>burst traffic</strong>? Sometimes you want to allow a few requests through immediately (because the client hasn't hit the limit recently), and then throttle after that. Enter the <strong>token bucket</strong> pattern:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    // Token bucket: capacity of 3, refills 1 token every 200ms
+    const burstLimit = 3
+
+    // Buffered channel acts as the bucket
+    bucket := make(chan struct{}, burstLimit)
+
+    // Fill the bucket to capacity initially
+    for i := 0; i < burstLimit; i++ {
+        bucket <- struct{}{}
+    }
+
+    // Refill one token every 200ms
+    go func() {
+        ticker := time.NewTicker(200 * time.Millisecond)
+        defer ticker.Stop()
+        for range ticker.C {
+            select {
+            case bucket <- struct{}{}:
+                // Token added
+            default:
+                // Bucket is full, discard
+            }
+        }
+    }()
+
+    // Simulate 8 requests arriving at once
+    requests := []int{1, 2, 3, 4, 5, 6, 7, 8}
+    for _, req := range requests {
+        <-bucket  // Take a token (blocks if bucket is empty)
+        fmt.Printf("Request %d at %s\n", req, time.Now().Format("15:04:05.000"))
+    }
+}
+</pre>
+
+<div class="output">
+Request 1 at 14:30:00.000
+Request 2 at 14:30:00.000
+Request 3 at 14:30:00.000
+Request 4 at 14:30:00.200
+Request 5 at 14:30:00.400
+Request 6 at 14:30:00.600
+Request 7 at 14:30:00.800
+Request 8 at 14:30:01.000
+</div>
+
+<p>The first three requests fly through instantly (burst capacity of 3). After that, requests are rate-limited to one every 200ms. This is exactly how most real-world rate limiters work — AWS, Google Cloud, Twitter's API, and basically every REST API you've ever used employs some variant of the token bucket.</p>
+
+<div class="tip">
+    For production use, check out <code>golang.org/x/time/rate</code> — Go's official rate limiter package. It implements a sophisticated token bucket with methods like <code>Allow()</code>, <code>Wait(ctx)</code>, and <code>Reserve()</code>. It handles edge cases that a hand-rolled implementation would miss.
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<h3>Summary</h3>
+
+<div class="summary">
+    <ul>
+        <li>A <strong>data race</strong> occurs when multiple goroutines access shared data concurrently and at least one writes. Use <code>go run -race</code> to detect them.</li>
+        <li><strong><code>sync.Mutex</code></strong> provides mutual exclusion — only one goroutine can hold the lock at a time. Always use <code>defer mu.Unlock()</code> to prevent deadlocks from panics.</li>
+        <li><strong><code>sync.RWMutex</code></strong> allows multiple concurrent readers but exclusive writers. Use it when reads vastly outnumber writes.</li>
+        <li><strong><code>sync.Once</code></strong> guarantees a function executes exactly once, regardless of how many goroutines call it. Perfect for singleton initialization like database connections.</li>
+        <li><strong><code>sync.Pool</code></strong> recycles temporary objects to reduce garbage collection pressure. Always reset objects before reuse. The pool may discard items during GC.</li>
+        <li><strong>Atomic operations</strong> (<code>sync/atomic</code>) provide lock-free primitives for simple values: <code>AddInt64</code>, <code>LoadInt64</code>, <code>StoreInt64</code>, <code>CompareAndSwapInt64</code>. Use them for counters and flags; use mutexes for complex critical sections.</li>
+        <li>The <strong>worker pool pattern</strong> uses a fixed number of goroutines reading jobs from a channel, providing bounded concurrency for processing queues.</li>
+        <li>The <strong>pipeline pattern</strong> connects stages via channels. Each stage receives, transforms, and sends data. All stages run concurrently. Errors flow as data, not panics.</li>
+        <li><strong>Fan-out</strong> distributes work by having multiple goroutines read from one channel. <strong>Fan-in</strong> merges multiple channels into one using a merge function with a <code>WaitGroup</code>.</li>
+        <li>The <strong><code>context</code> package</strong> propagates cancellation, deadlines, and request-scoped values. Use <code>WithCancel</code> for manual cancellation, <code>WithTimeout</code>/<code>WithDeadline</code> for automatic expiry, and <code>WithValue</code> sparingly for request metadata.</li>
+        <li><strong>Rate limiting</strong> controls operation frequency. Use <code>time.Ticker</code> for steady rates. Use a <strong>token bucket</strong> (buffered channel) for burst-then-throttle behavior. For production, use <code>golang.org/x/time/rate</code>.</li>
+        <li><strong>Always pass <code>context.Context</code></strong> as the first parameter. Always <code>defer cancel()</code>. Never store contexts in structs.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISE                       -->
+<!-- ============================== -->
+
+<h3>Exercise</h3>
+
+<div class="exercise">
+
+    <p><strong>[A] Theory Questions</strong></p>
+    <ol>
+        <li>What is a data race? How does it differ from a race condition? Give an example of each.</li>
+        <li>Explain why <code>counter++</code> is not atomic. What are the individual steps the CPU performs?</li>
+        <li>What does the <code>go run -race</code> flag do? Can it detect all race conditions? What are its limitations?</li>
+        <li>What is the difference between <code>sync.Mutex</code> and <code>sync.RWMutex</code>? When would you choose one over the other?</li>
+        <li>Why should you always use <code>defer mu.Unlock()</code> instead of calling <code>Unlock()</code> manually? What can go wrong if you don't?</li>
+        <li>Explain <code>sync.Once</code>. What happens if the function passed to <code>Do</code> panics? Will future calls to <code>Do</code> retry?</li>
+        <li>What is <code>sync.Pool</code> used for? Why can't you rely on items staying in the pool?</li>
+        <li>Explain <code>CompareAndSwap</code>. Why is it called the "foundation of lock-free programming"?</li>
+        <li>Describe the worker pool pattern. What are the advantages over spawning one goroutine per task?</li>
+        <li>What is the pipeline pattern? How do errors propagate through a pipeline?</li>
+        <li>Explain fan-out and fan-in. When would you use each?</li>
+        <li>What is the difference between <code>context.WithTimeout</code> and <code>context.WithDeadline</code>?</li>
+        <li>Why should <code>context.WithValue</code> be used sparingly? What should and shouldn't be stored in context values?</li>
+        <li>Explain the token bucket algorithm for rate limiting. How does a buffered channel implement it in Go?</li>
+    </ol>
+
+    <p><strong>[B] Find the Error in the Following Programs</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    var mu sync.Mutex
+    mu.Lock()
+    mu.Lock()  // What happens here?
+    fmt.Println("Hello")
+    mu.Unlock()
+    mu.Unlock()
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    var counter int
+    var wg sync.WaitGroup
+
+    for i := 0; i < 100; i++ {
+        wg.Add(1)
+        go func() {
+            counter++
+            wg.Done()
+        }()
+    }
+
+    wg.Wait()
+    fmt.Println(counter)
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+type SafeMap struct {
+    mu   sync.Mutex
+    data map[string]int
+}
+
+func main() {
+    sm := SafeMap{data: make(map[string]int)}
+    var wg sync.WaitGroup
+
+    for i := 0; i < 10; i++ {
+        wg.Add(1)
+        go func(val int) {
+            sm.mu.Lock()
+            sm.data["key"] = val
+            sm.mu.Unlock()
+            wg.Done()
+        }(i)
+    }
+
+    wg.Wait()
+    sm.mu.Lock()
+    fmt.Println(sm.data["key"])
+    // Missing Unlock here
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+)
+
+func main() {
+    ctx, _ := context.WithTimeout(context.Background(), 2*time.Second)
+    // cancel is ignored (assigned to _)
+
+    select {
+    case <-time.After(1 * time.Second):
+        fmt.Println("operation done")
+    case <-ctx.Done():
+        fmt.Println("timed out")
+    }
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    var once sync.Once
+    var result string
+
+    for i := 0; i < 5; i++ {
+        once.Do(func() {
+            result = fmt.Sprintf("initialized with %d", i)
+        })
+    }
+
+    fmt.Println(result)
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import "fmt"
+
+func generate(nums ...int) chan int {
+    out := make(chan int)
+    for _, n := range nums {
+        out <- n  // Where's the goroutine?
+    }
+    close(out)
+    return out
+}
+
+func main() {
+    for n := range generate(1, 2, 3) {
+        fmt.Println(n)
+    }
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+    "sync/atomic"
+)
+
+func main() {
+    var counter int64
+    var wg sync.WaitGroup
+
+    for i := 0; i < 100; i++ {
+        wg.Add(1)
+        go func() {
+            defer wg.Done()
+            atomic.AddInt64(&counter, 1)
+        }()
+    }
+
+    wg.Wait()
+    fmt.Println("Counter:", counter)  // Should use atomic.LoadInt64
+}
+</pre>
+
+    <p>(8)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func worker(id int, jobs <-chan int, wg *sync.WaitGroup) {
+    for job := range jobs {
+        fmt.Printf("Worker %d: job %d\n", id, job)
+        wg.Done()
+    }
+}
+
+func main() {
+    jobs := make(chan int, 5)
+    var wg sync.WaitGroup
+
+    for w := 1; w <= 3; w++ {
+        go worker(w, jobs, &wg)
+    }
+
+    for j := 1; j <= 5; j++ {
+        wg.Add(1)
+        jobs <- j
+    }
+    // Missing close(jobs) — workers will hang forever
+    wg.Wait()
+}
+</pre>
+
+    <p><strong>[C] Predict the Output</strong></p>
+
+    <p>(1)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    var once sync.Once
+    for i := 0; i < 3; i++ {
+        once.Do(func() {
+            fmt.Println("Hello")
+        })
+    }
+    fmt.Println("Done")
+}
+</pre>
+
+    <p>(2)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync/atomic"
+)
+
+func main() {
+    var x int64 = 10
+    atomic.AddInt64(&x, 5)
+    fmt.Println(atomic.LoadInt64(&x))
+
+    atomic.StoreInt64(&x, 100)
+    fmt.Println(atomic.LoadInt64(&x))
+
+    swapped := atomic.CompareAndSwapInt64(&x, 100, 200)
+    fmt.Println(swapped, atomic.LoadInt64(&x))
+
+    swapped = atomic.CompareAndSwapInt64(&x, 100, 300)
+    fmt.Println(swapped, atomic.LoadInt64(&x))
+}
+</pre>
+
+    <p>(3)</p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := make(chan int, 3)
+    ch <- 10
+    ch <- 20
+    ch <- 30
+
+    fmt.Println(<-ch)
+    fmt.Println(<-ch)
+    fmt.Println(<-ch)
+}
+</pre>
+
+    <p>(4)</p>
+<pre>
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+)
+
+func main() {
+    ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+    defer cancel()
+
+    select {
+    case <-time.After(1 * time.Second):
+        fmt.Println("completed")
+    case <-ctx.Done():
+        fmt.Println("timeout:", ctx.Err())
+    }
+}
+</pre>
+
+    <p>(5)</p>
+<pre>
+package main
+
+import "fmt"
+
+func generate(nums ...int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for _, n := range nums {
+            out <- n
+        }
+        close(out)
+    }()
+    return out
+}
+
+func square(in <-chan int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for n := range in {
+            out <- n * n
+        }
+        close(out)
+    }()
+    return out
+}
+
+func main() {
+    for v := range square(generate(1, 2, 3)) {
+        fmt.Println(v)
+    }
+}
+</pre>
+
+    <p>(6)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    var mu sync.RWMutex
+    data := "initial"
+
+    mu.RLock()
+    fmt.Println("Read 1:", data)
+    mu.RUnlock()
+
+    mu.Lock()
+    data = "modified"
+    mu.Unlock()
+
+    mu.RLock()
+    fmt.Println("Read 2:", data)
+    mu.RUnlock()
+}
+</pre>
+
+    <p>(7)</p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "sync"
+)
+
+func main() {
+    var pool = sync.Pool{
+        New: func() interface{} {
+            return 0
+        },
+    }
+
+    pool.Put(42)
+    pool.Put(84)
+
+    fmt.Println(pool.Get())
+    fmt.Println(pool.Get())
+    fmt.Println(pool.Get())
+}
+</pre>
+
+    <p>(8)</p>
+<pre>
+package main
+
+import (
+    "context"
+    "fmt"
+)
+
+func main() {
+    ctx := context.Background()
+    ctx = context.WithValue(ctx, "name", "Gopher")
+    ctx = context.WithValue(ctx, "lang", "Go")
+
+    fmt.Println(ctx.Value("name"))
+    fmt.Println(ctx.Value("lang"))
+    fmt.Println(ctx.Value("missing"))
+}
+</pre>
+
+    <p><strong>[D] Programming Exercises</strong></p>
+    <ol>
+        <li><strong>Thread-Safe Map:</strong> Implement a generic thread-safe map (<code>SafeMap[K comparable, V any]</code>) using <code>sync.RWMutex</code>. Support <code>Get</code>, <code>Set</code>, <code>Delete</code>, <code>Len</code>, and <code>Keys</code> methods. Write a test that launches 100 goroutines doing 1000 random reads/writes each, and verify no races with <code>go test -race</code>.</li>
+
+        <li><strong>Worker Pool with Error Handling:</strong> Implement a worker pool where each job can return an error. Collect all results (value + error) in a results channel. If more than 3 jobs fail, cancel remaining work using <code>context.WithCancel</code>. Print a summary of successes and failures.</li>
+
+        <li><strong>Concurrent Web Crawler:</strong> Build a web crawler that visits URLs concurrently with a configurable number of workers. Use a map protected by <code>sync.Mutex</code> to track visited URLs and avoid duplicates. Use <code>context.WithTimeout</code> to enforce a global crawl time limit. Print the URL tree as it's discovered.</li>
+
+        <li><strong>Rate Limiter Library:</strong> Build a reusable rate limiter with these features: (a) configurable rate (requests per second), (b) configurable burst size, (c) a <code>Wait(ctx)</code> method that blocks until a token is available or the context is cancelled, and (d) an <code>Allow()</code> method that returns true/false immediately. Test it with concurrent goroutines.</li>
+
+        <li><strong>Bounded Parallel Execution:</strong> Write a function <code>ParallelDo(ctx context.Context, concurrency int, tasks []func() error) []error</code> that executes tasks in parallel with at most <code>concurrency</code> goroutines running at any time. Return errors in the same order as the input tasks. Support cancellation via context.</li>
+
+        <li><strong>Pipeline Builder:</strong> Create a <code>Pipeline</code> struct that lets you chain stages fluently: <code>NewPipeline(source).Then(filter).Then(transform).Then(validate).Run()</code>. Each stage is a <code>func(in &lt;-chan int) &lt;-chan int</code>. The pipeline should handle cancellation via context and drain all channels on cancel.</li>
+
+        <li><strong>Concurrent Cache with TTL:</strong> Build a thread-safe cache where each entry has a time-to-live (TTL). Use <code>sync.RWMutex</code> for reads/writes. Run a background goroutine that periodically evicts expired entries. Support <code>Get</code>, <code>Set(key, value, ttl)</code>, and <code>Delete</code>. Use <code>context</code> to shut down the eviction goroutine.</li>
+
+        <li><strong>Fan-Out API Fetcher:</strong> Write a program that takes a list of 20 URLs and fetches them concurrently using fan-out (5 workers). Merge results using fan-in. Track timing: total time, average time per request, fastest, and slowest. Compare with sequential fetching.</li>
+
+        <li><strong>Atomic State Machine:</strong> Implement a state machine using <code>sync/atomic</code>. States: <code>Idle → Starting → Running → Stopping → Idle</code>. Use <code>CompareAndSwap</code> to ensure valid transitions (e.g., you can only go from <code>Running</code> to <code>Stopping</code>). Reject invalid transitions with an error. Test with concurrent transition attempts.</li>
+
+        <li><strong>Semaphore with sync.Pool:</strong> Implement a counting semaphore using a buffered channel. Then use it with <code>sync.Pool</code> to build a database connection pool: <code>Acquire()</code> gets a connection (blocking if none available), <code>Release(conn)</code> returns it. Limit to N simultaneous connections. Simulate 50 goroutines making queries with a pool of 5 connections.</li>
+
+        <li><strong>Graceful Shutdown Coordinator:</strong> Build a server simulation with multiple subsystems (HTTP handler, background worker, metrics collector). Use <code>context.WithCancel</code> to coordinate shutdown. When the main context is cancelled, each subsystem should finish its current work, clean up, and signal completion via a <code>WaitGroup</code>. Print the shutdown sequence with timestamps.</li>
+
+        <li><strong>Concurrent File Processor:</strong> Write a program that reads all <code>.txt</code> files in a directory, processes them concurrently through a pipeline (read → count words → count lines → aggregate), and prints per-file and total statistics. Use a worker pool for file reading, a pipeline for processing, and <code>sync.Mutex</code> to protect the aggregated results.</li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter17.html">← Chapter 17</a>
+    <a href="chapter19.html">Chapter 19 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 18: Concurrency Patterns</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 4: The Case Control Structure - no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 4</span>
+    <h2>The Case Control Structure</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>Decisions Using <code>switch</code></li>
+        <li>Multiple Cases</li>
+        <li>Expression Switch</li>
+        <li>Switch with No Condition</li>
+        <li>The <code>fallthrough</code> Keyword</li>
+        <li>Type Switch</li>
+        <li><code>switch</code> vs <code>if-else</code> Ladder</li>
+        <li>Tips and Traps</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ==================== INTRO ==================== -->
+
+<p class="drop-cap">Life is full of choices. Every morning you wake up and decide: tea or coffee? Bus or bike? Study or scroll through memes? When we have just two options, an <code>if-else</code> works beautifully. But what happens when you're at a restaurant with a 40-item menu? Writing an <code>if-else</code> ladder that long would make your code look like a Terms &amp; Conditions page — long, ugly, and nobody wants to read it. That's exactly where the <code>switch</code> statement swoops in like a superhero in a cape. It takes your variable, checks it against multiple cases, and executes the right block of code — clean, readable, and elegant.</p>
+
+<p>If you've used <code>switch</code> in C or Java before, buckle up. Go's <code>switch</code> is like the upgraded, turbocharged version you always wished for. No mandatory <code>break</code> statements, no accidental fall-throughs, and some entirely new tricks that would make C programmers weep with envy. Let's dive in!</p>
+
+<!-- ==================== DECISIONS USING SWITCH ==================== -->
+
+<h3>Decisions Using <code>switch</code></h3>
+
+<p>Imagine you're building a TV remote control program. The user presses a button numbered 1 through 7, and you need to tell them which day of the week it represents. You <em>could</em> write seven <code>if-else</code> blocks, but your fingers would revolt against you by the fourth one. Enter the <code>switch</code> statement.</p>
+
+<p>Here's the basic syntax of a <code>switch</code> in Go:</p>
+
+<pre>
+switch expression {
+case value1:
+    // code to execute
+case value2:
+    // code to execute
+default:
+    // if nothing matches
+}
+</pre>
+
+<p>Simple, right? Let's see it in action with our day-of-the-week example:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    day := 3
+
+    switch day {
+    case 1:
+        fmt.Println("Monday — the villain of the week")
+    case 2:
+        fmt.Println("Tuesday — Monday's sneaky cousin")
+    case 3:
+        fmt.Println("Wednesday — hump day!")
+    case 4:
+        fmt.Println("Thursday — Friday's trailer")
+    case 5:
+        fmt.Println("Friday — freedom is near!")
+    case 6:
+        fmt.Println("Saturday — bliss!")
+    case 7:
+        fmt.Println("Sunday — the calm before the storm")
+    default:
+        fmt.Println("Invalid day number!")
+    }
+}
+</pre>
+
+<div class="output">
+Wednesday — hump day!
+</div>
+
+<p>Notice something beautiful? <strong>There's no <code>break</code> statement!</strong> In C, if you forgot <code>break</code>, execution would "fall through" to the next case like a ball rolling down stairs. In Go, every case automatically breaks. The moment a match is found and its code executes, the switch exits. Period. Go's designers looked at decades of bugs caused by missing <code>break</code> statements in C and said, <em>"Not on our watch."</em></p>
+
+<div class="tip">
+    In Go, you can also declare a variable right inside the <code>switch</code> statement using the short initialization syntax:
+    <pre>
+switch day := 3; day {
+case 1:
+    fmt.Println("Monday")
+// ... and so on
+}</pre>
+    This keeps the variable <code>day</code> scoped to the <code>switch</code> block — nice and tidy!
+</div>
+
+<!-- ==================== MULTIPLE CASES ==================== -->
+
+<h3>Multiple Cases</h3>
+
+<p>Sometimes, several values should trigger the same action. For example, Monday through Friday are all weekdays, and Saturday-Sunday are weekends. Do you really need to write a separate case for each one? Of course not — Go lets you combine cases by separating values with commas.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    day := "Saturday"
+
+    switch day {
+    case "Monday", "Tuesday", "Wednesday", "Thursday", "Friday":
+        fmt.Println("Weekday — time to work!")
+    case "Saturday", "Sunday":
+        fmt.Println("Weekend — time to party! 🎉")
+    default:
+        fmt.Println("That's not a valid day.")
+    }
+}
+</pre>
+
+<div class="output">
+Weekend — time to party! 🎉
+</div>
+
+<p>Each case can have as many comma-separated values as you want. Think of it like a bouncer at a club checking a guest list — if your name is on the list (any of them), you're in. Otherwise, you go to <code>default</code> and stand outside in the cold.</p>
+
+<p>Here's another practical example — checking if a character is a vowel:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := 'e'
+
+    switch ch {
+    case 'a', 'e', 'i', 'o', 'u',
+        'A', 'E', 'I', 'O', 'U':
+        fmt.Printf("%c is a vowel\n", ch)
+    default:
+        fmt.Printf("%c is a consonant\n", ch)
+    }
+}
+</pre>
+
+<div class="output">
+e is a vowel
+</div>
+
+<div class="note">
+    You can split comma-separated case values across multiple lines for readability — Go's formatter (<code>gofmt</code>) is perfectly happy with that.
+</div>
+
+<!-- ==================== EXPRESSION SWITCH ==================== -->
+
+<h3>Expression Switch</h3>
+
+<p>Here's where Go's <code>switch</code> starts flexing its muscles. In C, case labels must be compile-time constants — integers or characters only. Go laughs at that limitation. In Go, <strong>cases can be arbitrary expressions</strong> that are evaluated at runtime. This opens up a world of possibilities.</p>
+
+<p>Let's build a grading system. In C, you'd need an <code>if-else</code> ladder because ranges aren't allowed in <code>switch</code>. In Go, you can do this beautifully:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    marks := 78
+
+    switch {
+    case marks >= 90:
+        fmt.Println("Grade: A+ — Outstanding! 🌟")
+    case marks >= 80:
+        fmt.Println("Grade: A — Excellent!")
+    case marks >= 70:
+        fmt.Println("Grade: B — Good job!")
+    case marks >= 60:
+        fmt.Println("Grade: C — Fair enough")
+    case marks >= 50:
+        fmt.Println("Grade: D — Barely made it!")
+    default:
+        fmt.Println("Grade: F — See you next semester 😬")
+    }
+}
+</pre>
+
+<div class="output">
+Grade: B — Good job!
+</div>
+
+<p>Wait — did you notice that the <code>switch</code> has <em>no expression</em> after the keyword? That's intentional. When you omit the expression, Go evaluates each case's boolean expression from top to bottom and runs the first one that evaluates to <code>true</code>. This is essentially a cleaner way to write an <code>if-else</code> ladder. We'll explore this pattern more in the next section.</p>
+
+<p>But even with an expression, cases can be dynamic:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    today := time.Now().Weekday()
+
+    switch today {
+    case time.Saturday, time.Sunday:
+        fmt.Println("It's the weekend!")
+    default:
+        fmt.Printf("It's %v — back to work.\n", today)
+    }
+}
+</pre>
+
+<p>The case values here are <code>time.Saturday</code> and <code>time.Sunday</code> — these are not simple integers or strings. They're values from the <code>time</code> package. Go's <code>switch</code> is perfectly comfortable with them as long as they're comparable to the switch expression.</p>
+
+<!-- ==================== SWITCH WITH NO CONDITION ==================== -->
+
+<h3>Switch with No Condition</h3>
+
+<p>A <code>switch</code> with no condition is like an <code>if-else</code> chain that went to finishing school and came back more refined. The syntax is simply <code>switch { }</code>, and each case provides its own boolean condition. Go evaluates them top-to-bottom and executes the first case that is <code>true</code>.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "time"
+)
+
+func main() {
+    hour := time.Now().Hour()
+
+    switch {
+    case hour < 6:
+        fmt.Println("Why are you awake?! Go back to sleep! 😴")
+    case hour < 12:
+        fmt.Println("Good morning! ☀️")
+    case hour < 17:
+        fmt.Println("Good afternoon! 🌤️")
+    case hour < 21:
+        fmt.Println("Good evening! 🌇")
+    default:
+        fmt.Println("Good night! 🌙")
+    }
+}
+</pre>
+
+<p>Compare this to the equivalent <code>if-else</code> ladder:</p>
+
+<pre>
+// The if-else version — works, but less elegant
+if hour < 6 {
+    fmt.Println("Why are you awake?!")
+} else if hour < 12 {
+    fmt.Println("Good morning!")
+} else if hour < 17 {
+    fmt.Println("Good afternoon!")
+} else if hour < 21 {
+    fmt.Println("Good evening!")
+} else {
+    fmt.Println("Good night!")
+}
+</pre>
+
+<p>Both do the same thing, but the conditionless <code>switch</code> version is arguably cleaner. Each case stands on its own line, neatly aligned. No repetitive <code>else if</code> chains cluttering the view. It's like the difference between a messy desk and a well-organized filing cabinet — both hold the same papers, but one makes you feel better about life.</p>
+
+<p>Here's another example — a temperature classifier:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    temp := 35.5
+
+    switch {
+    case temp < 0:
+        fmt.Println("Freezing! Bundle up! 🥶")
+    case temp < 15:
+        fmt.Println("Cold. Jacket weather.")
+    case temp < 25:
+        fmt.Println("Pleasant. Enjoy!")
+    case temp < 35:
+        fmt.Println("Warm. Stay hydrated.")
+    default:
+        fmt.Println("It's scorching! Stay indoors! 🔥")
+    }
+}
+</pre>
+
+<div class="output">
+It's scorching! Stay indoors! 🔥
+</div>
+
+<div class="tip">
+    A conditionless <code>switch</code> (<code>switch { }</code>) is equivalent to <code>switch true { }</code>. Each case is a boolean expression, and the first one evaluating to <code>true</code> wins. Use it whenever your conditions aren't simple equality checks.
+</div>
+
+<!-- ==================== FALLTHROUGH ==================== -->
+
+<h3>The <code>fallthrough</code> Keyword</h3>
+
+<p>In C, <code>switch</code> cases fall through by default — meaning if you forget the <code>break</code>, execution spills into the next case like water over a dam. This has caused approximately 47 billion bugs since 1972 (rough estimate). Go takes the opposite approach: <strong>cases do NOT fall through by default</strong>. If you <em>want</em> fallthrough behavior, you have to explicitly ask for it using the <code>fallthrough</code> keyword.</p>
+
+<p>Think of it this way: in C, the door between cases is open by default, and you have to close it with <code>break</code>. In Go, the door is closed by default, and you have to kick it open with <code>fallthrough</code>.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    num := 5
+
+    switch {
+    case num < 10:
+        fmt.Println("Less than 10")
+        fallthrough
+    case num < 20:
+        fmt.Println("Less than 20")
+        fallthrough
+    case num < 30:
+        fmt.Println("Less than 30")
+    }
+}
+</pre>
+
+<div class="output">
+Less than 10
+Less than 20
+Less than 30
+</div>
+
+<p>Now here's the critical thing to understand — and this is where many beginners get tripped up:</p>
+
+<div class="trap">
+    <code>fallthrough</code> executes the <strong>next case unconditionally</strong>. It does NOT check whether the next case's condition is true. It simply barges into the next case like an uninvited guest at a party. This is a very common source of confusion!
+</div>
+
+<p>Let's see this trap in action:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    num := 25
+
+    switch {
+    case num < 10:
+        fmt.Println("Less than 10")
+        fallthrough
+    case num < 20:
+        fmt.Println("Less than 20")   // Won't execute — first case didn't match
+        fallthrough
+    case num < 30:
+        fmt.Println("Less than 30")   // This executes — num IS less than 30
+        fallthrough
+    case num < 5:
+        fmt.Println("Less than 5")    // Also executes! fallthrough is UNCONDITIONAL
+    }
+}
+</pre>
+
+<div class="output">
+Less than 30
+Less than 5
+</div>
+
+<p>See that? The number 25 is clearly NOT less than 5, yet "Less than 5" was printed because <code>fallthrough</code> doesn't care about truth — it just falls through. This is why <code>fallthrough</code> should be used sparingly and with great care.</p>
+
+<div class="note">
+    The <code>fallthrough</code> statement must be the <strong>last statement</strong> in a case block. You cannot put any code after it. Also, <code>fallthrough</code> is <strong>not allowed in the last case</strong> of a switch (including <code>default</code> if it's last) — there's nowhere to fall to! And <code>fallthrough</code> cannot be used inside a type switch (more on that soon).
+</div>
+
+<!-- ==================== TYPE SWITCH ==================== -->
+
+<h3>Type Switch</h3>
+
+<p>Here's a feature that C programmers can only dream about. Go has this concept called <em>interfaces</em> (we'll explore them in depth later), and the empty interface <code>interface{}</code> (or <code>any</code> in modern Go) can hold a value of any type. But how do you figure out what type the value actually is? Enter the <strong>type switch</strong>.</p>
+
+<p>A type switch uses the special syntax <code>x.(type)</code> to check the underlying type of an interface value:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func describeValue(x interface{}) {
+    switch v := x.(type) {
+    case int:
+        fmt.Printf("Integer: %d (doubled: %d)\n", v, v*2)
+    case float64:
+        fmt.Printf("Float: %.2f\n", v)
+    case string:
+        fmt.Printf("String: %q (length: %d)\n", v, len(v))
+    case bool:
+        fmt.Printf("Boolean: %t\n", v)
+    default:
+        fmt.Printf("Unknown type: %T\n", v)
+    }
+}
+
+func main() {
+    describeValue(42)
+    describeValue(3.14)
+    describeValue("hello")
+    describeValue(true)
+    describeValue([]int{1, 2, 3})
+}
+</pre>
+
+<div class="output">
+Integer: 42 (doubled: 84)
+Float: 3.14
+String: "hello" (length: 5)
+Boolean: true
+Unknown type: []int
+</div>
+
+<p>Let's break down what's happening:</p>
+
+<ul>
+    <li><code>x.(type)</code> — this is the type assertion syntax, but it <strong>only works inside a switch statement</strong>.</li>
+    <li><code>v := x.(type)</code> — the variable <code>v</code> takes on the actual type in each case branch. So in <code>case int</code>, <code>v</code> is an <code>int</code>, and you can do integer operations on it. In <code>case string</code>, <code>v</code> is a <code>string</code>.</li>
+    <li>The <code>default</code> case catches anything not explicitly listed.</li>
+</ul>
+
+<p>You can also combine types in a single case, just like regular values:</p>
+
+<pre>
+func classifyNumber(x interface{}) {
+    switch x.(type) {
+    case int, int8, int16, int32, int64:
+        fmt.Println("It's an integer type")
+    case float32, float64:
+        fmt.Println("It's a floating-point type")
+    default:
+        fmt.Println("Not a number")
+    }
+}
+</pre>
+
+<div class="trap">
+    A type switch requires the switch expression to be of an <strong>interface type</strong>. You cannot use <code>.(type)</code> on a concrete type like <code>int</code> or <code>string</code> — the compiler will slap your hand. Also, when you combine types in a case (e.g., <code>case int, string:</code>), the variable <code>v</code> retains the <code>interface{}</code> type — it doesn't become <code>int</code> or <code>string</code>.
+</div>
+
+<!-- ==================== SWITCH VS IF-ELSE ==================== -->
+
+<h3><code>switch</code> vs <code>if-else</code> Ladder</h3>
+
+<p>Now the million-dollar question: when should you use <code>switch</code> and when should you stick with <code>if-else</code>? Here's a handy guide:</p>
+
+<table>
+    <tr>
+        <th>Scenario</th>
+        <th>Use</th>
+        <th>Why</th>
+    </tr>
+    <tr>
+        <td>Checking a single variable against many values</td>
+        <td><code>switch</code></td>
+        <td>Cleaner, more readable</td>
+    </tr>
+    <tr>
+        <td>Two-way decision (true/false)</td>
+        <td><code>if-else</code></td>
+        <td>Simple and direct</td>
+    </tr>
+    <tr>
+        <td>Multiple unrelated conditions</td>
+        <td><code>if-else</code></td>
+        <td>Conditions don't share a common expression</td>
+    </tr>
+    <tr>
+        <td>Range-based checks (e.g., marks &gt; 90)</td>
+        <td>Conditionless <code>switch</code></td>
+        <td>Clean alignment, easy to read</td>
+    </tr>
+    <tr>
+        <td>Type checking on interfaces</td>
+        <td>Type <code>switch</code></td>
+        <td>Only option that works cleanly</td>
+    </tr>
+    <tr>
+        <td>Complex boolean expressions</td>
+        <td><code>if-else</code></td>
+        <td>More natural for &amp;&amp; / || combinations</td>
+    </tr>
+</table>
+
+<p>Here's a readability comparison. Suppose you need to map a number (1–4) to a direction:</p>
+
+<pre>
+// Using if-else — functional but verbose
+if dir == 1 {
+    fmt.Println("North")
+} else if dir == 2 {
+    fmt.Println("South")
+} else if dir == 3 {
+    fmt.Println("East")
+} else if dir == 4 {
+    fmt.Println("West")
+} else {
+    fmt.Println("Invalid")
+}
+
+// Using switch — clean and scannable
+switch dir {
+case 1:
+    fmt.Println("North")
+case 2:
+    fmt.Println("South")
+case 3:
+    fmt.Println("East")
+case 4:
+    fmt.Println("West")
+default:
+    fmt.Println("Invalid")
+}
+</pre>
+
+<p>The <code>switch</code> version is shorter, easier to scan, and makes the pattern immediately obvious. When you have more than three <code>else if</code> blocks, it's almost always better to refactor to a <code>switch</code>.</p>
+
+<div class="tip">
+    In terms of performance, Go's compiler may optimize <code>switch</code> statements into jump tables when cases are simple constants, making them faster than equivalent <code>if-else</code> chains. But for most programs, readability matters far more than such micro-optimizations.
+</div>
+
+<!-- ==================== TIPS AND TRAPS ==================== -->
+
+<h3>Tips and Traps</h3>
+
+<div class="tip">
+    <strong>No duplicate case values.</strong> Go does not allow two cases in the same <code>switch</code> to have the same constant value. The compiler will catch this and throw an error. For example:
+    <pre>
+switch x {
+case 1:
+    fmt.Println("one")
+case 1:    // ERROR: duplicate case 1
+    fmt.Println("uno")
+}</pre>
+</div>
+
+<div class="trap">
+    <strong><code>fallthrough</code> is unconditional.</strong> We've said it before, but it's worth repeating because it's the #1 source of <code>switch</code>-related bugs in Go. <code>fallthrough</code> does NOT evaluate the next case's condition — it just jumps there blindly. Use it only when you truly need sequential execution across cases.
+</div>
+
+<div class="tip">
+    <strong>The <code>default</code> case can appear anywhere.</strong> Unlike C, where <code>default</code> is traditionally placed at the end, Go allows it anywhere in the switch. However, by convention, put it at the end for readability.
+</div>
+
+<div class="trap">
+    <strong>Type switch requires an interface.</strong> You cannot perform a type switch on a concrete type. The expression must be of an interface type (commonly <code>interface{}</code> or <code>any</code>). Trying <code>x.(type)</code> where <code>x</code> is an <code>int</code> will give a compile-time error.
+</div>
+
+<div class="tip">
+    <strong>Use short variable declarations in <code>switch</code>.</strong> You can initialize a variable right in the <code>switch</code> statement:
+    <pre>
+switch n := computeValue(); {
+case n < 0:
+    fmt.Println("Negative")
+case n == 0:
+    fmt.Println("Zero")
+default:
+    fmt.Println("Positive")
+}</pre>
+    This keeps <code>n</code> scoped to the switch block, preventing it from leaking into the surrounding scope.
+</div>
+
+<div class="trap">
+    <strong><code>fallthrough</code> cannot be used in a type switch.</strong> If you try to use <code>fallthrough</code> inside a type switch, the compiler will reject it. Type switches and fallthrough simply don't mix — like pineapple on pizza (controversial, but the Go compiler has strong opinions).
+</div>
+
+<div class="note">
+    <strong>Cases are evaluated top to bottom.</strong> In a conditionless switch, the first <code>true</code> case wins. If multiple cases could be true, only the first match executes. Order your cases from most specific to most general, just like you'd organize <code>if-else</code> conditions.
+</div>
+
+<!-- ==================== SUMMARY ==================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>The <code>switch</code> statement in Go provides a clean way to make multi-way decisions, replacing unwieldy <code>if-else</code> ladders.</li>
+        <li>Go's <code>switch</code> does <strong>not</strong> require <code>break</code> — each case has an implicit break. Execution stops after the matched case completes.</li>
+        <li>Multiple values can share a single case using comma separation: <code>case 1, 2, 3:</code></li>
+        <li>Cases can contain <strong>expressions</strong> (not just constants), making Go's switch far more flexible than C's.</li>
+        <li>A <strong>conditionless switch</strong> (<code>switch { }</code>) evaluates boolean expressions in each case, acting as a clean <code>if-else</code> chain.</li>
+        <li>The <code>fallthrough</code> keyword explicitly opts into C-style fall-through behavior, but it executes the <strong>next case unconditionally</strong> — the next case's condition is NOT checked.</li>
+        <li><code>fallthrough</code> must be the last statement in a case, cannot be used in the last case, and is not allowed in type switches.</li>
+        <li><strong>Type switches</strong> use <code>x.(type)</code> to check the underlying type of an interface value. The variable takes on the concrete type within each case branch.</li>
+        <li>Duplicate constant case values are not allowed — the compiler catches them.</li>
+        <li>Use <code>switch</code> when checking one variable against many values; use <code>if-else</code> for complex boolean logic or two-way decisions.</li>
+        <li>Variables declared in <code>switch</code> initialization (e.g., <code>switch x := expr; x { }</code>) are scoped to the switch block.</li>
+    </ul>
+</div>
+
+<!-- ==================== EXERCISES ==================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>Why doesn't Go require a <code>break</code> statement in each case of a <code>switch</code>? What design decision motivated this?</li>
+        <li>What is the difference between a regular switch and a conditionless switch (<code>switch { }</code>)?</li>
+        <li>Explain the behavior of the <code>fallthrough</code> keyword. How does it differ from C's default fall-through behavior?</li>
+        <li>Can the <code>default</code> case appear at the beginning of a switch? Does its position affect behavior?</li>
+        <li>What happens if two cases in a switch have the same constant value? Is it a compile-time error or a runtime error?</li>
+        <li>Why can't <code>fallthrough</code> be used inside a type switch?</li>
+        <li>When would you prefer a conditionless <code>switch</code> over an <code>if-else</code> ladder? Give an example.</li>
+        <li>In a type switch, what type does the variable <code>v</code> have when multiple types share a case (e.g., <code>case int, string:</code>)?</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+    <p>Each of the following Go programs contains an error. Identify the error and explain how to fix it.</p>
+
+    <ol>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 5
+    switch x {
+    case 5:
+        fmt.Println("Five")
+        break
+    case 10:
+        fmt.Println("Ten")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 3
+    switch x {
+    case 1:
+        fmt.Println("One")
+    case 1:
+        fmt.Println("Uno")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 10
+    switch x {
+    case 5:
+        fmt.Println("Five")
+        fallthrough
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var x int = 42
+    switch x.(type) {
+    case int:
+        fmt.Println("It's an int")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    switch x := 10; {
+    case x > 5:
+        fmt.Println("Big")
+        fallthrough
+        fmt.Println("After fallthrough")
+    case x > 15:
+        fmt.Println("Bigger")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func checkType(x interface{}) {
+    switch v := x.(type) {
+    case int:
+        fmt.Println("Integer")
+        fallthrough
+    case string:
+        fmt.Println("String")
+    }
+}
+
+func main() {
+    checkType(42)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := "hello"
+    switch x {
+    case "hello":
+        fmt.Println("Hi!")
+    case "hello":
+        fmt.Println("Hey!")
+    default:
+        fmt.Println("Bye!")
+    }
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[C] Predict the Output</h4>
+    <p>What will each of the following programs print?</p>
+
+    <ol>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    i := 2
+    switch i {
+    case 1:
+        fmt.Println("One")
+    case 2:
+        fmt.Println("Two")
+    case 3:
+        fmt.Println("Three")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    i := 2
+    switch i {
+    case 1:
+        fmt.Println("One")
+    case 2:
+        fmt.Println("Two")
+        fallthrough
+    case 3:
+        fmt.Println("Three")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    switch {
+    case true:
+        fmt.Println("First")
+    case true:
+        fmt.Println("Second")
+    case false:
+        fmt.Println("Third")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 15
+    switch {
+    case x > 20:
+        fmt.Println("A")
+    case x > 10:
+        fmt.Println("B")
+        fallthrough
+    case x > 100:
+        fmt.Println("C")
+    default:
+        fmt.Println("D")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    x := 42
+    switch x {
+    default:
+        fmt.Println("Default")
+    case 42:
+        fmt.Println("Forty-two")
+    case 100:
+        fmt.Println("Hundred")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func describe(x interface{}) {
+    switch v := x.(type) {
+    case int:
+        fmt.Printf("int: %d\n", v)
+    case string:
+        fmt.Printf("string: %s\n", v)
+    default:
+        fmt.Printf("other: %v\n", v)
+    }
+}
+
+func main() {
+    describe("Go")
+    describe(2024)
+    describe(3.14)
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    ch := 'B'
+    switch {
+    case ch >= 'A' && ch <= 'Z':
+        fmt.Println("Uppercase")
+        fallthrough
+    case ch >= 'a' && ch <= 'z':
+        fmt.Println("Lowercase")
+    default:
+        fmt.Println("Not a letter")
+    }
+}
+</pre>
+        </li>
+        <li>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    month := 2
+    switch month {
+    case 1, 3, 5, 7, 8, 10, 12:
+        fmt.Println("31 days")
+    case 4, 6, 9, 11:
+        fmt.Println("30 days")
+    case 2:
+        fmt.Println("28 or 29 days")
+    default:
+        fmt.Println("Invalid month")
+    }
+}
+</pre>
+        </li>
+    </ol>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Write a program that implements a <strong>simple calculator</strong> using a <code>switch</code> statement. The program should accept two numbers and an operator (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>) and print the result. Handle division by zero gracefully.</li>
+        <li>Write a program that accepts a month number (1–12) and prints the <strong>number of days</strong> in that month. For February, assume it's not a leap year (28 days). Use a <code>switch</code> with multiple case values.</li>
+        <li>Write a program that accepts a character and determines whether it is a <strong>vowel, consonant, digit, or special character</strong> using a <code>switch</code>.</li>
+        <li>Write a <strong>menu-driven program</strong> that displays the following menu and performs the selected operation:
+            <pre>
+1. Area of Circle
+2. Area of Rectangle
+3. Area of Triangle
+4. Exit</pre>
+            Use a <code>switch</code> to handle the user's choice. If the choice is invalid, print an appropriate message.</li>
+        <li>Write a program that accepts a number (1–7) and prints the <strong>day of the week</strong>. If the number is out of range, print "Invalid day". Use a switch with short variable declaration.</li>
+        <li>Write a function <code>classify</code> that accepts an <code>interface{}</code> parameter and uses a <strong>type switch</strong> to print:
+            <ul>
+                <li><code>"integer"</code> for <code>int</code></li>
+                <li><code>"decimal"</code> for <code>float64</code></li>
+                <li><code>"text"</code> for <code>string</code></li>
+                <li><code>"yes/no"</code> for <code>bool</code></li>
+                <li><code>"unknown"</code> for anything else</li>
+            </ul>
+            Test it by calling the function with values of different types.</li>
+        <li>Write a program that takes a student's percentage and prints their <strong>grade</strong> using a conditionless switch:
+            <ul>
+                <li>90–100: A+</li>
+                <li>80–89: A</li>
+                <li>70–79: B</li>
+                <li>60–69: C</li>
+                <li>50–59: D</li>
+                <li>Below 50: F</li>
+            </ul>
+        </li>
+        <li>Write a program that accepts a two-digit number and prints it in <strong>words</strong>. For example, 42 should print "Forty Two". Use <code>switch</code> statements for the tens digit and the units digit. (Hint: special-case 11–19!)</li>
+        <li>Write a program to determine the <strong>season</strong> based on the month number:
+            <ul>
+                <li>12, 1, 2 → Winter</li>
+                <li>3, 4, 5 → Spring</li>
+                <li>6, 7, 8 → Summer</li>
+                <li>9, 10, 11 → Autumn</li>
+            </ul>
+            Use a <code>switch</code> with multiple case values.
+        </li>
+        <li>Write a program that demonstrates the difference between <code>fallthrough</code> and no <code>fallthrough</code>. Create a switch where one case uses <code>fallthrough</code> and show that the next case executes even when its condition is false. Print explanatory messages.</li>
+    </ol>
+</div>
+
+<!-- ==================== CHAPTER NAV ==================== -->
+
+<div class="chapter-nav">
+    <a href="chapter3.html">← Previous: The Loop Control Structure</a>
+    <a href="chapter5.html">Next: Functions →</a>
+</div>
+
+<div class="footer">
+    <p>no-mind — Go Programming for the Absolute Beginner</p>
+    <p>Go programming for the absolute beginner — no prior knowledge needed.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

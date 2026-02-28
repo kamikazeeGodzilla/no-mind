@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 14: Console Input/Output — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 14</span>
+    <h2>Console Input/Output</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>The fmt Package</li>
+        <li>Print Functions</li>
+        <li>Format Verbs — The Full List</li>
+        <li>Sprintf and Fprintf</li>
+        <li>Scan Functions</li>
+        <li>Sscan and Fscan</li>
+        <li>bufio.Scanner</li>
+        <li>bufio.Reader</li>
+        <li>os.Stdin, os.Stdout, os.Stderr</li>
+        <li>Formatted Output Table — Complete Reference</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- THE FMT PACKAGE                -->
+<!-- ============================== -->
+
+<h3>The fmt Package</h3>
+
+<p class="drop-cap">Every program, no matter how clever its algorithms or how elegant its data structures, eventually needs to talk to the outside world. It needs to say "Hello!" It needs to ask "What's your name?" It needs to proudly announce "The answer is 42." In Go, the gatekeeper of this conversation between your program and the human sitting at the keyboard is the <code>fmt</code> package — short for "format." Think of it as Go's Swiss Army knife for input and output.</p>
+
+<p>If you've written even a single Go program, you've already met <code>fmt</code>. That trusty <code>fmt.Println("Hello, World!")</code> was your first handshake with it. But <code>fmt</code> is no one-trick pony. It can print integers in binary, pad strings with spaces, read user input, format floating-point numbers to exact decimal places, and even write to files. It's the waiter that takes your order <em>and</em> serves the food.</p>
+
+<p>The <code>fmt</code> package implements formatted I/O with functions analogous to C's <code>printf</code> and <code>scanf</code>. The format "verbs" are derived from C's but are simpler. Let's start by looking at the three amigos of output.</p>
+
+<!-- ============================== -->
+<!-- PRINT FUNCTIONS                -->
+<!-- ============================== -->
+
+<h3>Print Functions</h3>
+
+<p>Go gives you three primary functions for printing to the console. They look similar, but each has its own personality. It's like choosing between texting, calling, and sending a handwritten letter — same message, different delivery.</p>
+
+<h4>fmt.Print</h4>
+
+<p><code>fmt.Print</code> is the minimalist. It prints its arguments exactly as they are, with no newline at the end. If you pass multiple arguments, it adds a space between them <em>only</em> if neither is a string. It's the friend who says exactly what needs to be said and nothing more.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    fmt.Print("Hello, ")
+    fmt.Print("World!")
+    fmt.Print("\n")
+
+    fmt.Print("Age:", 25)
+    fmt.Print("\n")
+
+    fmt.Print(10, 20, 30)
+    fmt.Print("\n")
+}</pre>
+
+<div class="output">Hello, World!
+Age:25
+10 20 30</div>
+
+<p>Notice how <code>"Age:"</code> and <code>25</code> got glued together? That's because one of them is a string. But <code>10</code>, <code>20</code>, and <code>30</code> — all non-strings — got spaces between them. Quirky? A little. But that's <code>fmt.Print</code> for you.</p>
+
+<h4>fmt.Println</h4>
+
+<p><code>fmt.Println</code> is the friendly one. It always adds a space between arguments and slaps a newline at the end. It's like the friend who always ends a sentence with a smile. Most of the time, this is your go-to for quick debugging and simple output.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Hello,", "World!")
+    fmt.Println("Age:", 25)
+    fmt.Println(10, 20, 30)
+}</pre>
+
+<div class="output">Hello, World!
+Age: 25
+10 20 30</div>
+
+<p>Clean. Simple. A newline after every call. Spaces between every argument. No drama.</p>
+
+<h4>fmt.Printf</h4>
+
+<p><code>fmt.Printf</code> is the control freak — and I mean that as a compliment. It uses a <strong>format string</strong> with special <strong>verbs</strong> (those little <code>%</code> symbols) to give you pixel-perfect control over your output. It does <em>not</em> add a newline automatically — you need to put <code>\n</code> yourself.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    name := "Gopher"
+    age := 10
+    height := 1.75
+
+    fmt.Printf("Name: %s\n", name)
+    fmt.Printf("Age: %d years\n", age)
+    fmt.Printf("Height: %.2f meters\n", height)
+    fmt.Printf("In hex, %d is %x\n", age, age)
+}</pre>
+
+<div class="output">Name: Gopher
+Age: 10 years
+Height: 1.75 meters
+In hex, 10 is a</div>
+
+<div class="tip">Use <code>fmt.Println</code> for quick debugging. Use <code>fmt.Printf</code> when you need formatted, aligned, or precise output. Use <code>fmt.Print</code> when you want bare output without automatic newlines.</div>
+
+<div class="trap"><code>fmt.Printf</code> does <strong>not</strong> append a newline. If you forget <code>\n</code>, your next output will appear on the same line — or worse, your terminal prompt will merge with the output. Always remember the <code>\n</code>!</div>
+
+<!-- ============================== -->
+<!-- FORMAT VERBS — THE FULL LIST   -->
+<!-- ============================== -->
+
+<h3>Format Verbs — The Full List</h3>
+
+<p>Format verbs are the soul of <code>fmt.Printf</code>. They are placeholders in the format string that get replaced by the values you pass. Each verb starts with <code>%</code> followed by a character that tells Go <em>how</em> to format the value. Think of them as tiny instructions: "Show me this number in binary," "Pad this string to 20 characters," "Give me two decimal places, please."</p>
+
+<p>Let's go through them all — yes, <em>all</em> of them.</p>
+
+<h4>General Verbs</h4>
+
+<p>These work with any type. They're the universal translators of the format verb world.</p>
+
+<pre>package main
+
+import "fmt"
+
+type Point struct {
+    X, Y int
+}
+
+func main() {
+    p := Point{3, 7}
+
+    fmt.Printf("%%v:  %v\n", p)    // default format
+    fmt.Printf("%%+v: %+v\n", p)   // with field names
+    fmt.Printf("%%#v: %#v\n", p)   // Go-syntax representation
+    fmt.Printf("%%T:  %T\n", p)    // type of value
+    fmt.Printf("%%%%:  %%\n")      // literal percent sign
+}</pre>
+
+<div class="output">%v:  {3 7}
+%+v: {X:3 Y:7}
+%#v: main.Point{X:3, Y:7}
+%T:  main.Point
+%%:  %</div>
+
+<p><code>%v</code> is the "just show me what it looks like" verb. <code>%+v</code> is the "I want field names too" verb — invaluable for debugging structs. <code>%#v</code> is the "give me valid Go syntax" verb — so precise you could copy-paste the output into code. And <code>%T</code> tells you the type, which is priceless when you're debugging interfaces.</p>
+
+<h4>Boolean Verb</h4>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    fmt.Printf("%t\n", true)
+    fmt.Printf("%t\n", false)
+    fmt.Printf("%t\n", 1 == 2)
+}</pre>
+
+<div class="output">true
+false
+false</div>
+
+<p>Just <code>%t</code>. Simple as truth itself.</p>
+
+<h4>Integer Verbs</h4>
+
+<p>Integers have the most verbs because there are so many ways to represent a number. Decimal, binary, octal, hexadecimal, as a Unicode character, as a Unicode code point — the gang's all here.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    n := 255
+
+    fmt.Printf("%%d:  %d\n", n)     // decimal
+    fmt.Printf("%%b:  %b\n", n)     // binary
+    fmt.Printf("%%o:  %o\n", n)     // octal
+    fmt.Printf("%%O:  %O\n", n)     // octal with 0o prefix
+    fmt.Printf("%%x:  %x\n", n)     // hex lowercase
+    fmt.Printf("%%X:  %X\n", n)     // hex uppercase
+    fmt.Printf("%%c:  %c\n", 65)    // character (A)
+    fmt.Printf("%%U:  %U\n", 65)    // Unicode code point
+}</pre>
+
+<div class="output">%d:  255
+%b:  11111111
+%o:  377
+%O:  0o377
+%x:  ff
+%X:  FF
+%c:  A
+%U:  U+0041</div>
+
+<p>Notice <code>%O</code> gives you the <code>0o</code> prefix (Go 1.13+ style), while <code>%o</code> is just the digits. And <code>%c</code> treats the number as a Unicode code point and prints the corresponding character — <code>65</code> becomes <code>A</code>. Handy when you're doing character math!</p>
+
+<h4>Floating-Point Verbs</h4>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    f := 3.14159265358979
+
+    fmt.Printf("%%f:  %f\n", f)     // decimal point, no exponent
+    fmt.Printf("%%e:  %e\n", f)     // scientific notation (lowercase)
+    fmt.Printf("%%E:  %E\n", f)     // scientific notation (uppercase)
+    fmt.Printf("%%g:  %g\n", f)     // shortest representation
+    fmt.Printf("%%G:  %G\n", f)     // shortest (uppercase exponent)
+
+    big := 0.00000012345
+    fmt.Printf("\n%%f:  %f\n", big)
+    fmt.Printf("%%e:  %e\n", big)
+    fmt.Printf("%%g:  %g\n", big)
+}</pre>
+
+<div class="output">%f:  3.141593
+%e:  3.141593e+00
+%E:  3.141593E+00
+%g:  3.14159265358979
+%G:  3.14159265358979
+
+%f:  0.000000
+%e:  1.234500e-07
+%g:  1.2345e-07</div>
+
+<p><code>%f</code> is your everyday decimal format. <code>%e</code> and <code>%E</code> switch to scientific notation. <code>%g</code> is the clever one — it picks whichever of <code>%e</code> or <code>%f</code> produces a shorter output. For very small or very large numbers, <code>%g</code> is usually your best friend.</p>
+
+<h4>String and Byte Slice Verbs</h4>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    s := "Hello, Go!"
+
+    fmt.Printf("%%s:  %s\n", s)     // plain string
+    fmt.Printf("%%q:  %q\n", s)     // double-quoted, escaped
+    fmt.Printf("%%x:  %x\n", s)     // hex of each byte (lowercase)
+    fmt.Printf("%%X:  %X\n", s)     // hex of each byte (uppercase)
+}</pre>
+
+<div class="output">%s:  Hello, Go!
+%q:  "Hello, Go!"
+%x:  48656c6c6f2c20476f21
+%X:  48656C6C6F2C20476F21</div>
+
+<p><code>%q</code> is particularly useful — it wraps the string in double quotes and escapes special characters. Paste it into Go code and it's a valid string literal. <code>%x</code> dumps the raw bytes in hex, which is useful for debugging encoding issues.</p>
+
+<h4>Pointer Verb</h4>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    x := 42
+    fmt.Printf("%%p:  %p\n", &amp;x)
+}</pre>
+
+<div class="output">%p:  0xc000012090</div>
+
+<p>The memory address, prefixed with <code>0x</code>. The actual value will differ every time you run it — memory addresses are like parking spots, you get whatever's available.</p>
+
+<h4>Width and Precision</h4>
+
+<p>Now we enter the realm of <strong>formatting finesse</strong>. Width and precision let you control exactly how wide your output is and how many decimal places to show. This is how you build beautiful tables and aligned output.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    // Width for integers
+    fmt.Printf("[%10d]\n", 42)       // right-aligned, width 10
+    fmt.Printf("[%-10d]\n", 42)      // left-aligned, width 10
+    fmt.Printf("[%010d]\n", 42)      // zero-padded, width 10
+
+    fmt.Println()
+
+    // Precision for floats
+    fmt.Printf("[%.2f]\n", 3.14159)  // 2 decimal places
+    fmt.Printf("[%.5f]\n", 3.14159)  // 5 decimal places
+    fmt.Printf("[%10.2f]\n", 3.14159) // width 10, 2 decimal places
+    fmt.Printf("[%-10.2f]\n", 3.14159) // left-aligned
+
+    fmt.Println()
+
+    // Width for strings
+    fmt.Printf("[%20s]\n", "Gopher")  // right-aligned
+    fmt.Printf("[%-20s]\n", "Gopher") // left-aligned
+    fmt.Printf("[%.3s]\n", "Gopher")  // truncated to 3 chars
+}</pre>
+
+<div class="output">[        42]
+[42        ]
+[0000000042]
+
+[3.14]
+[3.14159]
+[      3.14]
+[3.14      ]
+
+[              Gopher]
+[Gopher              ]
+[Gop]</div>
+
+<p>Let's break down the notation:</p>
+<ul>
+    <li><code>%10d</code> — make the field at least 10 characters wide, right-aligned (default)</li>
+    <li><code>%-10d</code> — same width, but left-aligned (the minus flag)</li>
+    <li><code>%010d</code> — pad with zeros instead of spaces</li>
+    <li><code>%.2f</code> — show exactly 2 digits after the decimal point</li>
+    <li><code>%10.2f</code> — width 10, precision 2</li>
+    <li><code>%.3s</code> — truncate the string to 3 characters</li>
+</ul>
+
+<div class="tip">Think of width and precision as the "column width" and "decimal places" knobs on a fancy calculator display. Width controls the minimum space allocated; precision controls how much detail is shown.</div>
+
+<p>Here's a practical example — building a formatted table:</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    fmt.Printf("%-15s %5s %10s\n", "Item", "Qty", "Price")
+    fmt.Printf("%-15s %5s %10s\n", "----", "---", "-----")
+    fmt.Printf("%-15s %5d %10.2f\n", "Widget", 4, 9.99)
+    fmt.Printf("%-15s %5d %10.2f\n", "Gadget", 2, 24.50)
+    fmt.Printf("%-15s %5d %10.2f\n", "Thingamajig", 12, 1.25)
+    fmt.Printf("%-15s %5s %10s\n", "", "", "----------")
+    fmt.Printf("%-15s %5s %10.2f\n", "Total", "", 4*9.99+2*24.50+12*1.25)
+}</pre>
+
+<div class="output">Item              Qty      Price
+----              ---      -----
+Widget              4       9.99
+Gadget              2      24.50
+Thingamajig        12       1.25
+                          ----------
+Total                     103.96</div>
+
+<p>Beautiful, isn't it? That's the power of <code>Printf</code> with width and precision. Restaurant receipts, report cards, inventory lists — you can format them all.</p>
+
+<div class="note">The <code>+</code> flag forces a sign on numbers: <code>fmt.Printf("%+d", 42)</code> prints <code>+42</code>. The <code>#</code> flag adds prefixes: <code>%#x</code> prints <code>0xff</code>, <code>%#o</code> prints <code>0377</code>, and <code>%#b</code> prints <code>0b11111111</code>.</div>
+
+<!-- ============================== -->
+<!-- SPRINTF AND FPRINTF            -->
+<!-- ============================== -->
+
+<h3>Sprintf and Fprintf</h3>
+
+<p>So far, all our output has gone straight to the console. But what if you want to build a formatted string without printing it? Or what if you want to write to a file instead of the screen? Enter <code>Sprintf</code> and <code>Fprintf</code> — the siblings of <code>Printf</code>.</p>
+
+<h4>fmt.Sprintf — Build a String</h4>
+
+<p><code>Sprintf</code> works exactly like <code>Printf</code>, but instead of printing to the console, it <strong>returns a string</strong>. Think of it as Printf's introverted sibling — it formats the text but keeps it to itself.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    name := "Gopher"
+    age := 10
+
+    greeting := fmt.Sprintf("Hello, %s! You are %d years old.", name, age)
+    fmt.Println(greeting)
+
+    // Useful for building error messages
+    errMsg := fmt.Sprintf("invalid port: %d (must be 1-65535)", 99999)
+    fmt.Println(errMsg)
+
+    // Useful for building file paths
+    path := fmt.Sprintf("/users/%s/documents/%s.txt", "alice", "report")
+    fmt.Println(path)
+}</pre>
+
+<div class="output">Hello, Gopher! You are 10 years old.
+invalid port: 99999 (must be 1-65535)
+/users/alice/documents/report.txt</div>
+
+<p><code>Sprintf</code> is incredibly useful. You'll use it for building error messages, constructing file paths, creating log entries, generating SQL queries (though use parameterized queries for safety!), and a hundred other things. If <code>Printf</code> is the public speaker, <code>Sprintf</code> is the speechwriter.</p>
+
+<h4>fmt.Fprintf — Write to Any Writer</h4>
+
+<p><code>Fprintf</code> is the most flexible of the three. It takes an <code>io.Writer</code> as its first argument and writes the formatted text to it. Since <code>os.Stdout</code> and <code>os.Stderr</code> are <code>io.Writer</code>s, you can use <code>Fprintf</code> to write to them explicitly. You can also write to files, network connections, or any type that implements <code>io.Writer</code>.</p>
+
+<pre>package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    // Write to stdout (same as Printf)
+    fmt.Fprintf(os.Stdout, "This goes to stdout: %d\n", 42)
+
+    // Write to stderr (for error messages)
+    fmt.Fprintf(os.Stderr, "Error: %s\n", "something went wrong")
+
+    // In practice, you'd also write to files:
+    // f, _ := os.Create("output.txt")
+    // fmt.Fprintf(f, "Hello, file! The answer is %d\n", 42)
+    // f.Close()
+}</pre>
+
+<div class="output">This goes to stdout: 42
+Error: something went wrong</div>
+
+<div class="note"><code>fmt.Printf(...)</code> is equivalent to <code>fmt.Fprintf(os.Stdout, ...)</code>. Internally, that's exactly what <code>Printf</code> does. So when you call <code>Printf</code>, you're really calling <code>Fprintf</code> with <code>os.Stdout</code> as the destination.</div>
+
+<p>There are also <code>fmt.Sprintln</code>, <code>fmt.Sprint</code>, <code>fmt.Fprintln</code>, and <code>fmt.Fprint</code> variants that mirror the behavior of <code>Println</code> and <code>Print</code> respectively — just with string-returning or writer-targeting semantics.</p>
+
+<!-- ============================== -->
+<!-- SCAN FUNCTIONS                 -->
+<!-- ============================== -->
+
+<h3>Scan Functions</h3>
+
+<p>Printing is only half the conversation. Now let's learn how to <em>listen</em>. Go's <code>fmt</code> package provides three scanning functions that read input from standard input. If <code>Printf</code> is the mouth, these are the ears.</p>
+
+<h4>fmt.Scan</h4>
+
+<p><code>fmt.Scan</code> reads space-separated tokens from standard input and stores them in the variables you pass (as pointers). It treats newlines as spaces — so it happily reads across multiple lines.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var name string
+    var age int
+
+    fmt.Print("Enter name and age: ")
+    n, err := fmt.Scan(&amp;name, &amp;age)
+
+    fmt.Printf("Read %d items. Name: %s, Age: %d\n", n, name, age)
+    if err != nil {
+        fmt.Println("Error:", err)
+    }
+}</pre>
+
+<div class="output">Enter name and age: Gopher 10
+Read 2 items. Name: Gopher, Age: 10</div>
+
+<p><code>fmt.Scan</code> returns two values: the number of items successfully scanned, and an error (if any). Always check the error — what if the user types "banana" when you expected a number?</p>
+
+<h4>fmt.Scanf</h4>
+
+<p><code>fmt.Scanf</code> is the formatted scanner. Like <code>Printf</code> has a format string, <code>Scanf</code> uses a format string to describe the expected input pattern.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var day, month, year int
+
+    fmt.Print("Enter date (dd/mm/yyyy): ")
+    fmt.Scanf("%d/%d/%d", &amp;day, &amp;month, &amp;year)
+
+    fmt.Printf("Day: %d, Month: %d, Year: %d\n", day, month, year)
+}</pre>
+
+<div class="output">Enter date (dd/mm/yyyy): 25/12/2024
+Day: 25, Month: 12, Year: 2024</div>
+
+<div class="trap"><code>fmt.Scanf</code> on some operating systems (notably Windows) can behave differently with newlines. It expects the input to match the format string <em>exactly</em>, including whitespace. For robust cross-platform input, prefer <code>bufio.Scanner</code> (covered later).</div>
+
+<h4>fmt.Scanln</h4>
+
+<p><code>fmt.Scanln</code> is like <code>fmt.Scan</code>, but it stops scanning at a newline. It won't read across lines. Think of it as the polite version: "I'll only listen until you press Enter."</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var first, last string
+
+    fmt.Print("Enter first and last name: ")
+    fmt.Scanln(&amp;first, &amp;last)
+
+    fmt.Printf("Hello, %s %s!\n", first, last)
+}</pre>
+
+<div class="output">Enter first and last name: Rob Pike
+Hello, Rob Pike!</div>
+
+<p>All three scan functions return <code>(n int, err error)</code> — the count of items read and any error encountered.</p>
+
+<div class="note">
+    <strong>Whitespace handling summary:</strong><br>
+    <code>fmt.Scan</code> — newlines are treated as spaces; reads across lines.<br>
+    <code>fmt.Scanln</code> — stops at newline; all values must be on one line.<br>
+    <code>fmt.Scanf</code> — follows format string exactly; whitespace in format matches whitespace in input.
+</div>
+
+<!-- ============================== -->
+<!-- SSCAN AND FSCAN                -->
+<!-- ============================== -->
+
+<h3>Sscan and Fscan</h3>
+
+<p>Just as <code>Sprintf</code> builds a string and <code>Fprintf</code> writes to a writer, the scan family has equivalents that read from strings and readers instead of <code>os.Stdin</code>.</p>
+
+<h4>fmt.Sscan, fmt.Sscanf, fmt.Sscanln</h4>
+
+<p>These read from a <strong>string</strong> instead of standard input. Extremely useful for parsing data you've already loaded into memory.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    // Sscan — space-separated tokens from a string
+    var x, y int
+    fmt.Sscan("10 20", &amp;x, &amp;y)
+    fmt.Printf("x=%d, y=%d\n", x, y)
+
+    // Sscanf — formatted scanning from a string
+    var name string
+    var score float64
+    fmt.Sscanf("Alice:95.5", "%s:%f", &amp;name, &amp;score)
+    // Note: %s stops at whitespace, so this reads "Alice:95.5" into name
+    // Better approach:
+    fmt.Sscanf("Alice 95.5", "%s %f", &amp;name, &amp;score)
+    fmt.Printf("Name: %s, Score: %.1f\n", name, score)
+
+    // Sscanln — stops at newline
+    var a, b string
+    fmt.Sscanln("hello world", &amp;a, &amp;b)
+    fmt.Printf("a=%s, b=%s\n", a, b)
+}</pre>
+
+<div class="output">x=10, y=20
+Name: Alice, Score: 95.5
+a=hello, b=world</div>
+
+<h4>fmt.Fscan, fmt.Fscanf, fmt.Fscanln</h4>
+
+<p>These read from any <code>io.Reader</code> — a file, a network connection, a string reader, or even <code>os.Stdin</code> (since it implements <code>io.Reader</code>). In fact, <code>fmt.Scan</code> is just <code>fmt.Fscan(os.Stdin, ...)</code> under the hood.</p>
+
+<pre>package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    reader := strings.NewReader("42 3.14 hello")
+
+    var i int
+    var f float64
+    var s string
+
+    fmt.Fscan(reader, &amp;i, &amp;f, &amp;s)
+    fmt.Printf("int=%d, float=%.2f, string=%s\n", i, f, s)
+}</pre>
+
+<div class="output">int=42, float=3.14, string=hello</div>
+
+<div class="tip"><code>Sscan</code> functions are perfect for unit testing — you can test your parsing logic without needing actual user input or file I/O. Feed in a string, check the results.</div>
+
+<!-- ============================== -->
+<!-- BUFIO.SCANNER                  -->
+<!-- ============================== -->
+
+<h3>bufio.Scanner</h3>
+
+<p>Here's the thing about <code>fmt.Scan</code> and friends — they work fine for simple inputs, but they can be fussy. They choke on spaces in names, they behave weirdly across platforms, and they don't handle long lines gracefully. For <em>real-world</em> input reading, Go programmers reach for <code>bufio.Scanner</code>.</p>
+
+<p><code>bufio.Scanner</code> is like hiring a professional secretary to handle your incoming mail. It reads input line by line (by default), handles buffering automatically, and is blissfully cross-platform.</p>
+
+<h4>Basic Line Reading</h4>
+
+<pre>package main
+
+import (
+    "bufio"
+    "fmt"
+    "os"
+)
+
+func main() {
+    scanner := bufio.NewScanner(os.Stdin)
+
+    fmt.Print("What is your full name? ")
+    scanner.Scan()
+    name := scanner.Text()
+
+    fmt.Print("What is your favorite quote? ")
+    scanner.Scan()
+    quote := scanner.Text()
+
+    fmt.Printf("\n%s once said: %q\n", name, quote)
+}</pre>
+
+<div class="output">What is your full name? Rob Pike
+What is your favorite quote? Simplicity is complicated.
+
+Rob Pike once said: "Simplicity is complicated."</div>
+
+<p>Notice how <code>scanner.Scan()</code> reads the <em>entire line</em>, including spaces. No more splitting "Rob Pike" into "Rob" and "Pike"! The <code>scanner.Text()</code> method returns the line as a string (without the trailing newline).</p>
+
+<h4>Reading Multiple Lines in a Loop</h4>
+
+<pre>package main
+
+import (
+    "bufio"
+    "fmt"
+    "os"
+)
+
+func main() {
+    scanner := bufio.NewScanner(os.Stdin)
+    fmt.Println("Enter lines of text (Ctrl+D to stop):")
+
+    lineNum := 0
+    for scanner.Scan() {
+        lineNum++
+        line := scanner.Text()
+        fmt.Printf("  Line %d: %s\n", lineNum, line)
+    }
+
+    if err := scanner.Err(); err != nil {
+        fmt.Fprintln(os.Stderr, "Error reading input:", err)
+    }
+
+    fmt.Printf("\nTotal lines read: %d\n", lineNum)
+}</pre>
+
+<p><code>scanner.Scan()</code> returns <code>true</code> if it successfully reads a line, and <code>false</code> when it hits EOF or an error. Always check <code>scanner.Err()</code> after the loop — if there was an error (as opposed to a normal EOF), you'll want to know about it.</p>
+
+<h4>Custom Split Functions</h4>
+
+<p>By default, <code>bufio.Scanner</code> splits on lines. But you can change that! Go provides built-in split functions, and you can write your own.</p>
+
+<pre>package main
+
+import (
+    "bufio"
+    "fmt"
+    "strings"
+)
+
+func main() {
+    input := "The quick brown fox jumps over the lazy dog"
+    scanner := bufio.NewScanner(strings.NewReader(input))
+
+    // Split by words instead of lines
+    scanner.Split(bufio.ScanWords)
+
+    wordCount := 0
+    for scanner.Scan() {
+        wordCount++
+        fmt.Printf("Word %d: %s\n", wordCount, scanner.Text())
+    }
+    fmt.Printf("\nTotal words: %d\n", wordCount)
+}</pre>
+
+<div class="output">Word 1: The
+Word 2: quick
+Word 3: brown
+Word 4: fox
+Word 5: jumps
+Word 6: over
+Word 7: the
+Word 8: lazy
+Word 9: dog
+
+Total words: 9</div>
+
+<p>Built-in split functions include:</p>
+<ul>
+    <li><code>bufio.ScanLines</code> — the default; splits on newlines</li>
+    <li><code>bufio.ScanWords</code> — splits on whitespace</li>
+    <li><code>bufio.ScanRunes</code> — splits on individual UTF-8 runes</li>
+    <li><code>bufio.ScanBytes</code> — splits on individual bytes</li>
+</ul>
+
+<div class="note">The default maximum token size for <code>bufio.Scanner</code> is 64 KB. If you're reading lines longer than that (say, a massive JSON blob on one line), you'll need to increase the buffer: <code>scanner.Buffer(make([]byte, 1024*1024), 1024*1024)</code> sets a 1 MB buffer.</div>
+
+<!-- ============================== -->
+<!-- BUFIO.READER                   -->
+<!-- ============================== -->
+
+<h3>bufio.Reader</h3>
+
+<p>If <code>bufio.Scanner</code> is the professional secretary, <code>bufio.Reader</code> is the personal assistant who's been with you for twenty years. It's lower-level, more flexible, and gives you finer control over how you read input. It's been around since Go 1.0 and isn't going anywhere.</p>
+
+<h4>ReadString</h4>
+
+<p><code>ReadString</code> reads until it encounters the specified delimiter byte (including the delimiter itself).</p>
+
+<pre>package main
+
+import (
+    "bufio"
+    "fmt"
+    "os"
+    "strings"
+)
+
+func main() {
+    reader := bufio.NewReader(os.Stdin)
+
+    fmt.Print("Enter your address: ")
+    input, err := reader.ReadString('\n')
+    if err != nil {
+        fmt.Println("Error:", err)
+        return
+    }
+
+    // ReadString includes the delimiter, so trim it
+    input = strings.TrimSpace(input)
+    fmt.Printf("Address: %q\n", input)
+}</pre>
+
+<div class="output">Enter your address: 123 Gopher Lane, Suite 42
+Address: "123 Gopher Lane, Suite 42"</div>
+
+<div class="trap"><code>ReadString('\n')</code> includes the newline character in the returned string. Always <code>strings.TrimSpace()</code> or <code>strings.TrimRight(input, "\n")</code> to clean it up, or you'll end up with mysterious blank lines in your output.</div>
+
+<h4>ReadBytes</h4>
+
+<p><code>ReadBytes</code> works the same as <code>ReadString</code>, but returns a <code>[]byte</code> instead of a <code>string</code>.</p>
+
+<pre>package main
+
+import (
+    "bufio"
+    "fmt"
+    "strings"
+)
+
+func main() {
+    reader := bufio.NewReader(strings.NewReader("Hello\nWorld\n"))
+
+    data, _ := reader.ReadBytes('\n')
+    fmt.Printf("Bytes: %v\n", data)
+    fmt.Printf("String: %s", string(data))
+}</pre>
+
+<div class="output">Bytes: [72 101 108 108 111 10]
+String: Hello</div>
+
+<h4>When to Use Reader vs Scanner</h4>
+
+<table>
+    <tr>
+        <th>Feature</th>
+        <th>bufio.Scanner</th>
+        <th>bufio.Reader</th>
+    </tr>
+    <tr>
+        <td>Simplicity</td>
+        <td>Simpler API</td>
+        <td>More verbose</td>
+    </tr>
+    <tr>
+        <td>Line reading</td>
+        <td>Excellent (no delimiter in result)</td>
+        <td>Good (must trim delimiter)</td>
+    </tr>
+    <tr>
+        <td>Custom delimiters</td>
+        <td>Via custom split functions</td>
+        <td>Any byte as delimiter</td>
+    </tr>
+    <tr>
+        <td>Token size limit</td>
+        <td>Default 64 KB (configurable)</td>
+        <td>No limit (reads until delimiter or EOF)</td>
+    </tr>
+    <tr>
+        <td>Best for</td>
+        <td>Line-by-line processing, word splitting</td>
+        <td>Interactive prompts, large lines, byte-level control</td>
+    </tr>
+    <tr>
+        <td>Error handling</td>
+        <td>Check after loop with Err()</td>
+        <td>Returned with each read call</td>
+    </tr>
+</table>
+
+<div class="tip">Rule of thumb: start with <code>bufio.Scanner</code>. It's simpler and covers 90% of use cases. Switch to <code>bufio.Reader</code> when you need to read very long lines, use custom delimiters, or need immediate per-read error handling.</div>
+
+<!-- ============================== -->
+<!-- OS.STDIN, OS.STDOUT, OS.STDERR -->
+<!-- ============================== -->
+
+<h3>os.Stdin, os.Stdout, os.Stderr</h3>
+
+<p>Beneath all the convenience of <code>fmt</code> and <code>bufio</code>, there are three raw I/O streams that every program has from birth. They're like the three ports on the back of every computer: one for input, one for normal output, and one for screaming about errors.</p>
+
+<pre>package main
+
+import "os"
+
+func main() {
+    // Write directly to stdout
+    os.Stdout.WriteString("This goes to standard output\n")
+
+    // Write directly to stderr
+    os.Stderr.WriteString("This goes to standard error\n")
+
+    // Read raw bytes from stdin
+    buf := make([]byte, 100)
+    os.Stdout.WriteString("Type something: ")
+    n, _ := os.Stdin.Read(buf)
+    os.Stdout.WriteString("You typed: " + string(buf[:n]))
+}</pre>
+
+<div class="output">This goes to standard output
+This goes to standard error
+Type something: Hello!
+You typed: Hello!</div>
+
+<p>All three are of type <code>*os.File</code>, which implements both <code>io.Reader</code> and <code>io.Writer</code>. This means you can pass them to any function that expects these interfaces.</p>
+
+<ul>
+    <li><code>os.Stdin</code> — standard input (file descriptor 0). This is where keyboard input comes from.</li>
+    <li><code>os.Stdout</code> — standard output (file descriptor 1). This is where <code>fmt.Println</code> writes.</li>
+    <li><code>os.Stderr</code> — standard error (file descriptor 2). This is where error messages should go.</li>
+</ul>
+
+<div class="note">
+    <strong>Why separate stdout and stderr?</strong> Because in the terminal, you can redirect them independently. For example: <code>./myprogram &gt; output.txt 2&gt; errors.txt</code> sends normal output to one file and errors to another. If you mix them, you can't separate the wheat from the chaff later.
+</div>
+
+<p>Here's a practical example showing the difference:</p>
+
+<pre>package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    fmt.Fprintln(os.Stdout, "Processing file...")
+    fmt.Fprintln(os.Stdout, "Row 1: OK")
+    fmt.Fprintln(os.Stdout, "Row 2: OK")
+    fmt.Fprintln(os.Stderr, "Warning: Row 3 has missing fields")
+    fmt.Fprintln(os.Stdout, "Row 3: Skipped")
+    fmt.Fprintln(os.Stdout, "Done. 2 of 3 rows processed.")
+}</pre>
+
+<p>If you run this as <code>go run main.go 2>/dev/null</code>, the warning disappears. If you run it as <code>go run main.go > /dev/null</code>, <em>only</em> the warning shows. That's the power of separate streams.</p>
+
+<!-- ============================== -->
+<!-- FORMATTED OUTPUT TABLE         -->
+<!-- ============================== -->
+
+<h3>Formatted Output Table — Complete Reference</h3>
+
+<p>Here it is — the <strong>grand reference table</strong> of every format verb in Go's <code>fmt</code> package. Print this. Bookmark this. Tattoo it on your forearm. You'll need it.</p>
+
+<h4>General Verbs</h4>
+
+<table>
+    <tr>
+        <th>Verb</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Output</th>
+    </tr>
+    <tr>
+        <td><code>%v</code></td>
+        <td>Default format</td>
+        <td><code>Printf("%v", Point{1,2})</code></td>
+        <td><code>{1 2}</code></td>
+    </tr>
+    <tr>
+        <td><code>%+v</code></td>
+        <td>Default with field names (structs)</td>
+        <td><code>Printf("%+v", Point{1,2})</code></td>
+        <td><code>{X:1 Y:2}</code></td>
+    </tr>
+    <tr>
+        <td><code>%#v</code></td>
+        <td>Go-syntax representation</td>
+        <td><code>Printf("%#v", Point{1,2})</code></td>
+        <td><code>main.Point{X:1, Y:2}</code></td>
+    </tr>
+    <tr>
+        <td><code>%T</code></td>
+        <td>Type of the value</td>
+        <td><code>Printf("%T", 42)</code></td>
+        <td><code>int</code></td>
+    </tr>
+    <tr>
+        <td><code>%%</code></td>
+        <td>Literal percent sign</td>
+        <td><code>Printf("100%%")</code></td>
+        <td><code>100%</code></td>
+    </tr>
+</table>
+
+<h4>Boolean</h4>
+
+<table>
+    <tr>
+        <th>Verb</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Output</th>
+    </tr>
+    <tr>
+        <td><code>%t</code></td>
+        <td>Boolean value</td>
+        <td><code>Printf("%t", true)</code></td>
+        <td><code>true</code></td>
+    </tr>
+</table>
+
+<h4>Integer</h4>
+
+<table>
+    <tr>
+        <th>Verb</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Output</th>
+    </tr>
+    <tr>
+        <td><code>%d</code></td>
+        <td>Decimal (base 10)</td>
+        <td><code>Printf("%d", 255)</code></td>
+        <td><code>255</code></td>
+    </tr>
+    <tr>
+        <td><code>%b</code></td>
+        <td>Binary (base 2)</td>
+        <td><code>Printf("%b", 255)</code></td>
+        <td><code>11111111</code></td>
+    </tr>
+    <tr>
+        <td><code>%o</code></td>
+        <td>Octal (base 8)</td>
+        <td><code>Printf("%o", 255)</code></td>
+        <td><code>377</code></td>
+    </tr>
+    <tr>
+        <td><code>%O</code></td>
+        <td>Octal with 0o prefix</td>
+        <td><code>Printf("%O", 255)</code></td>
+        <td><code>0o377</code></td>
+    </tr>
+    <tr>
+        <td><code>%x</code></td>
+        <td>Hexadecimal (lowercase)</td>
+        <td><code>Printf("%x", 255)</code></td>
+        <td><code>ff</code></td>
+    </tr>
+    <tr>
+        <td><code>%X</code></td>
+        <td>Hexadecimal (uppercase)</td>
+        <td><code>Printf("%X", 255)</code></td>
+        <td><code>FF</code></td>
+    </tr>
+    <tr>
+        <td><code>%c</code></td>
+        <td>Character (Unicode code point)</td>
+        <td><code>Printf("%c", 65)</code></td>
+        <td><code>A</code></td>
+    </tr>
+    <tr>
+        <td><code>%U</code></td>
+        <td>Unicode format</td>
+        <td><code>Printf("%U", 65)</code></td>
+        <td><code>U+0041</code></td>
+    </tr>
+</table>
+
+<h4>Floating-Point</h4>
+
+<table>
+    <tr>
+        <th>Verb</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Output</th>
+    </tr>
+    <tr>
+        <td><code>%f</code></td>
+        <td>Decimal point, no exponent</td>
+        <td><code>Printf("%f", 3.14)</code></td>
+        <td><code>3.140000</code></td>
+    </tr>
+    <tr>
+        <td><code>%.2f</code></td>
+        <td>Decimal with precision</td>
+        <td><code>Printf("%.2f", 3.14159)</code></td>
+        <td><code>3.14</code></td>
+    </tr>
+    <tr>
+        <td><code>%e</code></td>
+        <td>Scientific notation (lowercase)</td>
+        <td><code>Printf("%e", 3.14)</code></td>
+        <td><code>3.140000e+00</code></td>
+    </tr>
+    <tr>
+        <td><code>%E</code></td>
+        <td>Scientific notation (uppercase)</td>
+        <td><code>Printf("%E", 3.14)</code></td>
+        <td><code>3.140000E+00</code></td>
+    </tr>
+    <tr>
+        <td><code>%g</code></td>
+        <td>Shortest of %e or %f</td>
+        <td><code>Printf("%g", 3.14)</code></td>
+        <td><code>3.14</code></td>
+    </tr>
+    <tr>
+        <td><code>%G</code></td>
+        <td>Shortest of %E or %f</td>
+        <td><code>Printf("%G", 3.14e10)</code></td>
+        <td><code>3.14E+10</code></td>
+    </tr>
+</table>
+
+<h4>String and Bytes</h4>
+
+<table>
+    <tr>
+        <th>Verb</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Output</th>
+    </tr>
+    <tr>
+        <td><code>%s</code></td>
+        <td>Plain string</td>
+        <td><code>Printf("%s", "Go")</code></td>
+        <td><code>Go</code></td>
+    </tr>
+    <tr>
+        <td><code>%q</code></td>
+        <td>Double-quoted, escaped</td>
+        <td><code>Printf("%q", "Go\n")</code></td>
+        <td><code>"Go\n"</code></td>
+    </tr>
+    <tr>
+        <td><code>%x</code></td>
+        <td>Hex dump (lowercase)</td>
+        <td><code>Printf("%x", "Go")</code></td>
+        <td><code>476f</code></td>
+    </tr>
+    <tr>
+        <td><code>%X</code></td>
+        <td>Hex dump (uppercase)</td>
+        <td><code>Printf("%X", "Go")</code></td>
+        <td><code>476F</code></td>
+    </tr>
+</table>
+
+<h4>Pointer</h4>
+
+<table>
+    <tr>
+        <th>Verb</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Output</th>
+    </tr>
+    <tr>
+        <td><code>%p</code></td>
+        <td>Pointer address (hex with 0x)</td>
+        <td><code>Printf("%p", &amp;x)</code></td>
+        <td><code>0xc000012090</code></td>
+    </tr>
+</table>
+
+<h4>Width, Precision, and Flags</h4>
+
+<table>
+    <tr>
+        <th>Syntax</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Output</th>
+    </tr>
+    <tr>
+        <td><code>%10d</code></td>
+        <td>Width 10, right-aligned</td>
+        <td><code>Printf("[%10d]", 42)</code></td>
+        <td><code>[        42]</code></td>
+    </tr>
+    <tr>
+        <td><code>%-10d</code></td>
+        <td>Width 10, left-aligned</td>
+        <td><code>Printf("[%-10d]", 42)</code></td>
+        <td><code>[42        ]</code></td>
+    </tr>
+    <tr>
+        <td><code>%010d</code></td>
+        <td>Width 10, zero-padded</td>
+        <td><code>Printf("[%010d]", 42)</code></td>
+        <td><code>[0000000042]</code></td>
+    </tr>
+    <tr>
+        <td><code>%+d</code></td>
+        <td>Always show sign</td>
+        <td><code>Printf("%+d", 42)</code></td>
+        <td><code>+42</code></td>
+    </tr>
+    <tr>
+        <td><code>% d</code></td>
+        <td>Space for positive, minus for negative</td>
+        <td><code>Printf("% d", 42)</code></td>
+        <td><code> 42</code></td>
+    </tr>
+    <tr>
+        <td><code>%#x</code></td>
+        <td>Alternate format (0x prefix for hex)</td>
+        <td><code>Printf("%#x", 255)</code></td>
+        <td><code>0xff</code></td>
+    </tr>
+    <tr>
+        <td><code>%#o</code></td>
+        <td>Alternate format (0 prefix for octal)</td>
+        <td><code>Printf("%#o", 255)</code></td>
+        <td><code>0377</code></td>
+    </tr>
+    <tr>
+        <td><code>%.2f</code></td>
+        <td>Precision 2 for float</td>
+        <td><code>Printf("%.2f", 3.14159)</code></td>
+        <td><code>3.14</code></td>
+    </tr>
+    <tr>
+        <td><code>%10.2f</code></td>
+        <td>Width 10, precision 2</td>
+        <td><code>Printf("[%10.2f]", 3.14)</code></td>
+        <td><code>[      3.14]</code></td>
+    </tr>
+    <tr>
+        <td><code>%.5s</code></td>
+        <td>Truncate string to 5 chars</td>
+        <td><code>Printf("%.5s", "Gopher")</code></td>
+        <td><code>Gophe</code></td>
+    </tr>
+    <tr>
+        <td><code>%*d</code></td>
+        <td>Width from argument</td>
+        <td><code>Printf("%*d", 10, 42)</code></td>
+        <td><code>        42</code></td>
+    </tr>
+</table>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>The <code>fmt</code> package is Go's primary tool for formatted console input and output.</li>
+        <li><code>fmt.Print</code> outputs without a trailing newline. <code>fmt.Println</code> adds spaces and a newline. <code>fmt.Printf</code> uses format verbs for precise control.</li>
+        <li>Format verbs start with <code>%</code>: <code>%d</code> for integers, <code>%f</code> for floats, <code>%s</code> for strings, <code>%v</code> for any value, <code>%T</code> for types, and many more.</li>
+        <li>Width (<code>%10d</code>) and precision (<code>%.2f</code>) control alignment and decimal places. Use <code>-</code> for left-alignment, <code>0</code> for zero-padding, <code>+</code> for explicit signs.</li>
+        <li><code>fmt.Sprintf</code> returns a formatted string instead of printing it. <code>fmt.Fprintf</code> writes to any <code>io.Writer</code>.</li>
+        <li><code>fmt.Scan</code>, <code>fmt.Scanf</code>, and <code>fmt.Scanln</code> read from standard input. Their <code>Sscan</code> and <code>Fscan</code> variants read from strings and readers.</li>
+        <li><code>bufio.Scanner</code> is the preferred tool for robust line-by-line input. Use <code>scanner.Scan()</code> in a loop, <code>scanner.Text()</code> for the data, and <code>scanner.Err()</code> to check for errors.</li>
+        <li><code>bufio.Scanner</code> supports custom split functions: <code>ScanLines</code> (default), <code>ScanWords</code>, <code>ScanRunes</code>, <code>ScanBytes</code>.</li>
+        <li><code>bufio.Reader</code> gives lower-level control with <code>ReadString</code>, <code>ReadBytes</code>, and <code>ReadLine</code>. Use it for very long lines or interactive prompts.</li>
+        <li><code>os.Stdin</code>, <code>os.Stdout</code>, and <code>os.Stderr</code> are the three standard I/O streams. They are <code>*os.File</code> values implementing <code>io.Reader</code>/<code>io.Writer</code>.</li>
+        <li>Use <code>os.Stderr</code> for error messages so they can be redirected independently from normal output.</li>
+        <li>Always check errors from scan functions — user input is unpredictable!</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISE                       -->
+<!-- ============================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is the difference between <code>fmt.Print</code>, <code>fmt.Println</code>, and <code>fmt.Printf</code>? When would you choose each one?</li>
+        <li>What does the format verb <code>%v</code> do? How is it different from <code>%+v</code> and <code>%#v</code>?</li>
+        <li>Explain the difference between <code>%f</code>, <code>%e</code>, and <code>%g</code> for floating-point numbers. When is <code>%g</code> preferred?</li>
+        <li>What does <code>fmt.Sprintf</code> return? How is it different from <code>fmt.Printf</code> and <code>fmt.Fprintf</code>?</li>
+        <li>Why does <code>fmt.Scanln</code> stop at a newline but <code>fmt.Scan</code> does not? What are the implications for reading multi-word input?</li>
+        <li>Explain the difference between <code>bufio.Scanner</code> and <code>bufio.Reader</code>. When would you prefer one over the other?</li>
+        <li>What is the default maximum token size for <code>bufio.Scanner</code>? How can you increase it?</li>
+        <li>Why should error messages be written to <code>os.Stderr</code> instead of <code>os.Stdout</code>? Give a practical terminal command that demonstrates why this matters.</li>
+        <li>What are the four built-in split functions for <code>bufio.Scanner</code>? Describe what each one splits on.</li>
+        <li>What does the <code>#</code> flag do in format verbs like <code>%#x</code>, <code>%#o</code>, and <code>%#v</code>?</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+    <ol>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    name := "Gopher"
+    fmt.Printf("Hello, %d!\n", name)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    var age int
+    fmt.Println("Enter age: ")
+    fmt.Scan(age)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("Score: %f\n", 95)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import (
+    "bufio"
+    "fmt"
+)
+func main() {
+    scanner := bufio.NewScanner()
+    scanner.Scan()
+    fmt.Println(scanner.Text())
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    var x, y int
+    fmt.Sscanf("10-20", "%d%d", &amp;x, &amp;y)
+    fmt.Println(x, y)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import (
+    "bufio"
+    "fmt"
+    "os"
+)
+func main() {
+    reader := bufio.NewReader(os.Stdin)
+    fmt.Print("Enter text: ")
+    input := reader.ReadString('\n')
+    fmt.Println(input)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("Discount: 15%\n")
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("Value: %s\n", 42)
+}</pre>
+        </li>
+    </ol>
+
+    <h4>[C] Predict the Output</h4>
+    <ol>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("[%10d]\n", 42)
+    fmt.Printf("[%-10d]\n", 42)
+    fmt.Printf("[%010d]\n", 42)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("%.3f\n", 3.14159)
+    fmt.Printf("%.0f\n", 3.14159)
+    fmt.Printf("%8.2f\n", 3.14159)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("%d %b %o %x\n", 42, 42, 42, 42)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("%q\n", "Hello\tWorld")
+    fmt.Printf("%x\n", "AB")
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+type Dog struct {
+    Name string
+    Age  int
+}
+func main() {
+    d := Dog{"Buddy", 5}
+    fmt.Printf("%v\n", d)
+    fmt.Printf("%+v\n", d)
+    fmt.Printf("%#v\n", d)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    s := fmt.Sprintf("%d + %d = %d", 3, 4, 3+4)
+    fmt.Println(s)
+    fmt.Printf("Length: %d\n", len(s))
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("[%.5s]\n", "Gopher")
+    fmt.Printf("[%10.3s]\n", "Gopher")
+    fmt.Printf("[%-10.3s]\n", "Gopher")
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("%c %c %c\n", 72, 105, 33)
+    fmt.Printf("%U %U\n", 'A', '€')
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Printf("%+d\n", 42)
+    fmt.Printf("%+d\n", -42)
+    fmt.Printf("% d\n", 42)
+    fmt.Printf("% d\n", -42)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+import "fmt"
+func main() {
+    fmt.Print("A", "B", "C")
+    fmt.Println()
+    fmt.Print(1, 2, 3)
+    fmt.Println()
+    fmt.Println("A", "B", "C")
+    fmt.Println(1, 2, 3)
+}</pre>
+        </li>
+    </ol>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li><strong>Formatted Receipt Printer:</strong> Write a program that prints a formatted restaurant receipt. Include at least 5 menu items with names (left-aligned, 25 chars), quantities (right-aligned, 3 chars), unit prices, and line totals (right-aligned, 10 chars with 2 decimal places). Print a separator line, subtotal, tax (8%), and grand total.</li>
+        <li><strong>Table Formatter:</strong> Write a program that takes a 2D slice of strings representing student records (Name, Subject, Grade, Percentage) and prints them as a perfectly aligned table with headers and borders made of <code>+</code>, <code>-</code>, and <code>|</code> characters.</li>
+        <li><strong>Interactive Calculator:</strong> Using <code>bufio.Scanner</code>, write an interactive calculator that repeatedly prompts the user for expressions like <code>"10 + 5"</code>, parses them with <code>fmt.Sscanf</code>, evaluates them, and prints the result. Support +, -, *, /. Quit when user types "exit".</li>
+        <li><strong>Number Base Converter:</strong> Write a program that reads an integer from the user and prints it in decimal, binary, octal, and hexadecimal — all in a neatly formatted table using width specifiers.</li>
+        <li><strong>Binary Dump:</strong> Write a program that reads a string from the user and prints each character along with its decimal, hex, octal, and binary values in aligned columns.</li>
+        <li><strong>Progress Bar:</strong> Write a function that takes a percentage (0–100) and prints a text-based progress bar using <code>fmt.Printf</code> with <code>\r</code> (carriage return) to update in place. Example: <code>[████████░░░░░░░░░░░░] 40%</code></li>
+        <li><strong>Multi-line Input Collector:</strong> Using <code>bufio.Scanner</code>, write a program that reads lines until the user types "END" on a line by itself. Then print: total lines, total words, total characters, and the longest line.</li>
+        <li><strong>CSV Formatter:</strong> Write a program that reads comma-separated lines from stdin (using <code>bufio.Scanner</code>) and prints them as a formatted table. Automatically determine column widths based on the widest entry in each column.</li>
+        <li><strong>Printf Tester:</strong> Write a program that takes a value and prints it with every applicable format verb, showing the verb used and its output side by side. For example, given <code>255</code>, show <code>%d → 255</code>, <code>%b → 11111111</code>, <code>%o → 377</code>, etc.</li>
+        <li><strong>Mad Libs Game:</strong> Using <code>bufio.Scanner</code>, create a Mad Libs game that asks the user for a noun, verb, adjective, place, and number, then uses <code>fmt.Sprintf</code> to fill in a story template and prints the hilarious result.</li>
+        <li><strong>Error Logger:</strong> Write a simple logger that writes info messages to <code>os.Stdout</code> and error/warning messages to <code>os.Stderr</code>, each prefixed with a formatted timestamp (<code>%02d:%02d:%02d</code>) and level tag. Demonstrate that redirecting stdout doesn't hide errors.</li>
+        <li><strong>Multiplication Table:</strong> Write a program that prints a formatted multiplication table (1–12) with right-aligned numbers, column headers, and row headers. Use <code>fmt.Printf</code> with width specifiers so all columns line up perfectly.</li>
+    </ol>
+
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="chapter13.html">← Chapter 13</a>
+    <a href="chapter15.html">Chapter 15 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 14: Console Input/Output</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

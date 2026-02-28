@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 1: Getting Started — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 1</span>
+    <h2>Getting Started</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What is Go</li>
+        <li>Getting Started with Go</li>
+        <li>The Go Character Set</li>
+        <li>Constants, Variables and Keywords</li>
+        <li>Basic Data Types</li>
+        <li>The First Go Program</li>
+        <li>Compilation and Execution</li>
+        <li>Receiving Input</li>
+        <li>Operators</li>
+        <li>Type Declaration and Short Variable Declaration</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- WHAT IS GO                     -->
+<!-- ============================== -->
+
+<h3>What is Go?</h3>
+
+<p class="drop-cap">Before we learn a language — any language, whether it's English, Hindi, or Go — we must first understand its alphabet. Then we combine those alphabets into words. Words combine into sentences. Sentences combine into paragraphs. And paragraphs combine into a full-blown essay (or in our case, a program). Learning Go is exactly like that. First the characters, then the constants, variables, and keywords, then the instructions, then the programs. One brick at a time. Nobody builds the roof before laying the foundation — unless they enjoy watching buildings collapse, of course.</p>
+
+<div class="note">
+    <strong>The "No Mind" Philosophy:</strong> This guide is called <em>no-mind</em> for a reason. You don't need any prior programming experience. You don't need to know C, Python, Java, or any other language. You don't need a computer science degree. All you need is a computer, a curious mind, and the willingness to type code and make mistakes. We start from absolute zero — a blank mind, a "no mind" — and build everything from scratch. If you've never written a single line of code in your life, you are exactly the person this guide was written for.
+</div>
+
+<p>Go (sometimes called <strong>Golang</strong> because, well, "go" is an impossibly hard word to search on the internet) is a statically typed, compiled programming language designed at <strong>Google</strong> in <strong>2009</strong>. It was created by three legendary computer scientists: <strong>Rob Pike</strong>, <strong>Ken Thompson</strong> (yes, the same Ken Thompson who co-created Unix and the C programming language!), and <strong>Robert Griesemer</strong>.</p>
+
+<p>Now, you might ask — why on earth did they create <em>another</em> programming language? The world already had C, C++, Java, Python, and about four hundred others. Were they bored on a Monday morning?</p>
+
+<p>Not quite. The story goes like this: engineers at Google were spending <em>ages</em> waiting for their massive C++ codebases to compile. We're talking 45 minutes to an hour just to compile a project. Imagine waiting an hour every time you wanted to test a one-line change. That's like restarting your microwave from scratch every time you want to add ten more seconds. Maddening.</p>
+
+<p>So Pike, Thompson, and Griesemer sat down and said, "What if we built a language that compiles <em>fast</em>, is <em>simple</em> to read and write, handles <em>concurrency</em> natively (because modern computers have multiple cores, and we should use them!), and doesn't require a PhD to understand?" And thus, Go was born.</p>
+
+<h4>Go's Philosophy</h4>
+
+<p>Go was built on a few core principles that make it stand apart from the crowd:</p>
+
+<ul>
+    <li><strong>Simplicity:</strong> Go has only 25 keywords. Yes, twenty-five. Compare that to C++ with its 90+ keywords and Java with 50+. Go believes in doing more with less.</li>
+    <li><strong>Fast Compilation:</strong> Go compiles blazingly fast. A project that would take minutes in C++ compiles in seconds in Go. It's like switching from a bullock cart to a bullet train.</li>
+    <li><strong>Built-in Concurrency:</strong> Go has goroutines and channels baked right into the language. Writing concurrent programs is as natural as breathing (well, almost).</li>
+    <li><strong>Garbage Collection:</strong> No more manual memory management nightmares. Go cleans up after itself, like a well-trained pet.</li>
+    <li><strong>Readability:</strong> Go enforces a standard coding style with <code>gofmt</code>. No more debates about where to put the curly brace. The language decides for you. Democracy in politics, dictatorship in formatting.</li>
+    <li><strong>A Rich Standard Library:</strong> Need an HTTP server? It's in the standard library. JSON parsing? Standard library. Cryptography? You guessed it — standard library.</li>
+</ul>
+
+<div class="note">
+    Go reached version 1.0 in March 2012, and the Go team has maintained backward compatibility ever since. Code written in Go 1.0 still compiles and runs today. That's a promise very few languages can make.
+</div>
+
+<!-- ============================== -->
+<!-- GETTING STARTED WITH GO        -->
+<!-- ============================== -->
+
+<h3>Getting Started with Go</h3>
+
+<p>Enough talk. Let's set up Go on your machine. After all, a chef who only reads recipes but never enters the kitchen isn't much of a chef, is he?</p>
+
+<h4>Installing Go</h4>
+
+<p>Head over to the official Go downloads page:</p>
+
+<p><strong><a href="https://go.dev/doc/install" target="_blank">https://go.dev/doc/install</a></strong></p>
+
+<p>Download the installer for your operating system (Windows, macOS, or Linux) and follow the instructions. It's as simple as installing any other software — next, next, next, finish. Even your grandma could do it (no offense to tech-savvy grandmas).</p>
+
+<p>Once installed, open your terminal (Command Prompt on Windows, Terminal on macOS/Linux) and type:</p>
+
+<pre>go version</pre>
+
+<p>If everything went well, you should see something like:</p>
+
+<div class="output">
+go version go1.22.0 darwin/amd64
+</div>
+
+<p>If you see that, congratulations — you've just taken your first step into the world of Go. If you see an error, double-check your installation and make sure Go is in your system's PATH.</p>
+
+<h4>GOPATH vs Go Modules</h4>
+
+<p>In the old days (before Go 1.11), Go had a strict workspace layout controlled by the <code>GOPATH</code> environment variable. All your Go code had to live inside a specific directory. It was like being told you can only park your car in one specific spot in a massive parking lot.</p>
+
+<p>Thankfully, <strong>Go Modules</strong> (introduced in Go 1.11 and the default since Go 1.16) freed us from this tyranny. Now you can create a Go project anywhere on your filesystem. Just initialize a module, and you're good to go (pun intended).</p>
+
+<pre>mkdir hello-go
+cd hello-go
+go mod init hello-go</pre>
+
+<p>This creates a <code>go.mod</code> file that tracks your module's name and its dependencies. Think of it as a <code>package.json</code> for Node.js folks, or a <code>requirements.txt</code> for Python people.</p>
+
+<div class="tip">
+    Always use Go Modules for new projects. GOPATH-based development is considered legacy. If someone tells you to set up GOPATH for a new project in 2024, smile politely and walk away.
+</div>
+
+<!-- ============================== -->
+<!-- THE GO CHARACTER SET           -->
+<!-- ============================== -->
+
+<h3>The Go Character Set</h3>
+
+<p>Just as English uses the letters A to Z (and a to z), digits 0 to 9, and various punctuation marks, Go has its own character set. But here's the beautiful part — Go source files are <strong>UTF-8 encoded</strong> by default. This means Go can handle characters from virtually every language on the planet.</p>
+
+<p>The valid characters in Go source code include:</p>
+
+<ul>
+    <li><strong>Letters:</strong> Unicode letters (A–Z, a–z, and letters from other scripts like Hindi, Chinese, Arabic, etc.)</li>
+    <li><strong>Digits:</strong> 0 through 9</li>
+    <li><strong>Special characters:</strong> <code>+ - * / % & | ^ ~ < > = ! ( ) { } [ ] ; : , . " ' ` @</code> and more</li>
+</ul>
+
+<h4>Identifiers</h4>
+
+<p>An <strong>identifier</strong> is a name given to a variable, function, type, or package. In Go, identifiers must follow these rules:</p>
+
+<ul>
+    <li>Must begin with a letter or underscore (<code>_</code>)</li>
+    <li>Can contain letters, digits, and underscores</li>
+    <li>Are case-sensitive (<code>name</code> and <code>Name</code> are different)</li>
+    <li>Cannot be a Go keyword</li>
+</ul>
+
+<pre>// Valid identifiers
+age
+_count
+firstName
+total_amount
+студент     // Yes, even Cyrillic works!
+
+// Invalid identifiers
+2ndPlace    // cannot start with a digit
+my-name     // hyphens are not allowed
+for         // 'for' is a keyword</pre>
+
+<div class="note">
+    In Go, the <strong>case of the first letter</strong> has a special meaning. If an identifier starts with an uppercase letter (like <code>PrintMessage</code>), it is <strong>exported</strong> — meaning it can be accessed from other packages. If it starts with a lowercase letter (like <code>printMessage</code>), it is <strong>unexported</strong> — private to the package. This is Go's version of public/private access control. No keywords needed!
+</div>
+
+<!-- ============================== -->
+<!-- CONSTANTS, VARIABLES, KEYWORDS -->
+<!-- ============================== -->
+
+<h3>Constants, Variables and Keywords</h3>
+
+<p>An entity that may vary during program execution is called a <strong>variable</strong>. An entity whose value does not change is called a <strong>constant</strong>. And a word that has a special meaning to the Go compiler and cannot be used as an identifier is called a <strong>keyword</strong>. Simple enough? Let's dig deeper.</p>
+
+<h4>Constants</h4>
+
+<p>Constants in Go are declared using the <code>const</code> keyword. They are values that are fixed at compile-time and cannot be changed during program execution. Think of them as chiseled-in-stone values.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    const pi = 3.14159           // untyped constant
+    const greeting string = "Hello"  // typed constant
+    const maxRetries int = 5
+
+    fmt.Println(pi)
+    fmt.Println(greeting)
+    fmt.Println(maxRetries)
+
+    // pi = 3.14  // ERROR! Cannot assign to a constant
+}</pre>
+
+<p>Go has two kinds of constants:</p>
+<ul>
+    <li><strong>Typed constants:</strong> <code>const maxRetries int = 5</code> — the type is explicitly specified.</li>
+    <li><strong>Untyped constants:</strong> <code>const pi = 3.14159</code> — the type is inferred from the context where it's used. Untyped constants are more flexible because they adapt to the type needed.</li>
+</ul>
+
+<div class="tip">
+    Prefer untyped constants when possible. They play nicely with Go's type system and save you from unnecessary type conversions. An untyped constant like <code>const x = 10</code> can be used as an <code>int</code>, <code>float64</code>, or even <code>complex128</code> depending on the context.
+</div>
+
+<h4>Variables</h4>
+
+<p>Variables are declared using the <code>var</code> keyword or the short declaration operator <code>:=</code>.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    // Using var keyword
+    var name string = "Gopher"
+    var age int = 10
+    var height float64   // zero value: 0.0
+
+    // Short declaration (type inferred)
+    city := "Bangalore"
+    score := 99.5
+
+    fmt.Println(name, age, height, city, score)
+}</pre>
+
+<div class="output">
+Gopher 10 0 Bangalore 99.5
+</div>
+
+<div class="trap">
+    The short declaration <code>:=</code> can only be used <strong>inside a function</strong>. You cannot use <code>:=</code> at the package level. If you try, the compiler will scold you with an error. At the package level, you must use <code>var</code>.
+</div>
+
+<h4>Go Keywords (all 25 of them)</h4>
+
+<p>Go has exactly <strong>25 keywords</strong>. That's it. Memorize them, tattoo them on your arm if you must — they're the backbone of the language:</p>
+
+<table>
+    <tr>
+        <td><code>break</code></td>
+        <td><code>case</code></td>
+        <td><code>chan</code></td>
+        <td><code>const</code></td>
+        <td><code>continue</code></td>
+    </tr>
+    <tr>
+        <td><code>default</code></td>
+        <td><code>defer</code></td>
+        <td><code>else</code></td>
+        <td><code>fallthrough</code></td>
+        <td><code>for</code></td>
+    </tr>
+    <tr>
+        <td><code>func</code></td>
+        <td><code>go</code></td>
+        <td><code>goto</code></td>
+        <td><code>if</code></td>
+        <td><code>import</code></td>
+    </tr>
+    <tr>
+        <td><code>interface</code></td>
+        <td><code>map</code></td>
+        <td><code>package</code></td>
+        <td><code>range</code></td>
+        <td><code>return</code></td>
+    </tr>
+    <tr>
+        <td><code>select</code></td>
+        <td><code>struct</code></td>
+        <td><code>switch</code></td>
+        <td><code>type</code></td>
+        <td><code>var</code></td>
+    </tr>
+</table>
+
+<p>You cannot use any of these as variable names, function names, or any other identifier. Trying to name a variable <code>func</code> is like trying to name your kid "The" — technically possible, but the system won't allow it.</p>
+
+<!-- ============================== -->
+<!-- BASIC DATA TYPES               -->
+<!-- ============================== -->
+
+<h3>Basic Data Types</h3>
+
+<p>Go is a statically typed language, which means every variable has a type, and that type is known at compile time. For now, let's meet the four most basic types. We'll explore them in gruesome detail in Chapter 7, but for today, a friendly introduction will do.</p>
+
+<table>
+    <tr>
+        <th>Type</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Zero Value</th>
+    </tr>
+    <tr>
+        <td><code>int</code></td>
+        <td>Whole numbers (positive or negative)</td>
+        <td><code>42</code>, <code>-7</code></td>
+        <td><code>0</code></td>
+    </tr>
+    <tr>
+        <td><code>float64</code></td>
+        <td>Decimal numbers (floating point)</td>
+        <td><code>3.14</code>, <code>-0.5</code></td>
+        <td><code>0.0</code></td>
+    </tr>
+    <tr>
+        <td><code>string</code></td>
+        <td>Text (sequence of characters)</td>
+        <td><code>"Hello"</code></td>
+        <td><code>""</code> (empty string)</td>
+    </tr>
+    <tr>
+        <td><code>bool</code></td>
+        <td>True or false</td>
+        <td><code>true</code>, <code>false</code></td>
+        <td><code>false</code></td>
+    </tr>
+</table>
+
+<p>Notice the <strong>zero values</strong>. In Go, if you declare a variable without initializing it, Go doesn't leave it as garbage (like C does). Instead, it helpfully sets it to the zero value for that type. An <code>int</code> gets <code>0</code>, a <code>string</code> gets <code>""</code>, a <code>bool</code> gets <code>false</code>. Go is like a neat-freak roommate who cleans up after you.</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var i int
+    var f float64
+    var s string
+    var b bool
+
+    fmt.Println(i)   // 0
+    fmt.Println(f)   // 0
+    fmt.Println(s)   // (empty string)
+    fmt.Println(b)   // false
+}</pre>
+
+<div class="output">
+0
+0
+
+false
+</div>
+
+<!-- ============================== -->
+<!-- THE FIRST GO PROGRAM           -->
+<!-- ============================== -->
+
+<h3>The First Go Program</h3>
+
+<p>Enough theory. It's time to write our first Go program. Tradition dictates that the first program in any language must print "Hello, World!" on the screen. Who are we to argue with tradition?</p>
+
+<pre>// hello.go — Our first Go program
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Hello, World!")
+}</pre>
+
+<div class="output">
+Hello, World!
+</div>
+
+<p>That's it. Five meaningful lines (not counting the comment) and you have a working program. Let's dissect this beauty line by line, like a biologist examining a frog — except our frog prints things on a screen.</p>
+
+<h4>Line-by-Line Explanation</h4>
+
+<p><code>// hello.go — Our first Go program</code></p>
+<p>This is a <strong>comment</strong>. Anything after <code>//</code> on a line is ignored by the compiler. Comments are notes for humans. The compiler doesn't care about your feelings — or your comments.</p>
+
+<p><code>package main</code></p>
+<p>Every Go file must belong to a <strong>package</strong>. The <code>main</code> package is special — it tells Go that this is an executable program (not a library). When Go sees <code>package main</code>, it knows this file is meant to be run, not imported.</p>
+
+<p><code>import "fmt"</code></p>
+<p>This imports the <code>fmt</code> (short for "format") package from Go's standard library. The <code>fmt</code> package provides functions for formatted I/O — printing text to the screen, reading input, etc. It's the Swiss Army knife of Go I/O.</p>
+
+<p><code>func main()</code></p>
+<p>This is the <strong>entry point</strong> of the program. When you run a Go program, execution begins at the <code>main()</code> function in the <code>main</code> package. Every executable Go program must have exactly one <code>main()</code> function. No more, no less.</p>
+
+<p><code>fmt.Println("Hello, World!")</code></p>
+<p><code>Println</code> stands for "Print Line." It prints the given text followed by a newline character. Notice the uppercase 'P' — this means <code>Println</code> is an <strong>exported</strong> function from the <code>fmt</code> package (remember the uppercase/lowercase rule?).</p>
+
+<div class="trap">
+    Go will <strong>not compile</strong> your program if you import a package and don't use it. This is not a warning — it's a hard error. Go is strict about unused imports. It's like a librarian who kicks you out if you check out a book and don't read it.
+</div>
+
+<div class="trap">
+    The opening curly brace <code>{</code> <strong>must</strong> be on the same line as the <code>func</code> declaration. Putting it on the next line will cause a compilation error. Go uses automatic semicolon insertion, and a newline after <code>)</code> triggers it. This is non-negotiable.
+</div>
+
+<pre>// WRONG — will NOT compile!
+func main()
+{
+    fmt.Println("This won't work")
+}
+
+// CORRECT
+func main() {
+    fmt.Println("This works perfectly")
+}</pre>
+
+<!-- ============================== -->
+<!-- COMPILATION AND EXECUTION      -->
+<!-- ============================== -->
+
+<h3>Compilation and Execution</h3>
+
+<p>Go gives you multiple ways to compile and run your programs. Let's explore each one.</p>
+
+<h4>go run — Compile and Run in One Shot</h4>
+
+<p>This is the quickest way to test your program. It compiles the code to a temporary location and runs it immediately:</p>
+
+<pre>go run hello.go</pre>
+
+<div class="output">
+Hello, World!
+</div>
+
+<p>Think of <code>go run</code> as a microwave — quick, convenient, perfect for a fast meal. But it doesn't save the compiled binary. Every time you <code>go run</code>, it recompiles from scratch.</p>
+
+<h4>go build — Compile to a Binary</h4>
+
+<p>This compiles your program and produces an executable binary in the current directory:</p>
+
+<pre>go build hello.go</pre>
+
+<p>This creates a file named <code>hello</code> (or <code>hello.exe</code> on Windows). You can then run it directly:</p>
+
+<pre>./hello</pre>
+
+<div class="output">
+Hello, World!
+</div>
+
+<p>Think of <code>go build</code> as cooking a proper meal and storing the leftovers. The binary can be run again and again without recompiling. You can even copy this binary to another machine (of the same OS/architecture) and run it — no Go installation needed on the target machine!</p>
+
+<h4>go install — Build and Install to $GOPATH/bin</h4>
+
+<p><code>go install</code> compiles the program and places the binary in your <code>$GOPATH/bin</code> directory (or <code>$HOME/go/bin</code> by default). If that directory is in your PATH, you can run the program from anywhere on your system.</p>
+
+<pre>go install</pre>
+
+<div class="tip">
+    During development, use <code>go run</code> for quick testing. Use <code>go build</code> when you want to distribute the binary or test the final output. Use <code>go install</code> when you want the tool available system-wide.
+</div>
+
+<!-- ============================== -->
+<!-- RECEIVING INPUT                -->
+<!-- ============================== -->
+
+<h3>Receiving Input</h3>
+
+<p>A program that only prints fixed text is about as exciting as a movie where nothing happens. To make our programs interactive, we need to accept input from the user. Go provides several functions in the <code>fmt</code> package for this purpose.</p>
+
+<h4>fmt.Scan</h4>
+
+<p><code>fmt.Scan</code> reads space-separated values from standard input:</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var name string
+    var age int
+
+    fmt.Print("Enter your name and age: ")
+    fmt.Scan(&amp;name, &amp;age)
+
+    fmt.Println("Hello,", name)
+    fmt.Println("You are", age, "years old.")
+}</pre>
+
+<div class="output">
+Enter your name and age: Gopher 10
+Hello, Gopher
+You are 10 years old.
+</div>
+
+<p>Notice the <code>&amp;</code> before the variable names? That's the <strong>address-of</strong> operator. <code>fmt.Scan</code> needs the memory address of the variable so it can store the input value there. Don't worry too much about this now — we'll cover pointers in detail in Chapter 6. For now, just remember: <code>&amp;</code> before the variable in <code>Scan</code>.</p>
+
+<h4>fmt.Scanf</h4>
+
+<p><code>fmt.Scanf</code> reads input according to a format string, similar to C's <code>scanf</code>:</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var radius float64
+
+    fmt.Print("Enter the radius of the circle: ")
+    fmt.Scanf("%f", &amp;radius)
+
+    area := 3.14159 * radius * radius
+    fmt.Printf("Area of the circle = %.2f\n", area)
+}</pre>
+
+<div class="output">
+Enter the radius of the circle: 7
+Area of the circle = 153.94
+</div>
+
+<h4>fmt.Scanln</h4>
+
+<p><code>fmt.Scanln</code> is similar to <code>fmt.Scan</code>, but it stops scanning at a newline character:</p>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var x, y int
+
+    fmt.Print("Enter two numbers: ")
+    fmt.Scanln(&amp;x, &amp;y)
+
+    fmt.Println("Sum =", x+y)
+}</pre>
+
+<div class="output">
+Enter two numbers: 15 25
+Sum = 40
+</div>
+
+<div class="trap">
+    <code>fmt.Scanf</code> can be finicky on some operating systems (especially Windows) due to how newline characters are handled. If <code>Scanf</code> gives you trouble, try using <code>fmt.Scan</code> or <code>fmt.Scanln</code> instead. Alternatively, use <code>bufio.Scanner</code> for more robust input handling (covered in Chapter 14).
+</div>
+
+<!-- ============================== -->
+<!-- OPERATORS                      -->
+<!-- ============================== -->
+
+<h3>Operators</h3>
+
+<p>Operators are the verbs of a programming language — they perform actions on values. "Add these two numbers," "check if this is greater than that," "assign this value to that variable." Let's meet Go's operators.</p>
+
+<h4>Arithmetic Operators</h4>
+
+<p>These perform basic math operations. Nothing surprising here — it's the same math you learned in school (though hopefully more fun this time).</p>
+
+<table>
+    <tr>
+        <th>Operator</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Result</th>
+    </tr>
+    <tr>
+        <td><code>+</code></td>
+        <td>Addition</td>
+        <td><code>10 + 3</code></td>
+        <td><code>13</code></td>
+    </tr>
+    <tr>
+        <td><code>-</code></td>
+        <td>Subtraction</td>
+        <td><code>10 - 3</code></td>
+        <td><code>7</code></td>
+    </tr>
+    <tr>
+        <td><code>*</code></td>
+        <td>Multiplication</td>
+        <td><code>10 * 3</code></td>
+        <td><code>30</code></td>
+    </tr>
+    <tr>
+        <td><code>/</code></td>
+        <td>Division</td>
+        <td><code>10 / 3</code></td>
+        <td><code>3</code> (integer division!)</td>
+    </tr>
+    <tr>
+        <td><code>%</code></td>
+        <td>Modulus (remainder)</td>
+        <td><code>10 % 3</code></td>
+        <td><code>1</code></td>
+    </tr>
+</table>
+
+<div class="trap">
+    When you divide two integers in Go, the result is an integer — the decimal part is <strong>truncated</strong>, not rounded. So <code>10 / 3</code> gives <code>3</code>, not <code>3.333...</code>. If you want the decimal result, at least one operand must be a <code>float64</code>: <code>10.0 / 3</code> gives <code>3.333...</code>.
+</div>
+
+<pre>package main
+
+import "fmt"
+
+func main() {
+    a, b := 17, 5
+
+    fmt.Println("a + b =", a+b)   // 22
+    fmt.Println("a - b =", a-b)   // 12
+    fmt.Println("a * b =", a*b)   // 85
+    fmt.Println("a / b =", a/b)   // 3 (not 3.4!)
+    fmt.Println("a % b =", a%b)   // 2
+}</pre>
+
+<div class="output">
+a + b = 22
+a - b = 12
+a * b = 85
+a / b = 3
+a % b = 2
+</div>
+
+<h4>Relational Operators</h4>
+
+<p>These compare two values and return a <code>bool</code> result (<code>true</code> or <code>false</code>):</p>
+
+<table>
+    <tr>
+        <th>Operator</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Result</th>
+    </tr>
+    <tr>
+        <td><code>==</code></td>
+        <td>Equal to</td>
+        <td><code>5 == 5</code></td>
+        <td><code>true</code></td>
+    </tr>
+    <tr>
+        <td><code>!=</code></td>
+        <td>Not equal to</td>
+        <td><code>5 != 3</code></td>
+        <td><code>true</code></td>
+    </tr>
+    <tr>
+        <td><code>&lt;</code></td>
+        <td>Less than</td>
+        <td><code>3 &lt; 5</code></td>
+        <td><code>true</code></td>
+    </tr>
+    <tr>
+        <td><code>&gt;</code></td>
+        <td>Greater than</td>
+        <td><code>3 &gt; 5</code></td>
+        <td><code>false</code></td>
+    </tr>
+    <tr>
+        <td><code>&lt;=</code></td>
+        <td>Less than or equal</td>
+        <td><code>5 &lt;= 5</code></td>
+        <td><code>true</code></td>
+    </tr>
+    <tr>
+        <td><code>&gt;=</code></td>
+        <td>Greater than or equal</td>
+        <td><code>5 &gt;= 8</code></td>
+        <td><code>false</code></td>
+    </tr>
+</table>
+
+<h4>Assignment Operators</h4>
+
+<p>These assign values to variables. The plain <code>=</code> is the basic assignment, while the compound operators combine an operation with assignment:</p>
+
+<table>
+    <tr>
+        <th>Operator</th>
+        <th>Example</th>
+        <th>Equivalent To</th>
+    </tr>
+    <tr>
+        <td><code>=</code></td>
+        <td><code>x = 10</code></td>
+        <td>Assign 10 to x</td>
+    </tr>
+    <tr>
+        <td><code>:=</code></td>
+        <td><code>x := 10</code></td>
+        <td>Declare and assign (short declaration)</td>
+    </tr>
+    <tr>
+        <td><code>+=</code></td>
+        <td><code>x += 5</code></td>
+        <td><code>x = x + 5</code></td>
+    </tr>
+    <tr>
+        <td><code>-=</code></td>
+        <td><code>x -= 5</code></td>
+        <td><code>x = x - 5</code></td>
+    </tr>
+    <tr>
+        <td><code>*=</code></td>
+        <td><code>x *= 5</code></td>
+        <td><code>x = x * 5</code></td>
+    </tr>
+    <tr>
+        <td><code>/=</code></td>
+        <td><code>x /= 5</code></td>
+        <td><code>x = x / 5</code></td>
+    </tr>
+    <tr>
+        <td><code>%=</code></td>
+        <td><code>x %= 5</code></td>
+        <td><code>x = x % 5</code></td>
+    </tr>
+</table>
+
+<h4>Logical Operators</h4>
+
+<p>These work with boolean values and are essential for building complex conditions:</p>
+
+<table>
+    <tr>
+        <th>Operator</th>
+        <th>Description</th>
+        <th>Example</th>
+        <th>Result</th>
+    </tr>
+    <tr>
+        <td><code>&amp;&amp;</code></td>
+        <td>Logical AND (both must be true)</td>
+        <td><code>true &amp;&amp; false</code></td>
+        <td><code>false</code></td>
+    </tr>
+    <tr>
+        <td><code>||</code></td>
+        <td>Logical OR (at least one must be true)</td>
+        <td><code>true || false</code></td>
+        <td><code>true</code></td>
+    </tr>
+    <tr>
+        <td><code>!</code></td>
+        <td>Logical NOT (inverts the value)</td>
+        <td><code>!true</code></td>
+        <td><code>false</code></td>
+    </tr>
+</table>
+
+<h4>Operator Precedence</h4>
+
+<p>When multiple operators appear in an expression, Go evaluates them according to precedence (highest to lowest):</p>
+
+<table>
+    <tr>
+        <th>Precedence</th>
+        <th>Operators</th>
+    </tr>
+    <tr>
+        <td>5 (highest)</td>
+        <td><code>*</code> &nbsp; <code>/</code> &nbsp; <code>%</code> &nbsp; <code>&lt;&lt;</code> &nbsp; <code>&gt;&gt;</code> &nbsp; <code>&amp;</code> &nbsp; <code>&amp;^</code></td>
+    </tr>
+    <tr>
+        <td>4</td>
+        <td><code>+</code> &nbsp; <code>-</code> &nbsp; <code>|</code> &nbsp; <code>^</code></td>
+    </tr>
+    <tr>
+        <td>3</td>
+        <td><code>==</code> &nbsp; <code>!=</code> &nbsp; <code>&lt;</code> &nbsp; <code>&lt;=</code> &nbsp; <code>&gt;</code> &nbsp; <code>&gt;=</code></td>
+    </tr>
+    <tr>
+        <td>2</td>
+        <td><code>&amp;&amp;</code></td>
+    </tr>
+    <tr>
+        <td>1 (lowest)</td>
+        <td><code>||</code></td>
+    </tr>
+</table>
+
+<div class="tip">
+    When in doubt about precedence, use <strong>parentheses</strong>. <code>(a + b) * c</code> is always clearer than relying on precedence rules. Your future self (and your teammates) will thank you.
+</div>
+
+<!-- ============================== -->
+<!-- TYPE DECLARATION & SHORT VAR   -->
+<!-- ============================== -->
+
+<h3>Type Declaration and Short Variable Declaration</h3>
+
+<p>We've already seen <code>var</code> and <code>:=</code>, but let's be thorough and explore all the ways to declare variables in Go. Think of this section as the "complete menu" — we showed you a few dishes earlier, now here's the full buffet.</p>
+
+<h4>The var Keyword</h4>
+
+<pre>// Full declaration with explicit type and value
+var name string = "Gopher"
+
+// Type specified, value omitted (uses zero value)
+var count int          // count is 0
+
+// Type inferred from value
+var pi = 3.14159       // Go infers float64
+
+// Multiple variables in one statement
+var x, y, z int = 1, 2, 3
+
+// Block declaration (grouping related variables)
+var (
+    firstName string = "Rob"
+    lastName  string = "Pike"
+    age       int    = 60
+    active    bool   = true
+)</pre>
+
+<h4>Short Variable Declaration (:=)</h4>
+
+<pre>// Type is always inferred
+name := "Gopher"
+age := 10
+pi := 3.14159
+isReady := true
+
+// Multiple variables
+x, y := 10, 20
+firstName, lastName := "Ken", "Thompson"</pre>
+
+<div class="trap">
+    You <strong>cannot</strong> use <code>:=</code> to re-declare a variable that already exists in the same scope. However, if at least one variable on the left side is <em>new</em>, it's allowed:
+</div>
+
+<pre>x := 10
+// x := 20   // ERROR: no new variables on left side
+
+x, y := 20, 30  // OK: y is new, x gets reassigned</pre>
+
+<h4>When to use var vs :=</h4>
+
+<ul>
+    <li>Use <code>var</code> at the <strong>package level</strong> (outside functions) — <code>:=</code> is not allowed there.</li>
+    <li>Use <code>var</code> when you want to declare a variable <strong>without initializing</strong> it (relying on the zero value).</li>
+    <li>Use <code>var</code> when you want to be <strong>explicit about the type</strong> — e.g., <code>var n int64 = 42</code>.</li>
+    <li>Use <code>:=</code> inside functions for <strong>brevity</strong> when the type is obvious from the value.</li>
+</ul>
+
+<div class="note">
+    Go is obsessive about unused variables. If you declare a variable and never use it, the program <strong>will not compile</strong>. This is Go's way of keeping your code clean. No dead wood allowed. (However, unused <em>constants</em> and unused <em>package-level</em> function parameters are fine — Go isn't <em>that</em> strict.)
+</div>
+
+<p>Let's put it all together with a complete program that demonstrates various declarations:</p>
+
+<pre>package main
+
+import "fmt"
+
+// Package-level variable (must use var)
+var appName = "Calculator"
+
+func main() {
+    // Various declaration styles
+    var a int = 10
+    var b = 20           // type inferred as int
+    c := 30              // short declaration
+
+    var d, e int         // both are 0
+    f, g := 3.14, "Go"  // float64 and string
+
+    const version = "1.0"
+
+    fmt.Println("App:", appName, version)
+    fmt.Println("a =", a, "b =", b, "c =", c)
+    fmt.Println("d =", d, "e =", e)
+    fmt.Println("f =", f, "g =", g)
+}</pre>
+
+<div class="output">
+App: Calculator 1.0
+a = 10 b = 20 c = 30
+d = 0 e = 0
+f = 3.14 g = Go
+</div>
+
+<!-- ============================== -->
+<!-- SUMMARY                        -->
+<!-- ============================== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>Go was created at Google in 2009 by Rob Pike, Ken Thompson, and Robert Griesemer to address the pain points of slow compilation, complexity, and lack of built-in concurrency in existing languages.</li>
+        <li>Go's core philosophy: simplicity, fast compilation, built-in concurrency (goroutines and channels), garbage collection, and a rich standard library.</li>
+        <li>Go source files are UTF-8 encoded. Identifiers are case-sensitive and the case of the first letter determines exported (public) vs unexported (private) visibility.</li>
+        <li>Go has exactly <strong>25 keywords</strong> — fewer than almost any other modern language.</li>
+        <li>Constants are declared with <code>const</code> and can be typed or untyped. Variables are declared with <code>var</code> or the short declaration <code>:=</code>.</li>
+        <li>The four basic data types are: <code>int</code>, <code>float64</code>, <code>string</code>, and <code>bool</code>. Every type has a zero value.</li>
+        <li>Every Go executable must have a <code>package main</code> and a <code>func main()</code>.</li>
+        <li>Use <code>go run</code> for quick testing, <code>go build</code> for producing a binary, and <code>go install</code> for system-wide installation.</li>
+        <li>Use <code>fmt.Scan</code>, <code>fmt.Scanf</code>, or <code>fmt.Scanln</code> to read user input. Remember the <code>&amp;</code> operator before the variable.</li>
+        <li>Go provides arithmetic (<code>+ - * / %</code>), relational (<code>== != &lt; &gt; &lt;= &gt;=</code>), assignment (<code>= := += -=</code> etc.), and logical (<code>&amp;&amp; || !</code>) operators.</li>
+        <li>Go will not compile your program if you have unused imports or unused variables. This is a feature, not a bug.</li>
+        <li>The opening brace <code>{</code> must be on the same line as the function/control statement. No exceptions.</li>
+        <li>Use Go Modules (<code>go mod init</code>) for all new projects. GOPATH-based development is legacy.</li>
+    </ul>
+</div>
+
+<!-- ============================== -->
+<!-- EXERCISES                      -->
+<!-- ============================== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>Who created Go and in which year? What problem were they trying to solve?</li>
+        <li>What are the three core features that Go was designed around? Explain each briefly.</li>
+        <li>How many keywords does Go have? Name at least 10 of them.</li>
+        <li>What is the difference between a typed constant and an untyped constant in Go? Give an example of each.</li>
+        <li>Explain the difference between <code>var</code> and <code>:=</code>. When would you use one over the other?</li>
+        <li>What is a zero value in Go? What are the zero values for <code>int</code>, <code>float64</code>, <code>string</code>, and <code>bool</code>?</li>
+        <li>Why must the opening brace <code>{</code> be on the same line as <code>func main()</code> in Go?</li>
+        <li>What is the significance of an uppercase first letter in a Go identifier?</li>
+        <li>What is the difference between <code>go run</code>, <code>go build</code>, and <code>go install</code>?</li>
+        <li>Why does Go refuse to compile a program with an unused import?</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+    <p>Point out the error(s) in each of the following code snippets:</p>
+
+    <ol>
+        <li>
+<pre>package main
+import "fmt"
+func main()
+{
+    fmt.Println("Hello")
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+import "os"
+
+func main() {
+    fmt.Println("Only using fmt")
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+
+var name := "Gopher"
+
+func main() {
+    fmt.Println(name)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+
+func main() {
+    x := 10
+    y := 20
+    fmt.Println(x + y)
+    z := 30
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+
+func main() {
+    const pi = 3.14159
+    pi = 3.14
+    fmt.Println(pi)
+}</pre>
+        </li>
+    </ol>
+
+    <h4>[C] What Would Be the Output?</h4>
+    <ol>
+        <li>
+<pre>package main
+
+import "fmt"
+
+func main() {
+    a, b := 10, 3
+    fmt.Println(a / b)
+    fmt.Println(a % b)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+
+func main() {
+    var x int
+    var y float64
+    var z string
+    var w bool
+    fmt.Println(x, y, z, w)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+
+func main() {
+    x := 5
+    x += 3
+    x *= 2
+    x -= 4
+    fmt.Println(x)
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+
+func main() {
+    a := 10
+    b := 3
+    fmt.Println(a &gt; b &amp;&amp; a &lt; 20)
+    fmt.Println(a &lt; b || b == 3)
+    fmt.Println(!(a == b))
+}</pre>
+        </li>
+        <li>
+<pre>package main
+
+import "fmt"
+
+func main() {
+    x, y := 7, 2
+    fmt.Println(x/y, x%y)
+    fmt.Println(float64(x) / float64(y))
+}</pre>
+        </li>
+    </ol>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Write a program to calculate <strong>Simple Interest</strong>. The program should accept the principal amount, rate of interest, and number of years from the user, then display the simple interest using the formula: <code>SI = (P × R × T) / 100</code>.</li>
+        <li>Write a program to convert a temperature from <strong>Fahrenheit to Celsius</strong>. Use the formula: <code>C = (F − 32) × 5 / 9</code>. The program should accept the temperature in Fahrenheit from the user.</li>
+        <li>Write a program to calculate the <strong>area and circumference of a circle</strong>. Accept the radius from the user. Use <code>const pi = 3.14159</code>.</li>
+        <li>Write a program that accepts two integer variables and <strong>swaps their values</strong> without using a third variable. (<em>Hint: use arithmetic or Go's multiple assignment.</em>)</li>
+        <li>Write a program that accepts the length and breadth of a rectangle from the user and prints its <strong>area</strong> and <strong>perimeter</strong>.</li>
+        <li>Write a program that accepts a 3-digit number from the user and prints the <strong>sum of its digits</strong>. (<em>Hint: use <code>/</code> and <code>%</code> operators.</em>)</li>
+        <li>Write a program that accepts the distance in kilometers and converts it to <strong>meters, centimeters, feet, and inches</strong>.</li>
+        <li>Write a program that calculates the <strong>total cost</strong> of items. Accept the quantity and price per unit from the user. Apply a 10% discount if the total exceeds 1000. Print the final amount. (<em>You'll need an if statement — peek ahead to Chapter 2 if needed!</em>)</li>
+    </ol>
+</div>
+
+<!-- ============================== -->
+<!-- CHAPTER NAVIGATION             -->
+<!-- ============================== -->
+
+<div class="chapter-nav">
+    <a href="index.html">← Go Chapters</a>
+    <a href="chapter2.html">Chapter 2: Decision Control →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 1: Getting Started</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>

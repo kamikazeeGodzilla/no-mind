@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 10: Puppetting On Strings — no-mind</title>
+    <link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <a href="../index.html" class="site-name">no-mind</a>
+        <div>
+            <a href="index.html" style="color:#D36123; font-weight:700;">Learning</a>
+            <a href="../read/index.html" style="margin-left:18px;">Read</a>
+            <a href="../about/index.html" style="margin-left:18px;">About</a>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="chapter-title">
+    <span class="chapter-number">Chapter 10</span>
+    <h2>Puppetting On Strings</h2>
+</div>
+
+<div class="topic-list">
+    <ul>
+        <li>What are Strings</li>
+        <li>Strings are Immutable</li>
+        <li>String Operations</li>
+        <li>Runes and UTF-8</li>
+        <li>The strings Package</li>
+        <li>The strconv Package</li>
+        <li>String Builder</li>
+        <li>Byte Slices and Strings</li>
+        <li>Multi-line Strings</li>
+        <li>String Formatting</li>
+        <li>Summary</li>
+        <li>Exercise</li>
+    </ul>
+</div>
+
+<!-- ====== WHAT ARE STRINGS ====== -->
+
+<h3>What are Strings</h3>
+
+<p><span class="drop-cap">I</span>n the real world, strings hold things together — your kite, your guitar, your sanity during a deadline. In Go, strings hold <em>text</em> together, and they do it with remarkable elegance. But don't let their simplicity fool you — underneath that calm surface lies a sea of bytes, Unicode code points, and encoding rules that can trip up even experienced programmers.</p>
+
+<p>A string in Go is an <strong>immutable sequence of bytes</strong>. Read that again. Not characters. Not letters. <em>Bytes</em>. This is a crucial distinction that we'll explore throughout this chapter.</p>
+
+<p>By default, Go strings are <strong>UTF-8 encoded</strong>. This means a single "character" might take 1, 2, 3, or even 4 bytes. The English letter 'A' takes 1 byte. The Hindi letter 'न' takes 3 bytes. Go handles all of this gracefully — once you understand the rules.</p>
+
+<p>There are two ways to create string literals in Go:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // Interpreted string literal — supports escape sequences
+    greeting := "Hello, World!\nWelcome to Go."
+    fmt.Println(greeting)
+
+    // Raw string literal — backticks, no escape processing
+    path := `C:\Users\saurabh\Desktop\go-book`
+    fmt.Println(path)
+
+    // Raw strings can span multiple lines
+    poem := `Roses are red,
+Violets are blue,
+Go has no generics...
+Oh wait, now it do!`
+    fmt.Println(poem)
+}
+</pre>
+
+<div class="output">
+Hello, World!
+Welcome to Go.
+C:\Users\saurabh\Desktop\go-book
+Roses are red,
+Violets are blue,
+Go has no generics...
+Oh wait, now it do!
+</div>
+
+<p>Interpreted strings (double quotes) process escape sequences like <code>\n</code>, <code>\t</code>, <code>\\</code>, and <code>\"</code>. Raw strings (backticks) take everything literally — what you see is what you get. No escapes, no tricks, no drama.</p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Use raw strings when dealing with regular expressions, file paths on Windows, or any text where backslashes would make your eyes bleed. Your future self will thank you.
+</div>
+
+<p>The zero value of a string is the empty string <code>""</code>, not <code>nil</code>. Strings in Go are <em>value types</em>, not pointers. You can always safely use a string variable without worrying about nil pointer panics.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var s string
+    fmt.Println(s)          // prints empty string
+    fmt.Println(len(s))     // 0
+    fmt.Println(s == "")    // true
+}
+</pre>
+
+<div class="output">
+
+0
+true
+</div>
+
+<!-- ====== STRINGS ARE IMMUTABLE ====== -->
+
+<h3>Strings are Immutable</h3>
+
+<p>Here's where Go draws a firm line in the sand. Once you create a string, you <strong>cannot modify it</strong>. You can't reach in and swap a letter, delete a character, or change a byte. It's like a message carved in stone — you can read it all day, but you can't erase a word.</p>
+
+<pre>
+package main
+
+func main() {
+    s := "Hello"
+    s[0] = 'h'  // COMPILE ERROR: cannot assign to s[0]
+}
+</pre>
+
+<p>If you want a modified version, you must create a <strong>new string</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Hello"
+    // Convert to byte slice, modify, convert back
+    bs := []byte(s)
+    bs[0] = 'h'
+    s2 := string(bs)
+    fmt.Println(s2) // hello
+}
+</pre>
+
+<div class="output">
+hello
+</div>
+
+<p>Now you might be thinking, "Why on earth would they do this? Isn't it wasteful?" Actually, immutability brings some beautiful benefits:</p>
+
+<ul>
+    <li><strong>Thread Safety:</strong> Multiple goroutines can read the same string without locks. No one can pull the rug from under you.</li>
+    <li><strong>Efficient Sharing:</strong> Since strings can't change, Go can freely share the underlying byte array between substrings. A slice of a string doesn't copy data — it just points to a portion of the original.</li>
+    <li><strong>Predictability:</strong> When you pass a string to a function, you know it won't be modified behind your back. What you sent is what they got.</li>
+</ul>
+
+<div class="note">
+    <strong>📝 Note:</strong> Under the hood, a string in Go is a tiny struct: a pointer to the byte data and a length. That's it. Two fields. This makes passing strings around extremely cheap — you're just copying a pointer and an integer, not the entire text.
+</div>
+
+<!-- ====== STRING OPERATIONS ====== -->
+
+<h3>String Operations</h3>
+
+<p>Go keeps string operations refreshingly simple. No method chaining madness, no operator overloading circus. Just clean, readable operations.</p>
+
+<h4>Concatenation</h4>
+
+<p>Use <code>+</code> to join strings together, just like adding numbers (except you're adding words — which, if you think about it, is what poets do).</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    first := "Go"
+    second := "Lang"
+    full := first + " " + second
+    fmt.Println(full)
+
+    // += also works
+    message := "Hello"
+    message += ", "
+    message += "World!"
+    fmt.Println(message)
+}
+</pre>
+
+<div class="output">
+Go Lang
+Hello, World!
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> Using <code>+</code> in a loop to build a large string is <em>horribly</em> inefficient. Each concatenation creates a brand new string and copies all the old bytes plus the new ones. For 1000 concatenations, you're doing roughly 500,000 byte copies! Use <code>strings.Builder</code> instead (we'll cover it soon).
+</div>
+
+<h4>Comparison</h4>
+
+<p>Strings can be compared with <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, and <code>&gt;=</code>. Comparison is lexicographic (dictionary order), byte by byte:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("apple" == "apple")   // true
+    fmt.Println("apple" != "banana")  // true
+    fmt.Println("apple" &lt; "banana")   // true  ('a' &lt; 'b')
+    fmt.Println("Go" &lt; "go")          // true  ('G'=71 &lt; 'g'=103)
+    fmt.Println("abc" &lt; "abd")        // true  ('c' &lt; 'd')
+}
+</pre>
+
+<div class="output">
+true
+true
+true
+true
+true
+</div>
+
+<h4>Indexing</h4>
+
+<p>You can index into a string, but <strong>you get a byte, not a character</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Hello"
+    fmt.Println(s[0])         // 72 (byte value of 'H')
+    fmt.Printf("%c\n", s[0]) // H  (printed as character)
+
+    // Slicing works too — returns a new string
+    fmt.Println(s[1:4])       // ell
+    fmt.Println(s[:3])        // Hel
+    fmt.Println(s[3:])        // lo
+}
+</pre>
+
+<div class="output">
+72
+H
+ell
+Hel
+lo
+</div>
+
+<h4>Length</h4>
+
+<p><code>len()</code> returns the number of <strong>bytes</strong>, not characters. For ASCII strings this distinction doesn't matter. For everything else, it absolutely does:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    english := "Hello"
+    hindi := "नमस्ते"
+
+    fmt.Println(len(english)) // 5 — five bytes, five characters
+    fmt.Println(len(hindi))   // 18 — eighteen bytes, NOT six characters!
+}
+</pre>
+
+<div class="output">
+5
+18
+</div>
+
+<p>Surprised? Don't be. Each Devanagari character takes 3 bytes in UTF-8. We'll learn how to count <em>actual</em> characters in the next section.</p>
+
+<!-- ====== RUNES AND UTF-8 ====== -->
+
+<h3>Runes and UTF-8</h3>
+
+<p><span class="drop-cap">T</span>his is where Go gets really interesting — and where most other languages get really confused. Go was designed by some of the same people who <em>invented</em> UTF-8 (Rob Pike and Ken Thompson, no less). So naturally, Go handles Unicode with unusual grace.</p>
+
+<p>A <strong>rune</strong> in Go is an alias for <code>int32</code>. It represents a single <strong>Unicode code point</strong> — what most people think of as a "character." The word "rune" comes from ancient Germanic alphabets, which is a delightfully nerdy choice for a programming language.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var r rune = 'A'
+    fmt.Println(r)            // 65
+    fmt.Printf("%c\n", r)    // A
+    fmt.Printf("%U\n", r)    // U+0041
+
+    r2 := '♥'
+    fmt.Println(r2)           // 9829
+    fmt.Printf("%c\n", r2)   // ♥
+    fmt.Printf("%U\n", r2)   // U+2665
+}
+</pre>
+
+<div class="output">
+65
+A
+U+0041
+9829
+♥
+U+2665
+</div>
+
+<h4>Iterating Over Strings</h4>
+
+<p>Here's a critical distinction. A regular <code>for</code> loop iterates over <strong>bytes</strong>. A <code>for range</code> loop iterates over <strong>runes</strong>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Go🚀"
+
+    // Byte-by-byte iteration
+    fmt.Println("Byte iteration:")
+    for i := 0; i &lt; len(s); i++ {
+        fmt.Printf("  Index %d: byte 0x%x\n", i, s[i])
+    }
+
+    // Rune-by-rune iteration
+    fmt.Println("Rune iteration:")
+    for i, r := range s {
+        fmt.Printf("  Index %d: rune %c (U+%04X)\n", i, r, r)
+    }
+}
+</pre>
+
+<div class="output">
+Byte iteration:
+  Index 0: byte 0x47
+  Index 1: byte 0x6f
+  Index 2: byte 0xf0
+  Index 3: byte 0x9f
+  Index 4: byte 0x9a
+  Index 5: byte 0x80
+Rune iteration:
+  Index 0: rune G (U+0047)
+  Index 1: rune o (U+006F)
+  Index 2: rune 🚀 (U+1F680)
+</div>
+
+<p>Notice how the byte iteration sees 6 bytes (G=1, o=1, 🚀=4), but the rune iteration sees 3 characters. Also notice that in the rune iteration, the index jumps from 1 to 2 for 'o', then from 2 to... well, the next rune starts at byte index 2, but the rocket emoji takes 4 bytes!</p>
+
+<h4>Counting Characters Properly</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "unicode/utf8"
+)
+
+func main() {
+    s := "नमस्ते"
+
+    fmt.Println("len():", len(s))                          // 18 bytes
+    fmt.Println("RuneCountInString():", utf8.RuneCountInString(s)) // 6 runes
+    fmt.Println("[]rune length:", len([]rune(s)))          // 6 runes
+}
+</pre>
+
+<div class="output">
+len(): 18
+RuneCountInString(): 6
+[]rune length: 6
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Use <code>utf8.RuneCountInString()</code> when you need the character count. It's more efficient than converting to <code>[]rune</code> because it doesn't allocate a new slice — it just counts.
+</div>
+
+<h4>Converting to Rune Slice</h4>
+
+<p>When you need to work with individual characters (accessing by index, modifying, etc.), convert to <code>[]rune</code>:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Hello, 世界"
+    runes := []rune(s)
+
+    fmt.Println(runes)           // [72 101 108 108 111 44 32 19990 30028]
+    fmt.Println(string(runes[7])) // 世
+    fmt.Println(len(runes))      // 9 characters
+
+    // Reverse a string properly (handles Unicode!)
+    for i, j := 0, len(runes)-1; i &lt; j; i, j = i+1, j-1 {
+        runes[i], runes[j] = runes[j], runes[i]
+    }
+    fmt.Println(string(runes)) // 界世 ,olleH
+}
+</pre>
+
+<div class="output">
+[72 101 108 108 111 44 32 19990 30028]
+世
+9
+界世 ,olleH
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> Never reverse a string by reversing its bytes! <code>"café"</code> reversed byte-by-byte gives you garbage, not <code>"éfac"</code>. Always convert to <code>[]rune</code> first, then reverse, then convert back.
+</div>
+
+<!-- ====== THE strings PACKAGE ====== -->
+
+<h3>The strings Package</h3>
+
+<p><span class="drop-cap">G</span>o's <code>strings</code> package is like a well-stocked kitchen — it has every tool you need to slice, dice, chop, and season your strings. Let's walk through the greatest hits.</p>
+
+<h4>Searching and Checking</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    s := "Go is simple, Go is fast, Go is fun"
+
+    // Contains — is the substring present?
+    fmt.Println(strings.Contains(s, "simple"))   // true
+    fmt.Println(strings.Contains(s, "complex"))  // false
+
+    // HasPrefix / HasSuffix — starts or ends with?
+    fmt.Println(strings.HasPrefix(s, "Go"))      // true
+    fmt.Println(strings.HasSuffix(s, "fun"))     // true
+
+    // Index — where does the substring first appear?
+    fmt.Println(strings.Index(s, "fast"))         // 25
+    fmt.Println(strings.Index(s, "slow"))         // -1 (not found)
+
+    // Count — how many non-overlapping occurrences?
+    fmt.Println(strings.Count(s, "Go"))           // 3
+    fmt.Println(strings.Count(s, "is"))           // 3
+
+    // EqualFold — case-insensitive comparison
+    fmt.Println(strings.EqualFold("Go", "go"))    // true
+    fmt.Println(strings.EqualFold("Go", "GO"))    // true
+}
+</pre>
+
+<div class="output">
+true
+false
+true
+true
+25
+-1
+3
+3
+true
+true
+</div>
+
+<h4>Transforming</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    // Case conversion
+    fmt.Println(strings.ToUpper("hello"))     // HELLO
+    fmt.Println(strings.ToLower("WORLD"))     // world
+
+    // Replace
+    s := "go go go!"
+    fmt.Println(strings.Replace(s, "go", "Go", 1))   // Go go go! (first only)
+    fmt.Println(strings.Replace(s, "go", "Go", -1))  // Go Go Go! (all)
+    fmt.Println(strings.ReplaceAll(s, "go", "Go"))    // Go Go Go!
+
+    // Trimming
+    fmt.Println(strings.TrimSpace("  hello  "))       // "hello"
+    fmt.Println(strings.Trim("***wow***", "*"))        // "wow"
+    fmt.Println(strings.TrimLeft(">>>hello", ">"))     // "hello"
+    fmt.Println(strings.TrimRight("hello<<<", "<"))    // "hello"
+    fmt.Println(strings.TrimPrefix("Mr. Smith", "Mr. ")) // "Smith"
+    fmt.Println(strings.TrimSuffix("photo.jpg", ".jpg"))  // "photo"
+
+    // Repeat
+    fmt.Println(strings.Repeat("Go! ", 3))             // Go! Go! Go!
+
+    // Map — apply a function to each rune
+    shouting := strings.Map(func(r rune) rune {
+        if r == 'o' {
+            return 'O'
+        }
+        return r
+    }, "hollow world")
+    fmt.Println(shouting) // hOllOw wOrld
+}
+</pre>
+
+<div class="output">
+HELLO
+world
+Go go go!
+Go Go Go!
+Go Go Go!
+hello
+wow
+hello
+hello
+Smith
+photo
+Go! Go! Go! 
+hOllOw wOrld
+</div>
+
+<h4>Splitting and Joining</h4>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    // Split — break a string into a slice
+    csv := "apple,banana,cherry"
+    fruits := strings.Split(csv, ",")
+    fmt.Println(fruits)       // [apple banana cherry]
+    fmt.Println(len(fruits))  // 3
+
+    // SplitN — limit the number of splits
+    parts := strings.SplitN("a:b:c:d", ":", 3)
+    fmt.Println(parts)        // [a b c:d]
+
+    // Fields — split on whitespace (any amount)
+    words := strings.Fields("  Go   is   awesome  ")
+    fmt.Println(words)        // [Go is awesome]
+
+    // Join — combine a slice into a string
+    joined := strings.Join(fruits, " + ")
+    fmt.Println(joined)       // apple + banana + cherry
+
+    // NewReader — create an io.Reader from a string
+    reader := strings.NewReader("Hello from a reader!")
+    fmt.Println(reader.Len()) // 20
+}
+</pre>
+
+<div class="output">
+[apple banana cherry]
+3
+[a b c:d]
+[Go is awesome]
+apple + banana + cherry
+20
+</div>
+
+<div class="note">
+    <strong>📝 Note:</strong> <code>strings.Fields()</code> is almost always better than <code>strings.Split(s, " ")</code> when dealing with user input. <code>Split</code> creates empty strings for consecutive spaces, while <code>Fields</code> handles any whitespace cleanly.
+</div>
+
+<!-- ====== THE strconv PACKAGE ====== -->
+
+<h3>The strconv Package</h3>
+
+<p>At some point, you'll need to convert between strings and numbers. Maybe you're reading a port number from a config file, or building a URL with query parameters. The <code>strconv</code> package is your conversion bureau.</p>
+
+<p>But first, let's address the elephant in the room:</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    n := 65
+    s := string(n)
+    fmt.Println(s) // A — NOT "65"!
+}
+</pre>
+
+<div class="output">
+A
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> <code>string(65)</code> doesn't give you <code>"65"</code> — it gives you <code>"A"</code> because it converts the integer to its Unicode code point! This is one of Go's most famous gotchas. To convert a number to its string representation, use <code>strconv.Itoa()</code> or <code>fmt.Sprintf()</code>.
+</div>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strconv"
+)
+
+func main() {
+    // Int to String
+    s := strconv.Itoa(42)
+    fmt.Println(s)            // "42"
+    fmt.Printf("%T: %s\n", s, s) // string: 42
+
+    // String to Int — ALWAYS returns an error!
+    n, err := strconv.Atoi("123")
+    if err != nil {
+        fmt.Println("Error:", err)
+    } else {
+        fmt.Println("Parsed:", n) // Parsed: 123
+    }
+
+    // What happens with bad input?
+    _, err = strconv.Atoi("hello")
+    fmt.Println("Error:", err)    // Error: strconv.Atoi: parsing "hello": invalid syntax
+
+    // Float conversions
+    f := strconv.FormatFloat(3.14159, 'f', 2, 64)
+    fmt.Println(f)                // 3.14
+
+    pf, err := strconv.ParseFloat("2.718", 64)
+    fmt.Println(pf, err)         // 2.718 &lt;nil&gt;
+
+    // Bool conversions
+    bs := strconv.FormatBool(true)
+    fmt.Println(bs)               // true
+
+    b, err := strconv.ParseBool("true")
+    fmt.Println(b, err)          // true &lt;nil&gt;
+
+    // Also accepts "1", "t", "T", "TRUE", "True"
+    b2, _ := strconv.ParseBool("1")
+    fmt.Println(b2)              // true
+}
+</pre>
+
+<div class="output">
+42
+string: 42
+Parsed: 123
+Error: strconv.Atoi: parsing "hello": invalid syntax
+3.14
+2.718 &lt;nil&gt;
+true
+true &lt;nil&gt;
+true
+</div>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> Remember this mnemonic: <strong>I</strong>toa = <strong>I</strong>nteger <strong>to</strong> <strong>A</strong>SCII (string). <strong>A</strong>toi = <strong>A</strong>SCII (string) <strong>to</strong> <strong>I</strong>nteger. These names come from C, and like many things from C, they're cryptic but unforgettable once you learn them.
+</div>
+
+<!-- ====== STRING BUILDER ====== -->
+
+<h3>String Builder</h3>
+
+<p><span class="drop-cap">R</span>emember how we said using <code>+</code> in a loop is terribly inefficient? Imagine building a wall by demolishing the old one and rebuilding from scratch every time you add a brick. That's what <code>+</code> does with strings — because strings are immutable, each concatenation allocates new memory and copies everything.</p>
+
+<p>Enter <code>strings.Builder</code> — the proper way to build strings incrementally. It maintains an internal buffer that grows as needed, and only creates the final string when you call <code>String()</code>.</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    var sb strings.Builder
+
+    // WriteString — append a string
+    sb.WriteString("Hello")
+    sb.WriteString(", ")
+    sb.WriteString("World")
+
+    // WriteByte — append a single byte
+    sb.WriteByte('!')
+
+    // WriteRune — append a Unicode character
+    sb.WriteRune(' ')
+    sb.WriteRune('🎉')
+
+    // String — get the final result
+    result := sb.String()
+    fmt.Println(result)     // Hello, World! 🎉
+    fmt.Println(sb.Len())   // length in bytes
+
+    // Reset to reuse
+    sb.Reset()
+    sb.WriteString("Fresh start")
+    fmt.Println(sb.String()) // Fresh start
+}
+</pre>
+
+<div class="output">
+Hello, World! 🎉
+18
+Fresh start
+</div>
+
+<p>Let's see the performance difference in action:</p>
+
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+    "time"
+)
+
+func concatWithPlus(n int) string {
+    s := ""
+    for i := 0; i &lt; n; i++ {
+        s += "a"
+    }
+    return s
+}
+
+func concatWithBuilder(n int) string {
+    var sb strings.Builder
+    for i := 0; i &lt; n; i++ {
+        sb.WriteString("a")
+    }
+    return sb.String()
+}
+
+func main() {
+    n := 100000
+
+    start := time.Now()
+    concatWithPlus(n)
+    fmt.Printf("+ operator: %v\n", time.Since(start))
+
+    start = time.Now()
+    concatWithBuilder(n)
+    fmt.Printf("Builder:    %v\n", time.Since(start))
+}
+</pre>
+
+<div class="output">
++ operator: 2.847s
+Builder:    812µs
+</div>
+
+<p>That's not a typo. The Builder is roughly <strong>3000x faster</strong> for 100,000 concatenations. The <code>+</code> operator is O(n²) while Builder is O(n). This is the kind of performance difference that separates "my program ran" from "my program ran <em>well</em>."</p>
+
+<div class="tip">
+    <strong>💡 Tip:</strong> If you know approximately how large the final string will be, use <code>sb.Grow(n)</code> to pre-allocate the buffer. This avoids unnecessary reallocations during building.
+</div>
+
+<!-- ====== BYTE SLICES AND STRINGS ====== -->
+
+<h3>Byte Slices and Strings</h3>
+
+<p>Strings and byte slices (<code>[]byte</code>) are close cousins — same data, different rules. A string is immutable; a <code>[]byte</code> is mutable. You can freely convert between them, but each conversion <em>copies</em> the data (because Go can't let you mutate a string's underlying bytes through a back door).</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // String to []byte
+    s := "Hello"
+    bs := []byte(s)
+    fmt.Println(bs) // [72 101 108 108 111]
+
+    // Modify the bytes
+    bs[0] = 'h'
+    fmt.Println(string(bs)) // hello
+    fmt.Println(s)           // Hello — original unchanged!
+
+    // []byte to string
+    data := []byte{71, 111, 33}
+    str := string(data)
+    fmt.Println(str) // Go!
+}
+</pre>
+
+<div class="output">
+[72 101 108 108 111]
+hello
+Hello
+[71 111 33]
+Go!
+</div>
+
+<p>When should you use <code>[]byte</code> instead of <code>string</code>?</p>
+
+<ul>
+    <li>When you need to <strong>modify</strong> text in place</li>
+    <li>When working with <strong>I/O</strong> (files, network) — most I/O functions work with <code>[]byte</code></li>
+    <li>When <strong>performance</strong> matters and you want to avoid allocation overhead</li>
+</ul>
+
+<p>The <code>bytes</code> package mirrors most functions in <code>strings</code>, but works on <code>[]byte</code>:</p>
+
+<pre>
+package main
+
+import (
+    "bytes"
+    "fmt"
+)
+
+func main() {
+    data := []byte("Hello, Gopher!")
+
+    fmt.Println(bytes.Contains(data, []byte("Gopher")))       // true
+    fmt.Println(bytes.ToUpper(data))                           // [72 69 76 ...]
+    fmt.Println(string(bytes.ToUpper(data)))                   // HELLO, GOPHER!
+    fmt.Println(string(bytes.Replace(data, []byte("Hello"), []byte("Hi"), 1))) // Hi, Gopher!
+
+    // bytes.Buffer — similar to strings.Builder, but for []byte
+    var buf bytes.Buffer
+    buf.WriteString("Hello ")
+    buf.Write([]byte("World"))
+    fmt.Println(buf.String()) // Hello World
+}
+</pre>
+
+<div class="output">
+true
+[72 69 76 76 79 44 32 71 79 80 72 69 82 33]
+HELLO, GOPHER!
+Hi, Gopher!
+Hello World
+</div>
+
+<div class="note">
+    <strong>📝 Note:</strong> <code>bytes.Buffer</code> is the older brother of <code>strings.Builder</code>. Use <code>strings.Builder</code> when building strings, and <code>bytes.Buffer</code> when you need the flexibility of a general-purpose byte buffer (it implements both <code>io.Reader</code> and <code>io.Writer</code>).
+</div>
+
+<!-- ====== MULTI-LINE STRINGS ====== -->
+
+<h3>Multi-line Strings</h3>
+
+<p>We briefly met backtick strings earlier. Let's give them the spotlight they deserve. Raw string literals (backtick strings) are perfect for multi-line content where you don't want to fight with escape sequences.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // SQL query
+    query := `
+        SELECT name, email
+        FROM users
+        WHERE active = true
+        ORDER BY created_at DESC
+        LIMIT 10
+    `
+    fmt.Println(query)
+
+    // JSON template
+    jsonTemplate := `{
+    "name": "%s",
+    "age": %d,
+    "active": true
+}`
+    result := fmt.Sprintf(jsonTemplate, "Alice", 30)
+    fmt.Println(result)
+
+    // HTML snippet
+    html := `&lt;div class="card"&gt;
+    &lt;h2&gt;Welcome&lt;/h2&gt;
+    &lt;p&gt;Hello, Gopher!&lt;/p&gt;
+&lt;/div&gt;`
+    fmt.Println(html)
+}
+</pre>
+
+<div class="output">
+        SELECT name, email
+        FROM users
+        WHERE active = true
+        ORDER BY created_at DESC
+        LIMIT 10
+    
+{
+    "name": "Alice",
+    "age": 30,
+    "active": true
+}
+&lt;div class="card"&gt;
+    &lt;h2&gt;Welcome&lt;/h2&gt;
+    &lt;p&gt;Hello, Gopher!&lt;/p&gt;
+&lt;/div&gt;
+</div>
+
+<div class="trap">
+    <strong>⚠️ Trap:</strong> Backtick strings include <em>everything</em> literally, including leading/trailing newlines and indentation. If you indent a raw string to match your code's indentation, that whitespace becomes part of the string. Use <code>strings.TrimSpace()</code> if you need to clean it up.
+</div>
+
+<!-- ====== STRING FORMATTING ====== -->
+
+<h3>String Formatting</h3>
+
+<p><span class="drop-cap">W</span>hile <code>+</code> and <code>strings.Builder</code> are great for simple concatenation, sometimes you need to build strings with formatted data — numbers with specific precision, padded columns, quoted strings. That's where <code>fmt.Sprintf()</code> shines. Think of it as a string factory: you provide a template with placeholders, and it fills in the blanks.</p>
+
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    // %s — string
+    name := "Gopher"
+    fmt.Println(fmt.Sprintf("Hello, %s!", name))
+
+    // %d — integer
+    age := 15
+    fmt.Println(fmt.Sprintf("%s is %d years old", name, age))
+
+    // %f — float (default 6 decimal places)
+    pi := 3.14159265
+    fmt.Println(fmt.Sprintf("Pi is approximately %f", pi))
+    fmt.Println(fmt.Sprintf("Pi is approximately %.2f", pi))   // 2 decimal places
+
+    // %v — default format (works for any type!)
+    fmt.Println(fmt.Sprintf("Value: %v", 42))
+    fmt.Println(fmt.Sprintf("Value: %v", true))
+    fmt.Println(fmt.Sprintf("Value: %v", []int{1, 2, 3}))
+
+    // %q — quoted string (great for debugging)
+    fmt.Println(fmt.Sprintf("Name: %q", "Alice"))
+    fmt.Println(fmt.Sprintf("Tab: %q", "hello\tworld"))
+
+    // %x — hexadecimal
+    fmt.Println(fmt.Sprintf("Hex: %x", 255))
+    fmt.Println(fmt.Sprintf("Hex string: %x", "Go"))
+
+    // Padding and alignment
+    fmt.Println(fmt.Sprintf("|%-10s|%10s|", "left", "right"))
+    fmt.Println(fmt.Sprintf("|%010d|", 42))
+
+    // Building complex strings
+    url := fmt.Sprintf("https://api.example.com/users/%d?name=%s&amp;active=%t", 42, "alice", true)
+    fmt.Println(url)
+}
+</pre>
+
+<div class="output">
+Hello, Gopher!
+Gopher is 15 years old
+Pi is approximately 3.141593
+Pi is approximately 3.14
+Value: 42
+Value: true
+Value: [1 2 3]
+Name: "Alice"
+Tab: "hello\tworld"
+Hex: ff
+Hex string: 476f
+|left      |     right|
+|0000000042|
+https://api.example.com/users/42?name=alice&amp;active=true
+</div>
+
+<p>Here's a handy cheat sheet of the most common format verbs:</p>
+
+<table style="width: 100%; border-collapse: collapse; margin: 1rem 0;">
+    <tr style="background: #f0f0f0;">
+        <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Verb</th>
+        <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Description</th>
+        <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Example</th>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%s</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">String</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>"hello"</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%d</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Decimal integer</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>42</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%f</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Float</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>3.141593</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%v</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Default format</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>[1 2 3]</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%q</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Quoted string</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>"hello"</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%x</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Hexadecimal</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>ff</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%t</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Boolean</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>true</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%T</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Type of value</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>int</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%c</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Character (rune)</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>A</code></td>
+    </tr>
+    <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>%p</code></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">Pointer address</td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><code>0xc0000b4000</code></td>
+    </tr>
+</table>
+
+<!-- ====== SUMMARY ====== -->
+
+<div class="summary">
+    <h3>Summary</h3>
+    <ul>
+        <li>A string in Go is an <strong>immutable sequence of bytes</strong>, not characters. The zero value is <code>""</code>.</li>
+        <li>Strings are <strong>UTF-8 encoded</strong> by default. Use double quotes for interpreted strings and backticks for raw strings.</li>
+        <li>Strings are <strong>immutable</strong> — you cannot modify individual bytes. This gives you thread safety, efficient sharing, and predictable behavior.</li>
+        <li><code>len(s)</code> returns the number of <strong>bytes</strong>, not characters. Use <code>utf8.RuneCountInString(s)</code> for character count.</li>
+        <li>A <strong>rune</strong> (<code>int32</code>) represents a Unicode code point. Iterating with <code>range</code> gives you runes; a regular <code>for</code> loop gives bytes.</li>
+        <li>The <code>strings</code> package provides functions for searching (<code>Contains</code>, <code>Index</code>), transforming (<code>ToUpper</code>, <code>Replace</code>, <code>Trim</code>), and splitting/joining strings.</li>
+        <li>The <code>strconv</code> package handles conversions between strings and other types. <code>Itoa</code> and <code>Atoi</code> are the most common. <strong>Always check the error from <code>Atoi</code></strong>.</li>
+        <li><code>string(65)</code> gives <code>"A"</code>, not <code>"65"</code>! Use <code>strconv.Itoa(65)</code> for the string <code>"65"</code>.</li>
+        <li>Use <code>strings.Builder</code> for efficient string concatenation in loops — it's O(n) vs O(n²) for the <code>+</code> operator.</li>
+        <li>Convert between <code>string</code> and <code>[]byte</code> when you need mutability. Use the <code>bytes</code> package for byte slice operations.</li>
+        <li><code>fmt.Sprintf()</code> is the Swiss Army knife for building formatted strings with placeholders like <code>%s</code>, <code>%d</code>, <code>%f</code>, <code>%v</code>, and <code>%q</code>.</li>
+        <li>Use <code>strings.Fields()</code> over <code>strings.Split(s, " ")</code> for whitespace splitting — it handles multiple spaces gracefully.</li>
+    </ul>
+</div>
+
+<!-- ====== EXERCISE ====== -->
+
+<div class="exercise">
+    <h3>Exercise</h3>
+
+    <h4>[A] Theory Questions</h4>
+    <ol>
+        <li>What is the underlying representation of a string in Go? How is it different from a <code>[]byte</code>?</li>
+        <li>Why are strings in Go immutable? List at least three benefits of string immutability.</li>
+        <li>What is the difference between <code>len("Hello")</code> and <code>len("नमस्ते")</code>? Why are they different?</li>
+        <li>What is a rune in Go? How is it different from a byte?</li>
+        <li>Explain the difference between iterating over a string with a regular <code>for</code> loop vs a <code>for range</code> loop.</li>
+        <li>Why does <code>string(65)</code> produce <code>"A"</code> instead of <code>"65"</code>? How would you correctly convert the integer 65 to the string <code>"65"</code>?</li>
+        <li>What is the time complexity of building a string with <code>+</code> in a loop vs using <code>strings.Builder</code>? Why?</li>
+        <li>What is the difference between <code>strings.Split(s, " ")</code> and <code>strings.Fields(s)</code>? When would you prefer one over the other?</li>
+        <li>Explain how <code>strings.TrimSpace()</code>, <code>strings.Trim()</code>, and <code>strings.TrimPrefix()</code> differ from each other.</li>
+        <li>When would you use <code>[]byte</code> instead of <code>string</code>? Give at least two scenarios.</li>
+    </ol>
+
+    <h4>[B] Find the Errors</h4>
+
+    <p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Hello"
+    s[0] = 'h'
+    fmt.Println(s)
+}
+</pre>
+
+    <p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    n := 42
+    s := string(n)
+    fmt.Println(s) // expects "42"
+}
+</pre>
+
+    <p><strong>3.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "strconv"
+)
+
+func main() {
+    s := "hello"
+    n := strconv.Atoi(s)
+    fmt.Println(n)
+}
+</pre>
+
+    <p><strong>4.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    var sb strings.Builder
+    sb.WriteString("Hello")
+    fmt.Println(sb) // expects "Hello"
+}
+</pre>
+
+    <p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Hello, 世界"
+    fmt.Println("Characters:", len(s))
+}
+</pre>
+
+    <p><strong>6.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    s := "Go is great"
+    result := strings.Split(s)
+    fmt.Println(result)
+}
+</pre>
+
+    <p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    var s string = nil
+    fmt.Println(s)
+}
+</pre>
+
+    <p><strong>8.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "café"
+    for i := 0; i &lt; len(s); i++ {
+        fmt.Printf("%c", s[i])
+    }
+}
+</pre>
+
+    <h4>[C] Predict the Output</h4>
+
+    <p><strong>1.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Hello"
+    fmt.Println(s[1:3])
+}
+</pre>
+
+    <p><strong>2.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println(string([]byte{71, 111}))
+}
+</pre>
+
+    <p><strong>3.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    s := "aabaa"
+    fmt.Println(strings.Count(s, "aa"))
+}
+</pre>
+
+    <p><strong>4.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Hello"
+    bs := []byte(s)
+    bs[0] = 'J'
+    fmt.Println(s)
+    fmt.Println(string(bs))
+}
+</pre>
+
+    <p><strong>5.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "Go🚀"
+    fmt.Println(len(s))
+    runes := []rune(s)
+    fmt.Println(len(runes))
+}
+</pre>
+
+    <p><strong>6.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    fmt.Println(strings.Replace("aaa", "a", "b", 2))
+}
+</pre>
+
+    <p><strong>7.</strong></p>
+<pre>
+package main
+
+import "fmt"
+
+func main() {
+    s := "A"
+    fmt.Println(s[0])
+    fmt.Println(string(65))
+}
+</pre>
+
+    <p><strong>8.</strong></p>
+<pre>
+package main
+
+import (
+    "fmt"
+    "strings"
+)
+
+func main() {
+    parts := strings.Split("a,,b", ",")
+    fmt.Println(len(parts))
+    fmt.Printf("%q\n", parts)
+}
+</pre>
+
+    <h4>[D] Programming Exercises</h4>
+    <ol>
+        <li>Write a program that checks if a given string is a <strong>palindrome</strong>. Handle Unicode strings correctly (e.g., "madam", "racecar", "level").</li>
+        <li>Write a <strong>word counter</strong> that takes a sentence and returns a map of each word to its frequency. Ignore case (e.g., "The" and "the" should be counted together).</li>
+        <li>Implement a <strong>Caesar cipher</strong>: encrypt and decrypt a string by shifting each letter by a given number of positions. Handle both uppercase and lowercase. Non-letter characters should remain unchanged.</li>
+        <li>Write a function that checks if two strings are <strong>anagrams</strong> of each other (e.g., "listen" and "silent"). Ignore case and spaces.</li>
+        <li>Implement your own <strong>Split</strong> function that takes a string and a separator and returns a slice of strings, without using <code>strings.Split()</code>.</li>
+        <li>Write a function that <strong>reverses</strong> a string. Make sure it handles multi-byte Unicode characters correctly.</li>
+        <li>Create a program that converts a string to <strong>Title Case</strong> (capitalize the first letter of each word). E.g., "hello world" → "Hello World".</li>
+        <li>Write a program that counts the number of <strong>vowels</strong>, <strong>consonants</strong>, <strong>digits</strong>, and <strong>spaces</strong> in a given string.</li>
+        <li>Implement a function that <strong>compresses</strong> a string using run-length encoding. E.g., "aaabbc" → "a3b2c1". If the compressed string is not shorter, return the original.</li>
+        <li>Write a program that finds the <strong>longest word</strong> in a sentence. If there's a tie, return the first one.</li>
+        <li>Create a function that checks if a string contains all <strong>unique characters</strong> (no repeats). Do it without using a map first, then optimize with a map.</li>
+        <li>Write a program that takes a string like <code>"3+5"</code> or <code>"12*4"</code> and evaluates the simple arithmetic expression. Support <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>. Use <code>strconv</code> for parsing.</li>
+    </ol>
+</div>
+
+<!-- ====== CHAPTER NAV ====== -->
+
+<div class="chapter-nav">
+    <a href="chapter9.html">← Chapter 9</a>
+    <a href="chapter11.html">Chapter 11 →</a>
+</div>
+
+<div class="footer">
+    <p><strong>no-mind</strong> &mdash; Chapter 10: Puppetting On Strings</p>
+    <p>Teaching Go the way programming was meant to be taught — with patience, humor, and lots of code.</p>
+</div>
+
+</div><!-- .container -->
+
+</body>
+</html>
